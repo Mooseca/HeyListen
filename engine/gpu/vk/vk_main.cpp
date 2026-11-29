@@ -47,7 +47,7 @@ namespace vkx {
 #define VKX_DEFINE(f) PFN_##f f;
 VKX_GLOBAL(VKX_DEFINE)
 VKX_INSTANCE(VKX_DEFINE)
-VKX_DEVICE(VKX_DEFINE)
+VKX_DEVICE(VKX_DEFINE)   // (HANG2: vkSignalSemaphore joins the list)
 VKX_DEVICE2(VKX_DEFINE)
 VKX_DEVICE3(VKX_DEFINE)
 #undef VKX_DEFINE
@@ -384,6 +384,7 @@ bool pick_device() {
     dev.physical = all[pick.device];
     vkGetPhysicalDeviceProperties(dev.physical, &dev.props);
     vkGetPhysicalDeviceMemoryProperties(dev.physical, &dev.memory);
+    menu_first_run_textures();   // (HeyListen, a proposal, off: RX_VK_TEX_LOW_FIRST_RUN)
     menu_first_run_model(dev.props.vendorID, dev.props.deviceID);   // (the DLSS model row's first-run default, by the GPU)
     return true;
 }

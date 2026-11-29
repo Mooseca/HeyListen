@@ -584,6 +584,8 @@ void hos_bind(int set, int button, int slot, int code) {
 }
 
 static volatile LONG pad_raw_now;   /* the gamepads' inputs at the last read, 1 << HOS_PAD_* */
+static uint64_t pad_after_menu;     /* (the pads' inputs the Insert menu had, 1 << HOS_PAD_*: each waits until let go) */
+static uint64_t pad_raw_game;       /* (pads_read: the last read's inputs without the menu's chords, 1 << HOS_PAD_*) */
 uint32_t hos_pad_raw(void) { return (uint32_t)pad_raw_now; }
 
 /* A stick axis cut at the dead zone, as XInput's and SDL's pads both are (pad_sdl.c): zone is the Insert menu's "Stick
@@ -597,6 +599,14 @@ int32_t hos_stick_axis(int16_t v, int zone) {
 
 static volatile int xinput_pads_now;   /* (xinput_poll: the controllers XInput has, while it is polled) */
 int hos_xinput_pads(void) { return xinput_pads_now; }   /* (host/prompts.c: Auto's face) */
+
+/* The Switch buttons the controls' pad inputs (1 << HOS_PAD_*) give */
+static uint64_t bound_pad_buttons(uint64_t raw) {
+    uint64_t b = 0;
+    for (int i = 0; i < HOS_SW_N; i++)
+        if (pad_bind[i] >= 0 && (raw >> pad_bind[i] & 1)) b |= 1ULL << i;
+    return b;
+}
 
 /* (host/prompts.c: Auto follows the device in use) when a gamepad and the keyboard last gave input, hos_now_ns, 0 never. A
    gamepad's: a button down or a stick pushed more than halfway (a resting pad's noise and drift are none). The keyboard's: a key
@@ -740,14 +750,23 @@ static void pads_read(uint64_t *buttons, int32_t stick[4]) {
     next_read = now + 2000000;
     uint64_t raw = 0;   /* (by position: 1 << HOS_PAD_*) */
     int32_t s[4] = {0};
+    int sdl_pads = 0;   /* (the controllers SDL has open) */
     {   /* every controller SDL knows (DualSense, DualShock 4, Switch Pro, ...: hos/pad_sdl.c) */
         int hos_sdl_pads(uint64_t *buttons, int32_t stick[4]);
         static int was;
         const int n = hos_sdl_pads(&raw, s);
         if (n != was) hos_log("hid: %d controller%s through SDL", n, n == 1 ? "" : "s");
         was = n;
+        sdl_pads = n;
     }
-    xinput_read(now, &raw, s);
+    /* (after Hookshot 731898a2, oscarlosu-lab, #1480 #1583) Steam Input and other controller wrappers show a pad SDL already
+       reads as an Xbox pad on XInput too: both merged, a face button gives the physical button and the Xbox position at
+       once (swapped or doubled buttons, stick jitter). HL_XINPUT_SDL_FIRST=1 leaves XInput's pads out while SDL has a
+       controller open (SDL reads Xbox pads itself); unset or 0, both are merged as before. Off until tried with Steam
+       Input and with an Xbox pad beside another pad. The XInput thread keeps polling either way (prompts' Auto) */
+    static int sdl_first = -1;
+    if (sdl_first < 0) sdl_first = getenv("HL_XINPUT_SDL_FIRST") && atoi(getenv("HL_XINPUT_SDL_FIRST")) != 0;
+    if (!(sdl_first && sdl_pads)) xinput_read(now, &raw, s);
     InterlockedExchange(&pad_raw_now, (LONG)raw);
     {   /* (Auto's device in use: a button, or a stick past halfway) */
         const uint64_t pressed = raw & ((1ULL << HOS_PAD_N) - 1);   /* (the touchpad's click is the menu's, not a play) */
@@ -767,9 +786,8 @@ static void pads_read(uint64_t *buttons, int32_t stick[4]) {
             if (menu_bind[k] >= 0) mm |= 1ULL << menu_bind[k];
         if (mm && (raw & mm) == mm) raw &= ~mm;
     }
-    uint64_t b = 0;
-    for (int i = 0; i < HOS_SW_N; i++)
-        if (pad_bind[i] >= 0 && (raw >> pad_bind[i] & 1)) b |= 1ULL << i;
+    pad_raw_game = raw;
+    const uint64_t b = bound_pad_buttons(raw);
     cached_buttons = b;
     memcpy(cached_stick, s, sizeof s);
     *buttons |= b;
@@ -859,12 +877,41 @@ static int flight_jump_shortcut(uint64_t *buttons, int mode, int menu_open, int 
     return mode > 0;
 }
 
+/* (hookshot, after Hookshot ef13d999) The pads into the game's input, in front and behind other windows alike: while the Insert
+   menu is open they are its own, as the keyboard is (key()), and after it closed until they are let go (the press that closed it
+   never reaches the game). They are read either way, so the letting go is seen */
+static void pads_merge(uint64_t *buttons, int32_t stick[4]) {
+    uint64_t pb = 0;
+    int32_t ps[4] = {0};
+    pads_read(&pb, ps);
+    /* (after Longshot c45be62f) After the menu closes each input it had waits for its own release: one that stays down
+       (a worn trigger, a second pad) no longer keeps the other buttons and the sticks from the game. The first read after
+       the close counts as the menu's too, so the press that closed it waits even when no read saw it while open */
+    static int menu_was;
+    const int menu = rx_option(1, 0);
+    if (menu || menu_was) pad_after_menu |= (uint32_t)pad_raw_now;
+    else pad_after_menu &= (uint32_t)pad_raw_now;
+    menu_was = menu;
+    if (!menu) {
+        *buttons |= pad_after_menu ? bound_pad_buttons(pad_raw_game & ~pad_after_menu) : pb;
+        stick_max(stick, ps);
+    }
+}
+
 static void read_input(uint64_t *buttons, int32_t stick[4]) {
     *buttons = 0;
     memset(stick, 0, 4 * sizeof *stick);
     scripted_input(buttons, stick);
     void hos_oot_autoload_input(void);   /* (host/oot_autoload.c: the Skip title screen row's presses) */
     hos_oot_autoload_input();
+    {   /* HOS_INPUT_SCRIPT_ONLY=1 (test runs): the player's keyboard, mouse and pads are never read, whatever the script holds
+           and wherever the window is. HOS_INPUT_EXCLUSIVE keeps them out only until 5 s after the script's last press, and a
+           harness that passes an empty script (tools/bench/run_bench.py's kokiri-idle) left them in for the whole run: with
+           HOS_INPUT_SCRIPT_BACKGROUND the owner's typing opened menus in test runs behind his windows (27 Nov 2026) */
+        static int script_only = -1;
+        if (script_only < 0) script_only = getenv("HOS_INPUT_SCRIPT_ONLY") != NULL;
+        if (script_only) return;
+    }
     /* A scripted run (a test) takes no input from the player's devices until 5 s after its last press (a variable
        left set in a shell no longer leaves the game without controls), and otherwise the pads count only
        while the game's window is in front, like the keyboard: XInput is global, so a test run in the background
@@ -887,22 +934,10 @@ static void read_input(uint64_t *buttons, int32_t stick[4]) {
         static const char *env;
         static int looked;
         if (!looked) looked = 1, env = getenv("HOS_INPUT_BACKGROUND");
-        if (pads_in_background(env, rx_option(4, 0))) pads_read(buttons, stick);
+        if (pads_in_background(env, rx_option(4, 0))) pads_merge(buttons, stick);
         return;
     }
-    {   /* (hookshot) while the Insert menu is open the pads are its own, as the keyboard is (key()), and after it
-           closed until they are let go (the press that closed it never reaches the game) */
-        uint64_t pb = 0;
-        int32_t ps[4] = {0};
-        pads_read(&pb, ps);
-        static int after_menu;
-        if (rx_option(1, 0)) after_menu = 1;
-        else if (after_menu && !pad_raw_now) after_menu = 0;
-        if (!after_menu) {
-            *buttons |= pb;
-            stick_max(stick, ps);
-        }
-    }
+    pads_merge(buttons, stick);
     binds_load();   /* (the keys: key_default's, or hookshot_options.ini's; the mouse's buttons once its capture is known) */
     int key_input = 0;   /* (Auto's device in use: a bound key down) */
     for (int i = 0; i < HOS_SW_N; i++)

@@ -718,6 +718,11 @@ const char* tx_robust(int v) {
     static const char* t[] = {"Auto", "Off", "On"};
     return (unsigned)v < 3 ? t[v] : t[0];
 }
+const char* tx_tex_res(int v) { return v ? "Low" : "High"; }
+MENU_HINTS(hn_tex_res, 0,
+           "Every level of the game's textures: the sharpest picture, and the most video memory.",
+           "The largest textures lose their top level, a quarter of their size: about 30-40% less video memory in Hyrule Field and "
+           "the Market, for cards of 6 GB and less that run out of it (missing icons and text, noise). Rendered images are not touched.")
 const char* tx_preset(int v) {
     static const char* t[] = {"Custom", "Lowest (integrated GPU)", "Minimum (4GB)", "Low (6GB)", "Balanced (8GB)", "High (12GB)", "Ultra (16GB+)"};
     return t[std::min(std::max(v, 0), 6)];
@@ -1090,6 +1095,9 @@ Row rows[] = {
     {TAB_GRAPHICS, "Robust buffers", &opts.robust, 0, 2, 1, tx_robust,
      "Bounds-checked buffer reads: a read past a buffer's end is dropped instead of stopping the GPU. Applies after a "
      "restart.", hn_robust, true},
+    {TAB_GRAPHICS, "Texture resolution", &opts.tex_low, 0, 1, 1, tx_tex_res,
+     "How sharp the game's large textures are. Low keeps cards with little video memory inside it. Applies after a restart.",
+     hn_tex_res, true, true},
 
     // Gameplay
     {TAB_GAMEPLAY, "FPS counter", &opts.show_fps, 0, 2, 1, tx_perf,
@@ -1101,6 +1109,8 @@ Row rows[] = {
      hn_speed},
     {TAB_GAMEPLAY, "Text speed", &opts.text_speed, 0, 3, 1, tx_text_speed,
      "How fast the letters of dialogue and other messages appear.", hn_text_speed},
+    {TAB_GAMEPLAY, "Volume", &opts.volume, 0, 100, 5, tx_percent,   // (after Hookshot 2c87e357: host/nn_audio.c, HL_OPT_VOLUME)
+     "The game's sound: music, effects and voices together. 0% mutes it.", nullptr, false, true},
     {TAB_GAMEPLAY, "Audio output", &opts.audio_output, 0, 2, 1, tx_audio_output,
      "The speakers the game mixes its sound for. Applies after a restart.", hn_audio_output, true, true},
     {TAB_GAMEPLAY, "Microphone", &opts.mic, 0, 2 + kMaxMics, 1, tx_mic,
@@ -1131,7 +1141,8 @@ Row rows[] = {
      "Off by default: after a crash a window asks what to do. On: the crash report (the error, your PC's hardware, the end of the "
      "log, the settings, with your home folder, user name, every folder path and device names taken out) is sent at once, without "
      "the window; if it cannot be sent the window shows as usual. Your report is published on the project's GitHub (issue #55) and "
-     "Discord, without your user name or folders.", hn_telemetry, false, true},
+     "Discord, without your user name or folders. It holds the crash's place and the registers' values (any th"
+     "at look like text are masked), the map and the time played, the PC's GPU, driver, CPU, RAM and memory use, the log's last lines, the settings and the switches of hookshot_env.txt; never saves, game files or memory.", hn_telemetry, false, true},
     {TAB_GAMEPLAY, "Discord status", &opts.discord, 0, 1, 1, tx_onoff,
      "Shows \"Playing Hookshot\" and the time played in your Discord status, while Discord runs on this PC.", nullptr, false,
      true},
@@ -1479,9 +1490,9 @@ constexpr int64_t kMarqueeStep = 150000000LL, kMarqueeRest = 1200000000LL;   // 
 int hover_tab = -1;
 int drag_row = -1;
 bool mouse_read = false;   // (the menu has read the mouse since it opened)
-bool is_slider(const Row& r) { return (!strncmp(r.name, "PsychoV35 ", 10) && r.hi > 2) || r.value == &opts.sharpness || r.value == &opts.mouse_sens || r.value == &opts.gyro_sens_x || r.value == &opts.gyro_sens_y; }
+bool is_slider(const Row& r) { return (!strncmp(r.name, "PsychoV35 ", 10) && r.hi > 2) || r.value == &opts.sharpness || r.value == &opts.mouse_sens || r.value == &opts.gyro_sens_x || r.value == &opts.gyro_sens_y || r.value == &opts.volume; }
 /// (a scale: the arrows and a click stop at its ends; Rumble strength would go from Off to its strongest)
-bool stops_at_ends(const Row& r) { return (!strncmp(r.name, "PsychoV35 ", 10) && r.hi > 2) || r.value == &opts.mouse_sens || r.value == &opts.rumble || r.value == &opts.gyro_sens_x || r.value == &opts.gyro_sens_y; }
+bool stops_at_ends(const Row& r) { return (!strncmp(r.name, "PsychoV35 ", 10) && r.hi > 2) || r.value == &opts.mouse_sens || r.value == &opts.rumble || r.value == &opts.gyro_sens_x || r.value == &opts.gyro_sens_y || r.value == &opts.volume; }
 /// (the ini's Rumble strength on the menu's steps: 0 to 150, the nearest 25)
 int rumble_step(int v) { return (std::min(std::max(v, 0), 150) + 12) / 25 * 25; }
 std::string ini_path() {
@@ -2749,6 +2760,18 @@ static void lowend_probe_frame() {
                  fps, lowend_probe.window_s, lowend_probe.threshold);
     }
 }
+static bool options_file_found;   // (hookshot_options.ini existed when the menu started: menu_first_run_textures)
+void menu_first_run_textures() {
+    static const bool on = getenv("RX_VK_TEX_LOW_FIRST_RUN") && atoi(getenv("RX_VK_TEX_LOW_FIRST_RUN")) != 0;
+    if (!on || options_file_found || getenv("RX_VK_TEX_LOW")) return;
+    options_file_found = true;
+    const uint64_t vram = device_vram_bytes();
+    if (!vram || vram > (6ull << 30) + (512ull << 20)) return;
+    opts.tex_low = 1;
+    save();
+    logf("vk: Texture resolution: first run on a card of %llu MB, started at Low (saved to the options file; the player's choice from now on)",
+         (unsigned long long)(vram >> 20));
+}
 static bool dlss_model_saved;   // (hookshot_options.ini has a dlss_model line)
 void menu_first_run_model(uint32_t vendor_id, uint32_t device_id) {
     if (dlss_model_saved || vendor_id != 0x10de) return;   // (only NVIDIA GPUs run DLSS; a saved value is never changed)
@@ -2772,7 +2795,7 @@ void menu_init() {
         protect_hearts.store(hearts && !strcmp(hearts, "1"));
     }
     if (FILE* f = fopen(ini_path().c_str(), "r")) {
-        has_options = true;
+        has_options = options_file_found = true;
         char line[80];
         bool has_resolution = false;
         bool v2 = false;
@@ -2845,6 +2868,7 @@ void menu_init() {
             logf("vk: options: the saved Upscaler was DLAA or FSR 4's Native AA: now the Upscaler %s with Render resolution %s",
                  opts.dlss == ur::FSR4 ? "AMD FSR 4" : "NVIDIA DLSS", opts.dlss == ur::FSR4 ? "Native AA" : "DLAA (native)");
         opts.rumble = rumble_step(opts.rumble);   // (a hand-edited 60: 50, on the arrows' steps)
+        opts.volume = opts.volume / 5 * 5;   // (a hand-edited 63: 60; the row is clamped to 0..100 above; host/nn_audio.c)
         // (Game speed is Real time by default now: Per frame played at half speed at 30 fps, the "slow motion" players
         // reported. An options file from before kept the old default whether chosen or not: Real time for it too)
         if (!v2) opts.realtime = 1;
@@ -2864,6 +2888,9 @@ void menu_init() {
         if (opts.hdr == 3) opts.hdr = 2, opts.hdr_tonemap = 1;
     }
     if (const char* e = getenv("RX_VK_DLSS_PRE_BLOOM"); e && *e) opts.dlss_pre_bloom = atoi(e) != 0;   // (after Longshot 83b161e3)
+    if (const char* e = getenv("RX_VK_TEX_LOW"); e && *e) opts.tex_low = atoi(e) != 0;   // (HeyListen: for one run, tex_low.h)
+    if (const char* e = getenv("RX_VK_RENDER_RES"); e && *e)   // (HeyListen, a measurement: the Render resolution's value for one run, upscaler_rows.h kPercent)
+        opts.resolution = std::min(std::max(atoi(e), 0), ur::kValues - 1);
     if (const char* e = getenv("RX_VK_UPSCALE"))
         for (Row& r : rows)
             if (r.value == &opts.upscale) *r.value = std::min(std::max(atoi(e), r.lo), r.hi);
@@ -2958,12 +2985,18 @@ void menu_note_present_sizes(uint32_t picture_w, uint32_t picture_h, uint32_t wi
     const auto c = [](uint32_t v) { return (uint64_t)std::min(v, 0xffffu); };
     present_sizes.store(c(picture_w) << 48 | c(picture_h) << 32 | c(window_w) << 16 | c(window_h), std::memory_order_relaxed);
 }
+std::atomic<bool> pacer_presents{false};   // (the present pacer's thread shows the frames: the overlay's times are its presents')
+void menu_pacer_presents(bool on) { pacer_presents.store(on, std::memory_order_relaxed); }
+void menu_note_paced_present() {
+    if (opts.show_fps) perf_note_frame();   // (the overlay's frame times: vk_perf.cpp)
+}
 void menu_note_frame(bool game_frame, int shown) {
     if (shown) {
         shown_frames.fetch_add(shown, std::memory_order_relaxed);
         lowend_probe_frame();   // (the Lowest preset measure, while it runs)
         perf_frame_shown();   // (the performance summary's frame, when it is on: perf_report.cpp)
-        if (opts.show_fps) perf_note_frame();   // (the overlay's frame times: vk_perf.cpp)
+        // (the overlay's frame times, unless the present pacer's thread shows the frames: then at its presents, above)
+        if (!pacer_presents.load(std::memory_order_relaxed)) menu_note_paced_present();
     }
     if (game_frame) game_frames.fetch_add(1, std::memory_order_relaxed);
 }
@@ -3123,7 +3156,8 @@ void menu_tick() {
     HWND fg = GetForegroundWindow();
     DWORD pid = 0;
     if (fg) GetWindowThreadProcessId(fg, &pid);
-    const bool mine = pid == GetCurrentProcessId();
+    static const bool script_only = getenv("HOS_INPUT_SCRIPT_ONLY") != nullptr;   // (test runs: no key of the player's, host/nn_hid.c)
+    const bool mine = pid == GetCurrentProcessId() && !script_only;
     bool press[K_N] = {};
     for (int i = 0; i < K_N; i++) {
         const bool down = mine && (GetAsyncKeyState(keys[i]) & 0x8000) != 0;

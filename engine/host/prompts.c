@@ -1052,6 +1052,12 @@ static void box_note(uint64_t box, uint64_t text, uint32_t len, const uint8_t *s
     }
 }
 
+/* 1 for a box whose text is drawn from a texture the game makes for it (+380 bit 2) */
+static int box_texture_text(uint64_t box) {
+    const uint32_t *flags = (const uint32_t *)hos_guest_range(box + 380, 4);
+    return flags && (*flags & 4);
+}
+
 /* the box's codes for the buttons as they are now; 1 when it changed them. note: the box is put in the table of boxes seen */
 static int box_rewrite(uint64_t box, int note) {
     uint64_t at;
@@ -1162,14 +1168,28 @@ static int boxes_rewrite(int *looked) {
         if (!st || *st != copy[k].status || !vt || *vt != copy[k].vtable || !box_text(copy[k].box, &at, &len)) continue;   /* (gone, or another) */
         (*looked)++;
         if (box_rewrite(copy[k].box, 0)) {
-            mark_box(copy[k].box, 0x20000 | 0x100000);
             done++;
+            /* (a box whose text the game draws from a texture of its own, +380 bit 2: the hint bars' icons. The game lays one out by
+                setting its status bits and telling the boxes above and the thread that makes the texture, in one go; bits written here
+                alone lay it out and drop its glyphs for good, for a bar shown at the change and for one hidden then. Its codes are
+                rewritten, and the game's own layout when the bar is shown again makes the new icons: PROMPT4) */
+            if (box_texture_text(copy[k].box)) continue;
+            mark_box(copy[k].box, 0x20000 | 0x100000);
             AcquireSRWLockExclusive(&seen_lock);   /* (laid out again when it is next drawn too: see box_drawn) */
             if (seen_box[k].box == copy[k].box) seen_box[k].pend = 1, seen_box[k].last = 0;
             ReleaseSRWLockExclusive(&seen_lock);
         }
     }
     return done;
+}
+
+/* (host/hl_talklog.c) what a box is: its text length (0: none readable), whether the text has codes, and the box's class (vtable) */
+void hos_prompts_box_desc(uint64_t box, uint32_t *len, int *codes, uint64_t *vtable) {
+    uint64_t at;
+    uint32_t n = 0;
+    const uint8_t *s = box_text(box, &at, &n);
+    const uint64_t *vtp = (const uint64_t *)hos_guest_range(box, 8);
+    *len = s ? n : 0, *codes = s ? has_code(s, n) : 0, *vtable = vtp ? *vtp : 0;
 }
 
 /* nx2/oot_patches.py, as the game lays a text box out (f_8152aec0, before it looks at the box's status: laid out now) */
@@ -1184,6 +1204,11 @@ void hos_prompts_text_draw(uint64_t box) {
     static int first = 1;
     if (first) first = 0, hos_log("prompts: the first text box drawn since the start (box %#llx)", (unsigned long long)box);
     InterlockedIncrement(&calls_draw);
+    {   /* (host/hl_talklog.c: the first box after a talk request ends its measure) */
+        extern volatile int hos_talk_armed;
+        extern void hos_talk_box_drawn(uint64_t box);
+        if (hos_talk_armed) hos_talk_box_drawn(box);
+    }
     if (pending_n) box_drawn(box);
     if (text_rewrite(box)) mark_box(box, 0x20000 | 0x100000);
 }
