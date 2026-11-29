@@ -34,7 +34,7 @@ struct Config {
 };
 inline Config parse(const char* mode, const char* wait, bool order_thread) {
     Config c;
-    c.mode = order_thread ? 1 : 0;
+    c.mode = 1;
     if (mode && *mode) {
         const int m = atoi(mode);
         c.mode = m < 0 ? 0 : (m > 2 ? 2 : m);
