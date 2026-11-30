@@ -10,7 +10,7 @@ python -I engine/scripts/list_switches.py
 
 and commit both files. A test (`engine/tests/test_switches_documented.py`) fails when a switch read in the source is missing here or the data file is out of date.
 
-1611 switches: 56 players may be told to use, 407 diagnostic, 1148 developer-only; 1392 have a real explanation and 219 are marked `undocumented`.
+1636 switches: 56 players may be told to use, 410 diagnostic, 1170 developer-only; 1416 have a real explanation and 220 are marked `undocumented`.
 
 ## How to set a switch
 
@@ -69,10 +69,10 @@ The entries below say what each one does, its values and default, and when it is
 | [Memory and textures](#memory-and-textures) | 231 | 10 | 0 | 221 |
 | [Audio](#audio) | 15 | 5 | 10 | 0 |
 | [Input and controllers](#input-and-controllers) | 14 | 1 | 13 | 0 |
-| [Native engine (`HL_*`)](#native-engine-hl_) | 125 | 1 | 42 | 82 |
+| [Native engine (`HL_*`)](#native-engine-hl_) | 149 | 1 | 44 | 104 |
 | [Host and OS (`HOS_*` and the system's variables)](#host-and-os-hos_-and-the-systems-variables) | 143 | 10 | 0 | 133 |
 | [Telemetry and crash reports](#telemetry-and-crash-reports) | 12 | 0 | 12 | 0 |
-| [Diagnostics and logging](#diagnostics-and-logging) | 316 | 0 | 316 | 0 |
+| [Diagnostics and logging](#diagnostics-and-logging) | 317 | 0 | 317 | 0 |
 | [Build and lift time (`A64_*`, `RX_*` and `HOOKSHOT_*` the builder reads)](#build-and-lift-time-a64_-rx_-and-hookshot_-the-builder-reads) | 100 | 0 | 0 | 100 |
 
 ## Renderer: upscaling, frame generation, HDR, V-Sync and presentation
@@ -229,7 +229,7 @@ NVIDIA DLAA before the game's bloom and tone map (HeyListen, after Longshot a762
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_menu.cpp:354` and 1 more place.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_menu.cpp:356` and 1 more place.
 
 #### `RX_VK_FORCE_UPSCALE_STUB` - developer
 
@@ -369,7 +369,7 @@ No frame generation whatever the menu says; over the options file: its multiplie
 
 **When a player would use it:** The upscaler causes artifacts: `=0` to `2` choose the filter for one run.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_menu.cpp:2894`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_menu.cpp:2918`.
 
 ### Frame generation
 
@@ -461,7 +461,7 @@ No frame generation whatever the menu says; over the options file: its multiplie
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_menu.cpp:2884`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_menu.cpp:2908`.
 
 #### `RX_VK_FRAMEGEN_RADIUS` - developer
 
@@ -543,7 +543,7 @@ Over the options file: the output resolution (0 2048x1152, 1 2560x1440, 2 3840x2
 
 **When a player would use it:** An ultrawide monitor: `HOS_ASPECT=2.3889` gives the wider 21:9 picture for one run.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_main.c:2353`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_main.c:2346`.
 
 #### `HOS_DPI_UNAWARE` - player
 
@@ -563,7 +563,7 @@ undocumented: host/display.c:113 (in `dpi_aware_thread()`) reads it as an on/off
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_main.c:2377`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_main.c:2370`.
 
 #### `HOS_FS_OVERLAY` - developer
 
@@ -583,7 +583,7 @@ Starts in fullscreen; the Insert menu's Fullscreen row is then left alone.
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_menu.cpp:3009` and 2 more places.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_menu.cpp:3033` and 2 more places.
 
 #### `HOS_HUD_FULL_RATIO` - developer
 
@@ -633,7 +633,7 @@ Over the options file: the output resolution (0 2048x1152, 1 2560x1440, 2 3840x2
 
 **When a player would use it:** The output resolution is wrong or the game starts at a size the screen cannot show: `0` to `4` pick a resolution for one run.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_menu.cpp:2899` and 1 more place.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_menu.cpp:2923` and 1 more place.
 
 #### `HOS_PRESENT_NOWAIT` - diagnostic
 
@@ -653,7 +653,7 @@ Over the options file: the output resolution (0 2048x1152, 1 2560x1440, 2 3840x2
 
 **When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_thread.c:1182`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_thread.c:1196`.
 
 #### `HOS_REALTIME_WINDOW` - diagnostic
 
@@ -683,7 +683,7 @@ The HUD's layout on a screen that is not 16:9, over the menu's HUD layout row: `
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_menu.cpp:480` and 2 more places.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_menu.cpp:482` and 2 more places.
 
 #### `HOS_WINDOW_NOACTIVATE` - diagnostic
 
@@ -743,7 +743,7 @@ The Insert menu's HDR row for one run (the ini keeps the player's choice).
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_menu.cpp:2886`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_menu.cpp:2910`.
 
 #### `RX_VK_HDR_FIND` - developer
 
@@ -793,7 +793,7 @@ No frame generation whatever the menu says; over the options file: its multiplie
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_menu.cpp:2885`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_menu.cpp:2909`.
 
 #### `RX_VK_PRESENT_QUEUE` - diagnostic
 
@@ -833,7 +833,7 @@ NVIDIA DLSS and Reflex for one run: the readme's NVIDIA DLSS section. `RX_VK_DLS
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_menu.cpp:2892`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_menu.cpp:2916`.
 
 #### `RX_VK_STORM_HOLD_PRESENT` - diagnostic
 
@@ -863,7 +863,7 @@ The menu's button prompts for a controller or the keys, whatever was used last (
 
 **When a player would use it:** Screenshots need one set of button prompts: `pad` or `keys`.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_menu.cpp:3188`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_menu.cpp:3213`.
 
 #### `SDL_VIDEODRIVER` - diagnostic
 
@@ -2295,7 +2295,7 @@ RX_VK_CATCHUP_FORCE=1: forced, as before.
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_replay.cpp:9376`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_replay.cpp:9444`.
 
 #### `RX_VK_CHUNK` - developer
 
@@ -2345,7 +2345,7 @@ One consumer: with Vulkan the WebGPU renderer never runs. (HeyListen, TICK-061, 
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_main.c:548` and 1 more place.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_main.c:549` and 1 more place.
 
 #### `RX_VK_COMPILE_AT_ONCE` - developer
 
@@ -2665,7 +2665,7 @@ The flash detector, with `RX_VK_SHOTS` and `RX_VK_SHOT_EVERY=1`: writes the fram
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_menu.cpp:2660`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_menu.cpp:2684`.
 
 #### `RX_VK_FOG_BOXES` - developer
 
@@ -2905,7 +2905,7 @@ Linux, RADV: keeps `RADV_FORCE_VRS_CONFIG_FILE`. The Steam Deck's Game Mode sets
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_main.c:790`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_main.c:791`.
 
 #### `RX_VK_HANDLES_LIVE` - developer
 
@@ -3215,7 +3215,7 @@ Timed Insert menu keys: `INS`, `UP`, `DOWN`, `LEFT`, `RIGHT`, `ESC`, `ENTER`, `T
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_menu.cpp:3216`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_menu.cpp:3241`.
 
 #### `RX_VK_METER_HOLD` - player
 
@@ -3685,7 +3685,7 @@ RX_VK_SSBO_DEVICE_ALIGN=1: the device's own, as before (longshot c4e8e2ea) Wheth
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_replay.cpp:9497`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_replay.cpp:9565`.
 
 #### `RX_VK_ORDER_PIN` - developer
 
@@ -3695,7 +3695,7 @@ RX_VK_SSBO_DEVICE_ALIGN=1: the device's own, as before (longshot c4e8e2ea) Wheth
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_replay.cpp:9646`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_replay.cpp:9714`.
 
 #### `RX_VK_ORDER_POLL_JOIN` - developer
 
@@ -3705,7 +3705,7 @@ RX_VK_SSBO_DEVICE_ALIGN=1: the device's own, as before (longshot c4e8e2ea) Wheth
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_replay.cpp:10225`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_replay.cpp:10293`.
 
 #### `RX_VK_ORDER_PRIO` - developer
 
@@ -3715,7 +3715,7 @@ RX_VK_SSBO_DEVICE_ALIGN=1: the device's own, as before (longshot c4e8e2ea) Wheth
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_replay.cpp:9641`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_replay.cpp:9709`.
 
 #### `RX_VK_ORDER_R4_LEARN` - developer
 
@@ -3725,7 +3725,7 @@ RX_VK_SSBO_DEVICE_ALIGN=1: the device's own, as before (longshot c4e8e2ea) Wheth
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_replay.cpp:10026`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_replay.cpp:10094`.
 
 #### `RX_VK_ORDER_R4_MAP` - developer
 
@@ -3735,7 +3735,7 @@ RX_VK_SSBO_DEVICE_ALIGN=1: the device's own, as before (longshot c4e8e2ea) Wheth
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_replay.cpp:10119`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_replay.cpp:10187`.
 
 #### `RX_VK_ORDER_R4_OWN` - developer
 
@@ -3745,7 +3745,7 @@ RX_VK_SSBO_DEVICE_ALIGN=1: the device's own, as before (longshot c4e8e2ea) Wheth
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_replay.cpp:10043`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_replay.cpp:10111`.
 
 #### `RX_VK_ORDER_RB_AUDIT` - developer
 
@@ -3755,7 +3755,7 @@ RX_VK_SSBO_DEVICE_ALIGN=1: the device's own, as before (longshot c4e8e2ea) Wheth
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_replay.cpp:10182`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_replay.cpp:10250`.
 
 #### `RX_VK_ORDER_RB_JOIN` - developer
 
@@ -3765,7 +3765,7 @@ RX_VK_SSBO_DEVICE_ALIGN=1: the device's own, as before (longshot c4e8e2ea) Wheth
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_replay.cpp:10006`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_replay.cpp:10074`.
 
 #### `RX_VK_ORDER_SIGNAL_MS` - developer
 
@@ -3775,7 +3775,7 @@ RX_VK_SSBO_DEVICE_ALIGN=1: the device's own, as before (longshot c4e8e2ea) Wheth
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_replay.cpp:9657`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_replay.cpp:9725`.
 
 #### `RX_VK_ORDER_THREAD` - developer
 
@@ -3795,7 +3795,7 @@ DLAA only (DLSS's other modes draw the scene smaller than the output), and not w
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_menu.cpp:359` and 2 more places.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_menu.cpp:361` and 2 more places.
 
 #### `RX_VK_PARALLEL_AFFINITY` - developer
 
@@ -4065,7 +4065,7 @@ Over RX_VK_PREDICT_MAX_KWORDS (100: 100k words, v0.4.3; 0: no limit) a program i
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_replay.cpp:9226`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_replay.cpp:9294`.
 
 #### `RX_VK_PRESYNC_EARLY` - developer
 
@@ -4185,7 +4185,7 @@ The log says which rule decided after its first line, `env: Mesa's submit thread
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_main.c:756` and 1 more place.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_main.c:757` and 1 more place.
 
 #### `RX_VK_RB_C0_KEEP` - developer
 
@@ -4395,7 +4395,7 @@ Texture and sampler registrations: in order with the submits ---- A registration
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_replay.cpp:10560` and 2 more places.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_replay.cpp:10628` and 2 more places.
 
 #### `RX_VK_REJECT_KEYS` - developer
 
@@ -4435,7 +4435,7 @@ Texture and sampler registrations: in order with the submits ---- A registration
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_replay.cpp:10819`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_replay.cpp:10887`.
 
 #### `RX_VK_REMADE_SKIP` - developer
 
@@ -4955,7 +4955,7 @@ While the storm hold is on, n workers translate: the base ones (a third of the h
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_replay.cpp:10337`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_replay.cpp:10405`.
 
 #### `RX_VK_SUB_OVERLAP` - developer
 
@@ -5035,7 +5035,7 @@ Keeps the threads that only compile in the background (RX_VK_THREAD_PRIO) off th
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_replay.cpp:9274` and 1 more place.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_replay.cpp:9342` and 1 more place.
 
 #### `RX_VK_TL` - developer
 
@@ -5767,13 +5767,13 @@ Leaves out the draws of these programs (default `53509044401d78d2`; `-` leaves o
 
 #### `__GL_SHADER_DISK_CACHE_PATH` - developer
 
-undocumented: host/hos_main.c:614 (in `nv_cache_env()`) reads it as a path: `if (getenv("__GL_SHADER_DISK_CACHE_PATH")) {`. No comment in the source says what it changes.
+undocumented: host/hos_main.c:615 (in `nv_cache_env()`) reads it as a path: `if (getenv("__GL_SHADER_DISK_CACHE_PATH")) {`. No comment in the source says what it changes.
 
 **Values:** a path (text). **Default:** unset.
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In the process environment (or in a file named by `HOS_ENV_FILE`); `hookshot_env.txt` refuses this one. **Read at:** `host/hos_main.c:614` and 1 more place.
+**Set it:** In the process environment (or in a file named by `HOS_ENV_FILE`); `hookshot_env.txt` refuses this one. **Read at:** `host/hos_main.c:615` and 1 more place.
 
 #### `__GL_SHADER_DISK_CACHE_SIZE` - developer
 
@@ -5783,17 +5783,17 @@ Set before anything loads Vulkan (the driver reads these when its library is loa
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In the process environment (or in a file named by `HOS_ENV_FILE`); `hookshot_env.txt` refuses this one. **Read at:** `host/hos_main.c:634`.
+**Set it:** In the process environment (or in a file named by `HOS_ENV_FILE`); `hookshot_env.txt` refuses this one. **Read at:** `host/hos_main.c:635`.
 
 #### `__GL_SHADER_DISK_CACHE_SKIP_CLEANUP` - developer
 
-undocumented: host/hos_main.c:638 (in `nv_cache_env()`) reads it as a text value: `if (!getenv("__GL_SHADER_DISK_CACHE_SKIP_CLEANUP")) {`. No comment in the source says what it changes.
+undocumented: host/hos_main.c:639 (in `nv_cache_env()`) reads it as a text value: `if (!getenv("__GL_SHADER_DISK_CACHE_SKIP_CLEANUP")) {`. No comment in the source says what it changes.
 
 **Values:** text. **Default:** unset.
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In the process environment (or in a file named by `HOS_ENV_FILE`); `hookshot_env.txt` refuses this one. **Read at:** `host/hos_main.c:638`.
+**Set it:** In the process environment (or in a file named by `HOS_ENV_FILE`); `hookshot_env.txt` refuses this one. **Read at:** `host/hos_main.c:639`.
 
 ### Mesh, draws and synchronization
 
@@ -5805,7 +5805,7 @@ A lift without the option never asks: MXCSR is left alone, as before. HOS_FPCR_S
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_thread.c:613`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_thread.c:627`.
 
 #### `HOS_NVN_SYNC_BLOCK` - developer
 
@@ -7221,7 +7221,7 @@ GPU writes to mirrored pools are not copied back to guest memory (an experiment,
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_menu.cpp:2766` and 1 more place.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_menu.cpp:2790` and 1 more place.
 
 #### `RX_VK_TEX_LOW_DIM` - developer
 
@@ -7241,7 +7241,7 @@ GPU writes to mirrored pools are not copied back to guest memory (an experiment,
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_menu.cpp:2765`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_menu.cpp:2789`.
 
 #### `RX_VK_TEX_MAX_DIM` - developer
 
@@ -8105,7 +8105,7 @@ undocumented: host/nn_libc.c:7 (in `guest_libc()`) reads it as an on/off switch:
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_main.c:204`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_main.c:205`.
 
 #### `HOS_GUEST_PAGES` - developer
 
@@ -8159,13 +8159,13 @@ The heaps: not while hos_heapsplit.c measures their coldness itself (HOS_HEAP_SP
 
 #### `HOS_KEEP_FREED_PAGES` - developer
 
-undocumented: host/hos_mem.c:150 (in `discard_pages()`) reads it as an on/off switch: `if (keep < 0) keep = getenv("HOS_KEEP_FREED_PAGES") != NULL;`. No comment in the source says what it changes.
+undocumented: host/hos_mem.c:162 (in `discard_pages()`) reads it as an on/off switch: `if (keep < 0) keep = getenv("HOS_KEEP_FREED_PAGES") != NULL;`. No comment in the source says what it changes.
 
 **Values:** on or off (0, false, off, no and empty are off). **Default:** off (unset).
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_mem.c:150`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_mem.c:162`.
 
 #### `HOS_LARGE_PAGES` - developer
 
@@ -8215,7 +8215,7 @@ A diagnostic: `AllocateMemoryPages` is refused past the console's total (heap an
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_mem.c:458`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_mem.c:470`.
 
 #### `HOS_SHADOW_BUCKET` - developer
 
@@ -8255,7 +8255,7 @@ HOS_TEST_ALLOC_REFUSE=<text>: every allocation through here whose label contains
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_mem.c:475`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_mem.c:487`.
 
 #### `RX_GPU_FRAMES_AHEAD` - developer
 
@@ -8955,7 +8955,7 @@ Linux: a pool larger than udmabuf's limit (several dma-bufs in a sparse buffer) 
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_replay.cpp:10242` and 1 more place.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_replay.cpp:10310` and 1 more place.
 
 #### `RX_VK_WAIT_GPU` - developer
 
@@ -9263,7 +9263,7 @@ HOS_INPUT_SCRIPT_ONLY=1 (test runs): the player's keyboard, mouse and pads are n
 
 **When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_menu.cpp:3159` and 1 more place.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_menu.cpp:3184` and 1 more place.
 
 ### Input diagnostics
 
@@ -9279,7 +9279,7 @@ HOS_INPUT_SCRIPT_ONLY=1 (test runs): the player's keyboard, mouse and pads are n
 
 ## Native engine (`HL_*`)
 
-125 switches of the native engine (`HL_*`).
+149 switches of the native engine (`HL_*`).
 
 ### Main loop
 
@@ -9323,7 +9323,7 @@ Not asked if you had set the Quality preset or the rows it sets. `HL_LOWEND=0` n
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_menu.cpp:2714`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_menu.cpp:2738`.
 
 #### `HL_MEM_COLD_HIGH_MB` - developer
 
@@ -9366,6 +9366,16 @@ HL_STEP_SCAN=<s> (with HL_TRACE=1): which of the game's objects count frames and
 **Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_trace.c:257`.
 
 ### Hooks and tracing
+
+#### `HL_COOP_TRACE` - diagnostic
+
+HL_COOP_PUPPET_ACTOR=<actor name> what is created (default Animal_Cow_LinkHouse: the placement proof on an actor the game has; the Link puppet pack's actor name goes here, see nx2/puppet_pack.py) HL_COOP_PUPPET_POSE=none|shadow shadow: the player's own AS command (slot 0: name, frame, rate) copied to the figure 30 frames late HL_COOP_PUPPET_OFFSET=<metres> how far beside the player (default 2) HL_COOP_PUPPET_DIR=ahead (the test puppet along the player's third basis row: ahead or behind, by the offset's sign) HL_COOP_MAXW=<rad/s> (the most a remote figure turns a second toward the received yaw, default 6) HL_COOP_TRACE=1|2 (logs the wall-clock ms and place of the local player and of the shown remote every frame: a test of the delay; 2 adds the newest state, its speed, the prediction and the place read back from the figure) HL_COOP_TURN=3 (the body's next rotation from a quaternion of the ...
+
+**Values:** a whole number (`1`, `3` in the description). **Default:** 0.
+
+**When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_coop.c:889` and 1 more place.
 
 #### `HL_GFX` - developer
 
@@ -9538,6 +9548,16 @@ The back end (gpu/vk, through the renderer interface's trace_gpu) records its wr
 **Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_trace.c:367`.
 
 ### Native engine diagnostics
+
+#### `HL_COOP_DUMP` - diagnostic
+
+HL_COOP_PUPPET_ACTOR=<actor name> what is created (default Animal_Cow_LinkHouse: the placement proof on an actor the game has; the Link puppet pack's actor name goes here, see nx2/puppet_pack.py) HL_COOP_PUPPET_POSE=none|shadow shadow: the player's own AS command (slot 0: name, frame, rate) copied to the figure 30 frames late HL_COOP_PUPPET_OFFSET=<metres> how far beside the player (default 2) HL_COOP_PUPPET_DIR=ahead (the test puppet along the player's third basis row: ahead or behind, by the offset's sign) HL_COOP_MAXW=<rad/s> (the most a remote figure turns a second toward the received yaw, default 6) HL_COOP_TRACE=1|2 (logs the wall-clock ms and place of the local player and of the shown remote every frame: a test of the delay; 2 adds the newest state, its speed, the prediction and the place read back from the figure) HL_COOP_TURN=3 (the body's next rotation from a quaternion of the ...
+
+**Values:** on or off (0, false, off, no and empty are off); the description names `1`, `3`. **Default:** off (unset).
+
+**When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_coop.c:887`.
 
 #### `HL_DISPATCH_CHECK` - diagnostic
 
@@ -9851,6 +9871,206 @@ HL_UBO_MEMO_CHECK=1 (implies the switch): every hit is also worked out and compa
 
 ### Native engine
 
+#### `HL_COOP_BASIS_AT` - developer
+
+HL_COOP_TURN=2: the figure's facing through the actor's own basis (three vectors of three floats; the mapper reads it at actor+816 / 828 / 840: HL_COOP_BASIS_AT=<hex offset> moves it, HL_COOP_BASIS_T=1 writes the transpose); the value read back before the next write says whether something else writes it each frame (counted in P.basis_over, "overwritten" in the tick line).
+
+**Values:** on or off (0, false, off, no and empty are off); the description names `1`, `2`. **Default:** off (unset).
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_coop.c:885`.
+
+#### `HL_COOP_BASIS_T` - developer
+
+HL_COOP_TURN=2: the figure's facing through the actor's own basis (three vectors of three floats; the mapper reads it at actor+816 / 828 / 840: HL_COOP_BASIS_AT=<hex offset> moves it, HL_COOP_BASIS_T=1 writes the transpose); the value read back before the next write says whether something else writes it each frame (counted in P.basis_over, "overwritten" in the tick line).
+
+**Values:** on or off (0, false, off, no and empty are off); the description names `2`, `1`. **Default:** off (unset).
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_coop.c:886`.
+
+#### `HL_COOP_BODY_HOPS` - developer
+
+(HL_COOP_BODY_HOPS=a,b,c,d,e,f in hex tries another walk without a build).
+
+**Values:** text. **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_coop.c:284`.
+
+#### `HL_COOP_CHAIN` - developer
+
+HL_COOP_CHAIN=<index>,<link0>,<link1> in hex: the walk's slots, for a game version that moved them.
+
+**Values:** text. **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_coop.c:879`.
+
+#### `HL_COOP_GAIN` - developer
+
+HL_COOP_TURN=3: the facing through the body's angular velocity, the way the game turns a controller body: f_804f47b0 (body, out vec3, target quaternion) or f_8014aad0 (quaternion, out, body) COMPUTE the angular velocity that reaches the target in one step, f_8014b790 (body, pointer to a vec3) applies it. HL_COOP_QUAT=1 the second order, 2 the first (default), 5 no computing: omega = HL_COOP_GAIN (default 20) times the yaw error. The omega and the yaw read back from actor+0x328 are logged for the first frames; the flags at body+112 of the player's body and the puppet's are logged once.
+
+**Values:** on or off (0, false, off, no and empty are off); the description names `3`, `1`. **Default:** off (unset).
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_coop.c:894`.
+
+#### `HL_COOP_HOST` - developer
+
+A session (HL_COOP_HOST / HL_COOP_JOIN): the puppet is the other player, not a shadow.
+
+**Values:** text. **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_coop.c:849` and 1 more place.
+
+#### `HL_COOP_JOIN` - developer
+
+A session (HL_COOP_HOST / HL_COOP_JOIN): the puppet is the other player, not a shadow.
+
+**Values:** text. **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_coop.c:849` and 1 more place.
+
+#### `HL_COOP_MAXW` - developer
+
+The yaw the figure is turned to: the remote's, moved toward at a bounded rate (HL_COOP_MAXW rad/s) the game's malloc block: create argument, name, handle slot, AS request, AS names.
+
+**Values:** on or off (0, false, off, no and empty are off). **Default:** off (unset).
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_coop.c:893`.
+
+#### `HL_COOP_PASS` - developer
+
+HL_COOP_PUPPET_ACTOR=<actor name> what is created (default Animal_Cow_LinkHouse: the placement proof on an actor the game has; the Link puppet pack's actor name goes here, see nx2/puppet_pack.py) HL_COOP_PUPPET_POSE=none|shadow shadow: the player's own AS command (slot 0: name, frame, rate) copied to the figure 30 frames late HL_COOP_PUPPET_OFFSET=<metres> how far beside the player (default 2) HL_COOP_PUPPET_DIR=ahead (the test puppet along the player's third basis row: ahead or behind, by the offset's sign) HL_COOP_MAXW=<rad/s> (the most a remote figure turns a second toward the received yaw, default 6) HL_COOP_TRACE=1|2 (logs the wall-clock ms and place of the local player and of the shown remote every frame: a test of the delay; 2 adds the newest state, its speed, the prediction and the place read back from the figure) HL_COOP_TURN=3 (the body's next rotation from a quaternion of the ...
+
+**Values:** text (`1`, `3` named). **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_coop.c:856`.
+
+#### `HL_COOP_PUPPET_ACTOR` - developer
+
+undocumented: host/hl_coop.c:899 reads it as a text value: `const char *n = getenv("HL_COOP_PUPPET_ACTOR");`. No comment in the source says what it changes.
+
+**Values:** text. **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_coop.c:899`.
+
+#### `HL_COOP_PUPPET_DIR` - developer
+
+(The other player's own place) beside the player along his own right: the rotation's first row (the layout reads as rows) scaled by the offset (HL_COOP_PUPPET_DIR=ahead: along the third row, in front or behind).
+
+**Values:** a path (text). **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In the process environment (or in a file named by `HOS_ENV_FILE`); `hookshot_env.txt` refuses this one. **Read at:** `host/hl_coop.c:882`.
+
+#### `HL_COOP_PUPPET_FACE` - developer
+
+HL_COOP_PUPPET_ACTOR=<actor name> what is created (default Animal_Cow_LinkHouse: the placement proof on an actor the game has; the Link puppet pack's actor name goes here, see nx2/puppet_pack.py) HL_COOP_PUPPET_POSE=none|shadow shadow: the player's own AS command (slot 0: name, frame, rate) copied to the figure 30 frames late HL_COOP_PUPPET_OFFSET=<metres> how far beside the player (default 2) HL_COOP_PUPPET_DIR=ahead (the test puppet along the player's third basis row: ahead or behind, by the offset's sign) HL_COOP_MAXW=<rad/s> (the most a remote figure turns a second toward the received yaw, default 6) HL_COOP_TRACE=1|2 (logs the wall-clock ms and place of the local player and of the shown remote every frame: a test of the delay; 2 adds the newest state, its speed, the prediction and the place read back from the figure) HL_COOP_TURN=3 (the body's next rotation from a quaternion of the ...
+
+**Values:** text (`1`, `3` named). **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_coop.c:897`.
+
+#### `HL_COOP_PUPPET_FIX` - developer
+
+(HL_COOP_PUPPET_FIX=1: stays where it first stood, so the player can walk into it) (what its body does: where the engine left it since our last write, and how near the player came).
+
+**Values:** on or off (0, false, off, no and empty are off); the description names `1`. **Default:** off (unset).
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_coop.c:895`.
+
+#### `HL_COOP_PUPPET_OFFSET` - developer
+
+HL_COOP_PUPPET_ACTOR=<actor name> what is created (default Animal_Cow_LinkHouse: the placement proof on an actor the game has; the Link puppet pack's actor name goes here, see nx2/puppet_pack.py) HL_COOP_PUPPET_POSE=none|shadow shadow: the player's own AS command (slot 0: name, frame, rate) copied to the figure 30 frames late HL_COOP_PUPPET_OFFSET=<metres> how far beside the player (default 2) HL_COOP_PUPPET_DIR=ahead (the test puppet along the player's third basis row: ahead or behind, by the offset's sign) HL_COOP_MAXW=<rad/s> (the most a remote figure turns a second toward the received yaw, default 6) HL_COOP_TRACE=1|2 (logs the wall-clock ms and place of the local player and of the shown remote every frame: a test of the delay; 2 adds the newest state, its speed, the prediction and the place read back from the figure) HL_COOP_TURN=3 (the body's next rotation from a quaternion of the ...
+
+**Values:** text (`1`, `3` named). **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_coop.c:904`.
+
+#### `HL_COOP_PUPPET_POSE` - developer
+
+HL_COOP_PUPPET_ACTOR=<actor name> what is created (default Animal_Cow_LinkHouse: the placement proof on an actor the game has; the Link puppet pack's actor name goes here, see nx2/puppet_pack.py) HL_COOP_PUPPET_POSE=none|shadow shadow: the player's own AS command (slot 0: name, frame, rate) copied to the figure 30 frames late HL_COOP_PUPPET_OFFSET=<metres> how far beside the player (default 2) HL_COOP_PUPPET_DIR=ahead (the test puppet along the player's third basis row: ahead or behind, by the offset's sign) HL_COOP_MAXW=<rad/s> (the most a remote figure turns a second toward the received yaw, default 6) HL_COOP_TRACE=1|2 (logs the wall-clock ms and place of the local player and of the shown remote every frame: a test of the delay; 2 adds the newest state, its speed, the prediction and the place read back from the figure) HL_COOP_TURN=3 (the body's next rotation from a quaternion of the ...
+
+**Values:** text (`1`, `3` named). **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_coop.c:902`.
+
+#### `HL_COOP_PUPPET_TEST` - developer
+
+(HeyListen) Co-op, step A: ONE extra figure standing beside the player, made, placed every frame and deleted by this file through the call bridge (host/hl_guest.h). Off unless HL_COOP_PUPPET_TEST=1: nothing is registered, no game memory is read, the lifted head of f_802eabd0 costs its one test (hl_wrap_active). The frame site: a wrap (host/hl_wrap.c) AFTER the delegate runner f_802eabd0 (the calc step's list of module frames: it runs once a frame on the game's calc thread; the module system frame f_80706be0 has a step hook already).
+
+**Values:** text (`1` named). **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_coop.c:849` and 1 more place.
+
+#### `HL_COOP_QUAT` - developer
+
+HL_COOP_TURN=3: the facing through the body's angular velocity, the way the game turns a controller body: f_804f47b0 (body, out vec3, target quaternion) or f_8014aad0 (quaternion, out, body) COMPUTE the angular velocity that reaches the target in one step, f_8014b790 (body, pointer to a vec3) applies it. HL_COOP_QUAT=1 the second order, 2 the first (default), 5 no computing: omega = HL_COOP_GAIN (default 20) times the yaw error. The omega and the yaw read back from actor+0x328 are logged for the first frames; the flags at body+112 of the player's body and the puppet's are logged once.
+
+**Values:** on or off (0, false, off, no and empty are off); the description names `1`, `2`, `5`, `3`. **Default:** off (unset).
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_coop.c:892`.
+
+#### `HL_COOP_SPIN` - developer
+
+(The same turn read the other way: the rows) (turned round: faces the camera behind the player) HL_COOP_SPIN=1 (a test): the target yaw turns a little each frame, to see in pictures whether the figure turns.
+
+**Values:** on or off (0, false, off, no and empty are off); the description names `1`. **Default:** off (unset).
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_coop.c:888`.
+
+#### `HL_COOP_TURN` - developer
+
+HL_COOP_TURN=3: the facing through the body's angular velocity, the way the game turns a controller body: f_804f47b0 (body, out vec3, target quaternion) or f_8014aad0 (quaternion, out, body) COMPUTE the angular velocity that reaches the target in one step, f_8014b790 (body, pointer to a vec3) applies it. HL_COOP_QUAT=1 the second order, 2 the first (default), 5 no computing: omega = HL_COOP_GAIN (default 20) times the yaw error. The omega and the yaw read back from actor+0x328 are logged for the first frames; the flags at body+112 of the player's body and the puppet's are logged once.
+
+**Values:** text (`3`, `1` named). **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_coop.c:883`.
+
+#### `HL_COOP_TURN_SIGN` - developer
+
+HL_COOP_PUPPET_ACTOR=<actor name> what is created (default Animal_Cow_LinkHouse: the placement proof on an actor the game has; the Link puppet pack's actor name goes here, see nx2/puppet_pack.py) HL_COOP_PUPPET_POSE=none|shadow shadow: the player's own AS command (slot 0: name, frame, rate) copied to the figure 30 frames late HL_COOP_PUPPET_OFFSET=<metres> how far beside the player (default 2) HL_COOP_PUPPET_DIR=ahead (the test puppet along the player's third basis row: ahead or behind, by the offset's sign) HL_COOP_MAXW=<rad/s> (the most a remote figure turns a second toward the received yaw, default 6) HL_COOP_TRACE=1|2 (logs the wall-clock ms and place of the local player and of the shown remote every frame: a test of the delay; 2 adds the newest state, its speed, the prediction and the place read back from the figure) HL_COOP_TURN=3 (the body's next rotation from a quaternion of the ...
+
+**Values:** on or off (0, false, off, no and empty are off); the description names `1`, `3`. **Default:** off (unset).
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_coop.c:891`.
+
 #### `HL_DISPATCH` - developer
 
 HL_DISPATCH=1 (the default, with HL_JOBS on): the stage's work is run by the native dispatcher (hl/bridge/Dispatcher.h) instead of the translated 0x8004ab40, on the same scheduler (docs/native-engine/jobs-boundary.md, "The dispatcher's protocol"). HL_DISPATCH=0: the translated dispatcher, as before. HL_DISPATCH_ALL=1 (the default, with HL_DISPATCH=1): every other caller of the dispatcher runs the native one too, through an entry gate on 0x8004ab40 (nx2/hl_gates.py puts it in the lifted code at build time): the stage's owner taking part in the stage wait 0x806afc40, the frame's last stage 0x83acfb90, and so every job body that waits for a stage.
@@ -9909,7 +10129,7 @@ HL_EXPO_GPU=1: the exposure meter's sums come to the game's CPU from the engine'
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_main.c:1937`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_main.c:1930`.
 
 #### `HL_FP_HEAD_BONE` - developer
 
@@ -9919,7 +10139,7 @@ Link's head through its bone: its local scale 0 while first person is on, so the
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_main.c:1573`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_main.c:1566`.
 
 #### `HL_JOBGROUP` - developer
 
@@ -9959,7 +10179,7 @@ Not asked if you had set the Quality preset or the rows it sets. `HL_LOWEND=0` n
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_menu.cpp:2718` and 1 more place.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_menu.cpp:2742` and 1 more place.
 
 #### `HL_LOWEND_TEST` - developer
 
@@ -9969,7 +10189,7 @@ Not asked if you had set the Quality preset or the rows it sets. `HL_LOWEND=0` n
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_menu.cpp:2703`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_menu.cpp:2727`.
 
 #### `HL_MATH` - developer
 
@@ -10171,6 +10391,16 @@ HL_MEM_TRIM_ARENAS=<seconds> (FOOT2, 23 Nov 2026; off by default): the graphics 
 
 **Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_rbring.cpp:421`.
 
+#### `HL_MODMGR_ARGS` - developer
+
+Developer switch: more arguments for every call of the mod manager, split at spaces, e.g. `--gb-api http://127.0.0.1:<port>/apiv11 --gb-host 127.0.0.1:<port>` for `tests/modmenu_proof_server.py` (a GameBanana look-alike: no internet).
+
+**Values:** text. **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/modmenu.cpp:314`.
+
 #### `HL_MODSTAGES` - developer
 
 HL_JOBGROUP_CHECK=1: its invariants are counted and the counters logged every 10 s. HL_MODSTAGES=1 (the default, with HL_JOBS and HL_JOBGROUP on): the module system's twins of the registration 0x800711c0 (with the group's seed) and of the stage wait 0x80070b20 are native too (hl/bridge/Stages.h; docs/native-engine/jobs-boundary.md, "The module system's twins"), through two entry gates. HL_MODSTAGES=0: the translated twins, as before. Their invariants are counted with HL_STAGES_CHECK=1, and each twin registration is compared with the translated twin's.
@@ -10189,7 +10419,7 @@ HL_JOBGROUP_CHECK=1: its invariants are counted and the counters logged every 10
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In the process environment (or in a file named by `HOS_ENV_FILE`); `hookshot_env.txt` refuses this one. **Read at:** `host/hos_main.c:608`.
+**Set it:** In the process environment (or in a file named by `HOS_ENV_FILE`); `hookshot_env.txt` refuses this one. **Read at:** `host/hos_main.c:609`.
 
 #### `HL_ORDER_THREAD_AUTO` - developer
 
@@ -10199,7 +10429,7 @@ It was off by default from 26 Nov 2026 (one-frame brightness flashes while the c
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_main.c:729`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_main.c:730`.
 
 #### `HL_PREFAULT` - developer
 
@@ -10531,6 +10761,16 @@ HOS_OPT_PERF_PACE, gpu/vk/perf_parts.h (what this thread waited on since its las
 
 **Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_bank.cpp:390`.
 
+#### `HL_WRAP_TEST` - developer
+
+HL_WRAP_TEST=1 (off by default): the function-wrap proof. Wraps f_800219e0, a getter the game calls all the time, with a callback pair that counts the calls and checks the result against its own read of the same word; the log shows "wrap test:" lines. A development switch: it changes nothing the game computes.
+
+**Values:** text (`1` named). **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_wrap.c:108`.
+
 #### `HL_XINPUT_SDL_FIRST` - developer
 
 (After Hookshot 731898a2, oscarlosu-lab, #1480 #1583) Steam Input and other controller wrappers show a pad SDL already reads as an Xbox pad on XInput too: both merged, a face button gives the physical button and the Xbox position at once (swapped or doubled buttons, stick jitter). HL_XINPUT_SDL_FIRST=1 leaves XInput's pads out while SDL has a controller open (SDL reads Xbox pads itself); unset or 0, both are merged as before. Off until tried with Steam Input and with an Xbox pad beside another pad. The XInput thread keeps polling either way (prompts' Auto).
@@ -10565,7 +10805,7 @@ The Frame rate limit for the run, over the row and Unlimited: the rate presented
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_menu.cpp:2907` and 2 more places.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_menu.cpp:2931` and 2 more places.
 
 #### `HOS_FPS_LOOP` - developer
 
@@ -10697,7 +10937,7 @@ TICK-062 A10, HOS_CORE_COUNT=1 (diagnostic, no behaviour change): per guest thre
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_thread.c:1089`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_thread.c:1103`.
 
 #### `HOS_CV_SIGNAL_FAST` - developer
 
@@ -10707,7 +10947,7 @@ TICK-062 B1, HOS_CV_SIGNAL_FAST=1: a signal with no waiter changes nothing a lat
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_main.c:548` and 1 more place.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_main.c:549` and 1 more place.
 
 #### `HOS_CV_WAKE_SKIP` - developer
 
@@ -10727,7 +10967,7 @@ TICK-062 B1, HOS_CV_SIGNAL_FAST=1: a signal with no waiter changes nothing a lat
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_mem.c:234`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_mem.c:246`.
 
 #### `HOS_JOBTRACE` - developer
 
@@ -10781,13 +11021,13 @@ At the Market, ~15 actor calcs are level-0 jobs pushed in one burst, Link's last
 
 #### `HOS_MESA_SUBMIT_THREAD_SET` - developer
 
-undocumented: host/hos_main.c:750 (in `submit_thread_at_start()`) reads it as a text value: `const char *user = hos_submit_thread_user_value(mesa, getenv(HOS_SUBMIT_THREAD_MARK));`. No comment in the source says what it changes.
+undocumented: host/hos_main.c:751 (in `submit_thread_at_start()`) reads it as a text value: `const char *user = hos_submit_thread_user_value(mesa, getenv(HOS_SUBMIT_THREAD_MARK));`. No comment in the source says what it changes.
 
 **Values:** text. **Default:** unset.
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_main.c:750`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_main.c:751`.
 
 #### `HOS_PIN_BY_CORE` - developer
 
@@ -10807,7 +11047,7 @@ HOS_POLL_SLEEP_NS=<ns> (experiment): a guest sleep of up to 100 us lasts at most
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_thread.c:1132`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_thread.c:1146`.
 
 #### `HOS_PRIO` - developer
 
@@ -10817,7 +11057,7 @@ The first matching entry wins. (2026-10-20: the castle's MainThread and ModuleSy
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_thread.c:864`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_thread.c:878`.
 
 #### `HOS_RELEASE_KEEP_CORE` - player
 
@@ -10837,7 +11077,7 @@ No virtual cores; the cores the game sees (6); no core kept for the replay (one 
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_thread.c:829`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_thread.c:843`.
 
 #### `HOS_SHORT_SLEEP_PAUSE` - developer
 
@@ -10847,7 +11087,7 @@ No virtual cores; the cores the game sees (6); no core kept for the replay (one 
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_main.c:548` and 1 more place.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_main.c:549` and 1 more place.
 
 #### `HOS_SHORT_SLEEP_TIMER` - player
 
@@ -10857,7 +11097,7 @@ The game's sleeps under a millisecond (SleepThread): `0` all short sleeps yield 
 
 **When a player would use it:** Short sleeps cost CPU time: `=1` waits on the timer instead of yielding.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_thread.c:977` and 1 more place.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_thread.c:991` and 1 more place.
 
 #### `HOS_SPIN_ALWAYS` - developer
 
@@ -10897,7 +11137,7 @@ TICK-062 B2: hos_thread_of is a linear scan of every thread under a shared lock.
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_main.c:548` and 1 more place.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_main.c:549` and 1 more place.
 
 #### `HOS_VCORES` - developer
 
@@ -10907,7 +11147,7 @@ No virtual cores; the cores the game sees (6); no core kept for the replay (one 
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_thread.c:1465`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_thread.c:1479`.
 
 #### `HOS_VCORE_ESCAPE_EQ_US` - developer
 
@@ -10917,7 +11157,7 @@ A waiter better than a holder asks it to give the core up (vc_kick), which it do
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_thread.c:1800`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_thread.c:1814`.
 
 #### `HOS_VCORE_ESCAPE_US` - developer
 
@@ -10927,7 +11167,7 @@ A waiter better than a holder asks it to give the core up (vc_kick), which it do
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_thread.c:1801`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_thread.c:1815`.
 
 #### `HOS_VCORE_SLICE_US` - developer
 
@@ -10937,7 +11177,7 @@ The worst holder worse than t on a core t may use gives it up at its next checkp
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_thread.c:1802`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_thread.c:1816`.
 
 #### `HOS_VCORE_STARVE_US` - developer
 
@@ -10947,7 +11187,7 @@ A game thread that has waited this long for a virtual core (default 1000000, 1 s
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_thread.c:1803`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_thread.c:1817`.
 
 #### `HOS_VCORE_WHERE` - developer
 
@@ -10957,7 +11197,7 @@ HOS_VCORE_WHERE=all (diagnostic): at each of the first 12 escapes, where every t
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_thread.c:1751`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_thread.c:1765`.
 
 #### `HOS_WEB_SPIN_SLEEP` - developer
 
@@ -10967,7 +11207,7 @@ The web has no high-resolution timer, and its clock is a call into JavaScript: s
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_thread.c:957`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_thread.c:971`.
 
 #### `HOS_XINPUT_THREAD` - developer
 
@@ -10981,13 +11221,13 @@ XInput's pads into raw and s: the thread's last reading (the thread starts at th
 
 #### `MESA_VK_ENABLE_SUBMIT_THREAD` - developer
 
-undocumented: host/hos_main.c:749 (in `submit_thread_at_start()`) reads it as a text value: `const char *mesa = getenv("MESA_VK_ENABLE_SUBMIT_THREAD");`. No comment in the source says what it changes.
+undocumented: host/hos_main.c:750 (in `submit_thread_at_start()`) reads it as a text value: `const char *mesa = getenv("MESA_VK_ENABLE_SUBMIT_THREAD");`. No comment in the source says what it changes.
 
 **Values:** text. **Default:** unset.
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In the process environment (or in a file named by `HOS_ENV_FILE`); `hookshot_env.txt` refuses this one. **Read at:** `host/hos_main.c:749`.
+**Set it:** In the process environment (or in a file named by `HOS_ENV_FILE`); `hookshot_env.txt` refuses this one. **Read at:** `host/hos_main.c:750`.
 
 ### Files, paths and folders
 
@@ -11009,17 +11249,17 @@ undocumented: gpu/vk/vk_dlss.cpp:207 (in `runtime_dirs()`) reads it as a path: `
 
 **When a player would use it:** The switches should come from another file than `hookshot_env.txt`.
 
-**Set it:** In the process environment (or in a file named by `HOS_ENV_FILE`); `hookshot_env.txt` refuses this one. **Read at:** `host/hos_main.c:676`.
+**Set it:** In the process environment (or in a file named by `HOS_ENV_FILE`); `hookshot_env.txt` refuses this one. **Read at:** `host/hos_main.c:677`.
 
 #### `HOS_MODS` - player
 
 Put mods in a `mods` folder in the game folder, beside `hookshot.exe` (or point `HOS_MODS` at another folder), in the layout emulators use: `mods/<name>/romfs/...` holds files that replace or add to the game's own. Deeper layouts such as `mods/contents/<title id>/<name>/romfs` work too. A folder whose name starts with `-` or `_` is off. When two mods have the same file, the one whose folder name sorts last wins, so name them `01-...`, `02-...` to set the order.
 
-**Values:** on or off (0, false, off, no and empty are off). **Default:** off (unset).
+**Values:** text. **Default:** unset.
 
 **When a player would use it:** Mods live somewhere other than the game folder's `mods` folder.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/mods.c:155` and 2 more places.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `builder/py/hookshot_builder/mods.py:183` and 3 more places.
 
 #### `LOCALAPPDATA` - developer
 
@@ -11039,7 +11279,7 @@ The build reads your game and never changes it. It writes to the folder you choo
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In the process environment (or in a file named by `HOS_ENV_FILE`); `hookshot_env.txt` refuses this one. **Read at:** `host/hos_main.c:787`.
+**Set it:** In the process environment (or in a file named by `HOS_ENV_FILE`); `hookshot_env.txt` refuses this one. **Read at:** `host/hos_main.c:788`.
 
 #### `TMPDIR` - developer
 
@@ -11263,7 +11503,7 @@ The API is synchronous and single-stream: mf_av1_decode takes one temporal unit 
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_thread.c:1500`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_thread.c:1514`.
 
 #### `HOS_BG_RUN_US` - developer
 
@@ -11273,7 +11513,7 @@ HOS_BG_CAP=auto: the physical cores the game's threads have (the host's, less th
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_thread.c:1500`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_thread.c:1514`.
 
 #### `HOS_BG_THROTTLE` - developer
 
@@ -11283,7 +11523,7 @@ HOS_BG_CAP=auto: the physical cores the game's threads have (the host's, less th
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_thread.c:2033`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_thread.c:2047`.
 
 #### `HOS_BG_WAIT_US` - developer
 
@@ -11293,7 +11533,7 @@ HOS_BG_CAP=auto: the physical cores the game's threads have (the host's, less th
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_thread.c:1500`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_thread.c:1514`.
 
 #### `HOS_COND_RECORD` - developer
 
@@ -11333,7 +11573,7 @@ Over the options file: Resolution 100% (non-zero: Auto), Game speed Per frame (1
 
 **When a player would use it:** The dynamic resolution makes the picture soft: `=0` holds 100% for one run.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_menu.cpp:2898`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_menu.cpp:2922`.
 
 #### `HOS_EVENT_FAST` - developer
 
@@ -11483,7 +11723,7 @@ The used memory the game is told (`QueryMemoryInfo`, svc `GetInfo` 7 and 22) is 
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_mem.c:404`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_mem.c:416`.
 
 #### `HOS_MEMINFO_RAM_RULE` - developer
 
@@ -11493,7 +11733,7 @@ The used memory the game is told (`QueryMemoryInfo`, svc `GetInfo` 7 and 22) is 
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_mem.c:415`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_mem.c:427`.
 
 #### `HOS_MKW_INTERVAL` - developer
 
@@ -11613,7 +11853,7 @@ undocumented: host/hos_thread.c:140 (in `hos_thread_boost()`) reads it as an on/
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_main.c:258`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_main.c:259`.
 
 #### `HOS_NR_DIFF_EVERY` - developer
 
@@ -11663,7 +11903,7 @@ HOS_OCB_HOLD_MS (default 2000): how many ms a new neighbouring map must stay the
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_thread.c:873`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_thread.c:887`.
 
 #### `HOS_OOT_CHEATS` - player
 
@@ -11673,7 +11913,7 @@ To enable the debug tools, turn **Debug tools** on in the menu's Debug tab (or a
 
 **When a player would use it:** The Debug tab's tools should show without turning them on in the menu.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_menu.cpp:2791`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_menu.cpp:2815`.
 
 #### `HOS_OOT_PROTECT_HEARTS` - developer
 
@@ -11683,27 +11923,27 @@ To enable the debug tools, turn **Debug tools** on in the menu's Debug tab (or a
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_menu.cpp:2794` and 1 more place.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_menu.cpp:2818` and 1 more place.
 
 #### `HOS_OOT_TELEPORT_EVENT` - developer
 
-undocumented: host/hos_main.c:1208 (in `oot_teleport()`) reads it as a text value: `const char *event_env = getenv("HOS_OOT_TELEPORT_EVENT");`. No comment in the source says what it changes.
+undocumented: host/hos_main.c:1209 (in `oot_teleport()`) reads it as a text value: `const char *event_env = getenv("HOS_OOT_TELEPORT_EVENT");`. No comment in the source says what it changes.
 
 **Values:** text. **Default:** unset.
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_main.c:1208`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_main.c:1209`.
 
 #### `HOS_OOT_TELEPORT_STARTER` - developer
 
-undocumented: host/hos_main.c:1210 (in `oot_teleport()`) reads it as a text value: `const char *starter_env = getenv("HOS_OOT_TELEPORT_STARTER");`. No comment in the source says what it changes.
+undocumented: host/hos_main.c:1211 (in `oot_teleport()`) reads it as a text value: `const char *starter_env = getenv("HOS_OOT_TELEPORT_STARTER");`. No comment in the source says what it changes.
 
 **Values:** text. **Default:** unset.
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_main.c:1210`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_main.c:1211`.
 
 #### `HOS_ORDER_EVENT_JOIN` - developer
 
@@ -11723,7 +11963,7 @@ undocumented: host/hos_main.c:1210 (in `oot_teleport()`) reads it as a text valu
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_thread.c:925`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_thread.c:939`.
 
 #### `HOS_PGO` - developer
 
@@ -11743,17 +11983,17 @@ HOS_PIN=<name part>=<hex mask>,...[,*=<hex mask>] (experiment): host CPU affinit
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_thread.c:863`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_thread.c:877`.
 
 #### `HOS_POWER_THROTTLING` - developer
 
-undocumented: host/hos_main.c:87 (in `no_power_throttling()`) reads it as a text value: `const char *e = getenv("HOS_POWER_THROTTLING");`. No comment in the source says what it changes.
+undocumented: host/hos_main.c:88 (in `no_power_throttling()`) reads it as a text value: `const char *e = getenv("HOS_POWER_THROTTLING");`. No comment in the source says what it changes.
 
 **Values:** text. **Default:** unset.
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_main.c:87`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_main.c:88`.
 
 #### `HOS_PRECOPY_KICK` - developer
 
@@ -11773,7 +12013,7 @@ HOS_PREFAULT=1 (experiment): the new heap pages touched now (a zero written to f
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_mem.c:299`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_mem.c:311`.
 
 #### `HOS_REALTIME_STEP` - developer
 
@@ -11783,7 +12023,7 @@ Over the options file: Resolution 100% (non-zero: Auto), Game speed Per frame (1
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_menu.cpp:2897`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_menu.cpp:2921`.
 
 #### `HOS_REGION_FREE_KEEPS_COUNT` - developer
 
@@ -11793,7 +12033,7 @@ A region the game frees (`FreeAddressRegion`) keeps its mapped pages in the used
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_mem.c:191`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_mem.c:203`.
 
 #### `HOS_RESTART_OF` - developer
 
@@ -11803,7 +12043,7 @@ A region the game frees (`FreeAddressRegion`) keeps its mapped pages in the used
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_main.c:2190`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_main.c:2183`.
 
 #### `HOS_SCAN_DT` - developer
 
@@ -11823,7 +12063,7 @@ HOS_SCAN_DT=<file prefix> (diagnostic): writes every float in guest memory betwe
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_main.c:2376`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_main.c:2369`.
 
 #### `HOS_TEXT_SPEED` - player
 
@@ -11843,7 +12083,7 @@ Over the options file: Resolution 100% (non-zero: Auto), Game speed Per frame (1
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_main.c:254`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_main.c:255`.
 
 #### `HOS_TICK_CONVERT_192` - developer
 
@@ -11853,7 +12093,7 @@ Over the options file: Resolution 100% (non-zero: Auto), Game speed Per frame (1
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_thread.c:1282`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_thread.c:1296`.
 
 #### `HOS_VC_YIELD_FAST` - developer
 
@@ -11863,7 +12103,7 @@ A yield takes the virtual-core lock every time, and twice when it gives the core
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_thread.c:1967`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_thread.c:1981`.
 
 #### `HOS_VI_DOUBLE` - developer
 
@@ -11943,7 +12183,7 @@ Sets this process's working-set minimum by the rule above, from env (getenv("HOS
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_main.c:106` and 1 more place.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_main.c:107` and 1 more place.
 
 #### `LONGSHOT_PREPARE_ONLY` - developer
 
@@ -12115,7 +12355,7 @@ No crash window: the helper (`HeyListen --crash-watch <pid> <run id> <game folde
 
 ## Diagnostics and logging
 
-316 switches for logs, dumps, profiles and checks.
+317 switches for logs, dumps, profiles and checks.
 
 ### Logs and traces
 
@@ -12387,7 +12627,7 @@ HOS_SLEEP_LOG=1 (diagnostic): guest sleeps by caller (LR) every 5 s: count, aske
 
 **When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_thread.c:1137` and 1 more place.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_thread.c:1151` and 1 more place.
 
 #### `HOS_SPEED_LOG` - diagnostic
 
@@ -12427,17 +12667,17 @@ HOS_TICK_LOG=1 (diagnostic): who reads the clock, by caller (LR), every 5 s.
 
 **When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_thread.c:1268`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_thread.c:1282`.
 
 #### `HOS_TLS_TRACE` - diagnostic
 
-undocumented: host/hos_thread.c:657 (in `thread_main()`) reads it as a text value: `if (hos_trace || getenv("HOS_TLS_TRACE"))`. No comment in the source says what it changes.
+undocumented: host/hos_thread.c:671 (in `thread_main()`) reads it as a text value: `if (hos_trace || getenv("HOS_TLS_TRACE"))`. No comment in the source says what it changes.
 
 **Values:** text. **Default:** unset.
 
 **When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_thread.c:657`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_thread.c:671`.
 
 #### `HOS_TRACE` - diagnostic
 
@@ -12447,7 +12687,7 @@ Every Horizon call logged, as `--trace` does.
 
 **When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_main.c:2307`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_main.c:2300`.
 
 #### `HOS_VCORE_LOG` - diagnostic
 
@@ -12457,7 +12697,7 @@ HOS_VCORE_LOG=1 (diagnostic): with the "vcores:" line, each thread that waited f
 
 **When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_thread.c:1613`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_thread.c:1627`.
 
 #### `HOS_VIDEO_LOG` - diagnostic
 
@@ -13067,7 +13307,7 @@ A developer's bisection of what `RX_VK_FOLD_PSEUDO` changes in a picture. Progra
 
 **When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_replay.cpp:9895`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_replay.cpp:9963`.
 
 #### `RX_VK_LATE_TEX_LOG` - diagnostic
 
@@ -13407,7 +13647,7 @@ undocumented: gpu/vk/vk_replay.cpp:6787 (in `invalidate()`) reads it as an on/of
 
 **When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_replay.cpp:9130`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_replay.cpp:9198`.
 
 #### `RX_VK_LOG_REMADE` - diagnostic
 
@@ -13491,13 +13731,13 @@ RX_VK_LOG_UPLOADS=<present>: the uploads from that present on (200 of them; what
 
 #### `RX_VK_LOG_VMAP_CHANGING` - diagnostic
 
-undocumented: gpu/vk/vk_replay.cpp:9149 (in `vmap_changing()`) reads it as an on/off switch: `static const bool log_calls = getenv("RX_VK_LOG_VMAP_CHANGING") != nullptr;`. No comment in the source says what it changes.
+undocumented: gpu/vk/vk_replay.cpp:9217 (in `vmap_changing()`) reads it as an on/off switch: `static const bool log_calls = getenv("RX_VK_LOG_VMAP_CHANGING") != nullptr;`. No comment in the source says what it changes.
 
 **Values:** on or off (0, false, off, no and empty are off). **Default:** off (unset).
 
 **When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_replay.cpp:9149`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_replay.cpp:9217`.
 
 #### `RX_VK_LOG_WRITEBACK` - diagnostic
 
@@ -13587,7 +13827,7 @@ A count not there yet, a window of several draws, or a proxy in the segment itse
 
 **When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_replay.cpp:9996` and 1 more place.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_replay.cpp:10064` and 1 more place.
 
 #### `RX_VK_ORDER_WATCH_PENDING` - diagnostic
 
@@ -13627,7 +13867,7 @@ The passes of the last frames, logged at a flash or a dark frame (`RX_VK_PASS_TR
 
 **When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_replay.cpp:8990`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_replay.cpp:9056`.
 
 #### `RX_VK_REFLEX_LOG` - diagnostic
 
@@ -14589,7 +14829,7 @@ Every thread's stack to the file once no frame was shown for `RX_VK_HANG_SEC` se
 
 **When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_replay.cpp:10167`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_replay.cpp:10235`.
 
 #### `RX_VK_SHOTS` - diagnostic
 
@@ -14610,6 +14850,16 @@ A PNG every `RX_VK_SHOT_EVERY` presents (300) as `vk_<present>.png`, at `RX_VK_S
 **When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
 
 **Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_replay.cpp:8081`.
+
+#### `RX_VK_SHOT_FINAL` - diagnostic
+
+The window's own picture WITH the Insert menu and the overlays on it (`RX_VK_SHOTS` does not show them): a PNG `<folder>/<name>.png` each time the file `<folder>/go.txt` appears (its first word is the name; the game removes it). 8-bit SDR windows only.
+
+**Values:** text. **Default:** unset.
+
+**When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_menu.cpp:3257` and 2 more places.
 
 #### `RX_VK_SHOT_FROM` - diagnostic
 
@@ -14951,7 +15201,7 @@ RX_VK_MSYNC_DIFF_GROUP=<chunks> (1, 2, 4, 8): copy granularity (default 1, 256 b
 
 **When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_replay.cpp:10914`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_replay.cpp:10982`.
 
 #### `RX_VK_PASS_SAMPLE_MASK` - diagnostic
 
@@ -15093,7 +15343,7 @@ undocumented: host/nvn_native.c:1210 (in `held_init()`) reads it as an on/off sw
 
 **When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_main.c:2100`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_main.c:2093`.
 
 #### `RX_CHECK_ATTRS` - diagnostic
 
@@ -15393,13 +15643,13 @@ undocumented: third_party/a64-kit/lift/a64_lift.py:2289 reads it as an on/off sw
 
 #### `A64_HOT_FUNCS` - developer
 
-undocumented: nx2/make_game.py:1749 reads it as a path: `env["A64_HOT_FUNCS"] = os.path.join(work, "hot_funcs.txt")`. No comment in the source says what it changes.
+undocumented: nx2/make_game.py:1751 reads it as a path: `env["A64_HOT_FUNCS"] = os.path.join(work, "hot_funcs.txt")`. No comment in the source says what it changes.
 
 **Values:** text. **Default:** unset.
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `nx2/make_game.py:1749` and 1 more place.
+**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `nx2/make_game.py:1751` and 1 more place.
 
 #### `A64_KEEP_FLAGS` - developer
 
@@ -15801,7 +16051,7 @@ No look for a newer release at the start.
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `host/hos_main.c:2028`.
+**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `host/hos_main.c:2021`.
 
 #### `HOOKSHOT_OWN_APP` - developer
 
@@ -15921,7 +16171,7 @@ undocumented: builder/linux/hookshot_builder.py:25 reads it as a path: `ROOT = o
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `builder/linux/hookshot_builder.py:25` and 3 more places.
+**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `builder/linux/hookshot_builder.py:25` and 4 more places.
 
 #### `HOOKSHOT_UI_PREVIEW` - developer
 

@@ -36,6 +36,7 @@
 #include "perf_report.h"   // (telemetry_available, perf_frame_shown: the two telemetry rows)
 #include "perf_parts.h"   // (the host's pushes at each present: the frame's pacing sleep, a map loading)
 #include "vk_menu_hit.h"
+#include "modmenu.h"   // (the Mods tab: its state, and the helper process it talks to the mod manager through)
 #include "vk_draw.h"   // (pipeline_cache_save: Restart now keeps what was built)
 #include "oot_cheat_items.h"
 #include "vk_progress.h"   // (StartupView, version_text: the start-up screen)
@@ -76,7 +77,8 @@ enum MenuTab {
     TAB_GAMEPLAY = 1,
     TAB_CONTROLS = 2,
     TAB_DEBUG = 3,   // (the OoT debug tools of #785, a tab of their own)
-    TAB_COUNT = 4,
+    TAB_MODS = 4,    // (the mod manager: installed mods and GameBanana's library, gpu/vk/modmenu.h)
+    TAB_COUNT = 5,
     TAB_MOTION = TAB_COUNT    // (hookshot: not a tab of the strip, the Motion page that the Controls tab's Motion row
                               // opens: one past the strip's tabs, so a tab added before TAB_COUNT moves it along)
 };
@@ -515,6 +517,12 @@ const char* hn_hud_layout(int v, int variant) {
     const char* env = getenv("HOS_WIDE_UI");
     if (variant < 0) return env && *env ? held : t[v ? 1 : 0];
     return variant == 0 ? t[v ? 1 : 0] : variant == 1 && env && *env ? held : nullptr;
+}
+const char* tx_multiplayer(int v) { return v == 1 ? "Host" : v == 2 ? "Join" : "Off"; }
+const char* tx_multiplayer_port(int v) {
+    static char buf[16];
+    snprintf(buf, sizeof buf, "%d", 47500 + std::min(std::max(v, 0), 9));
+    return buf;
 }
 const char* tx_prompts(int v) {
     static const char* t[HOS_PROMPT_N + 1] = {"Auto", "Switch", "Xbox", "PlayStation 4", "PlayStation 5", "Steam Deck",
@@ -1146,6 +1154,14 @@ Row rows[] = {
     {TAB_GAMEPLAY, "Discord status", &opts.discord, 0, 1, 1, tx_onoff,
      "Shows \"Playing Hookshot\" and the time played in your Discord status, while Discord runs on this PC.", nullptr, false,
      true},
+    {TAB_GAMEPLAY, "Multiplayer (experimental)", &opts.multiplayer, 0, 2, 1, tx_multiplayer,
+     "Off by default. Host: this game waits for other players on a UDP port. Join: this game connects to a host. No server of ours "
+     "and no account: players on one network, or a port the host opens himself. Only the other players' Link is shared (where he "
+     "stands, which way, his animation); nothing else is synced. The host's address and the shared passphrase are lines of "
+     "hookshot_options.ini (multiplayer_address=, multiplayer_passphrase=); the same words on every game or the packets are dropped. "
+     "Applies after a restart.", nullptr, true, true},
+    {TAB_GAMEPLAY, "Multiplayer port", &opts.multiplayer_port, 0, 9, 1, tx_multiplayer_port,
+     "The UDP port of the session: 47500 to 47509 (the host listens on it, a guest connects to it). Applies after a restart.", nullptr, true, true},
     {TAB_GAMEPLAY, "Check for updates", &opts.update_check, 0, 1, 1, tx_onoff,   // (host/hos_update.c reads update_check= from the options file at the start)
      "On (the default): at the start of a game you started yourself, a short look for a newer HeyListen release, and a window "
      "that offers to update, keep your version or skip that version. Nothing is asked when you are offline, and when the launcher "
@@ -1371,7 +1387,7 @@ const char* cheat_confirm(int i) {
 constexpr int kRows = sizeof rows / sizeof rows[0];
 
 int cur_tab = TAB_GRAPHICS;
-int tab_selected[TAB_COUNT + 1] = {0, 0, 0, 0, 0};   // (and the Motion page's)
+int tab_selected[TAB_COUNT + 1] = {0, 0, 0, 0, 0, 0};   // (and the Motion page's)
 bool is_motion_row(const Row& r) { return r.tab == TAB_CONTROLS && !r.value && !strcmp(r.name, "Motion"); }
 // (HeyListen, after Longshot 79a34381) the Graphics tab's PsychoV35 reset all: an action, not a page
 bool is_psychov35_reset_row(const Row& r) { return !r.value && r.tab == TAB_GRAPHICS && !strcmp(r.name, "PsychoV35 reset all"); }
@@ -1513,6 +1529,8 @@ const char* ini_key(const Row& r) {
     if (r.value == &opts.vsync) return "vsync";
     if (r.value == &opts.vsync_mode) return "vsync_mode";
     if (r.value == &opts.vrr) return "vrr";
+    if (r.value == &opts.multiplayer) return "multiplayer";   // (host/hl_coop.c reads it with multiplayer_port=, _address=, _passphrase= from the options file)
+    if (r.value == &opts.multiplayer_port) return "multiplayer_port";
     if (r.value == &opts.update_check) return "update_check";   // (host/hos_update.c reads it, and writes it for "Never ask again")
     static char k[32];
     size_t n = 0;
@@ -2156,12 +2174,14 @@ std::string restart_line(ui::Ctx& c, float px, float width) {
     return line;
 }
 
+#include "vk_menu_mods.h"   // (the Mods tab's page: draw_mods_page)
+
 void draw_options(ui::Ctx& c) {
     const float s = c.s, hh = banner_h(c);
     ui::banner(c, hh);
     // the tabs in the banner: dark ink on the tan, the shown one light on a dark inset; the tab keys at their ends (a click there
     // is the previous or the next tab)
-    const char* const tab_titles[TAB_COUNT] = {"Graphics", "Gameplay", "Controls", "Debug"};
+    const char* const tab_titles[TAB_COUNT] = {"Graphics", "Gameplay", "Controls", "Debug", "Mods"};
     float tw[TAB_COUNT], total = 0;
     for (int i = 0; i < TAB_COUNT; i++) tw[i] = ui::size_of(c.f.heading, 23 * s, tab_titles[i]).x + 56 * s, total += tw[i];
     float x = (c.w - total) * 0.5f;
@@ -2193,6 +2213,10 @@ void draw_options(ui::Ctx& c) {
         const float room = (c.w - total) * 0.5f - 60 * s - c.safe;
         if (ui::size_of(c.f.body, 15 * s, ver.c_str()).x > room && ver.find(" (") != std::string::npos) ver.resize(ver.find(" ("));
         if (ui::size_of(c.f.body, 15 * s, ver.c_str()).x <= room) ui::text_mid(c, c.f.body, 15 * s, c.safe, ty, ui::kBannerInk, ver.c_str());
+    }
+    if (cur_tab == TAB_MODS) {   // (its own page: no rows of the table)
+        draw_mods_page(c, hh);
+        return;
     }
     // the rows, in the column; the help beside it
     float cx0, cx1, hx0, hx1;
@@ -3140,6 +3164,7 @@ void cheat_press(int i, const bool* press, bool& changed) {
     }
 }
 
+static std::string mods_script_word;   // (a test run's word for the Mods tab's search field: RX_VK_MENU_SCRIPT's T<letters>)
 void menu_tick() {
     fullscreen_tick();
     {   // (the lists keep the choice in view when the drawing fits another number of lines: a resize, Menu size)
@@ -3219,19 +3244,59 @@ void menu_tick() {
         char key[8];
         int n = 0;
         if (next && sscanf(next, "%lf:%7[A-Z]%n", &at, key, &n) == 2 && (prof_now() - start) / 1e9 >= at) {
-            static const char* names[] = {"INS", "UP", "DOWN", "LEFT", "RIGHT", "ESC", "", "ENTER", "", "", "TABL", "TABR"};
-            for (int i = 0; i < 12; i++) press[i] |= *names[i] && !strcmp(key, names[i]);
+            static const char* names[] = {"INS", "UP", "DOWN", "LEFT", "RIGHT", "ESC", "", "ENTER", "DEL", "BACK", "TABL", "TABR", "", "PGUP", "PGDN"};
+            for (int i = 0; i < 15; i++) press[i] |= *names[i] && !strcmp(key, names[i]);
             static const char* pads[] = {"PADS", "PADE", "PADW", "PADN"};
             for (int p = 0; p < 4; p++)
                 if (!strcmp(key, pads[p]) && open_now.load() && listening != 1) {
                     press[5] |= p == pad_back, press[7] |= p == pad_confirm;
                     pad_last = auto_pad = true;
                 }
+            if (!strcmp(key, "SHOT")) {   // (a picture of the window as it is now: RX_VK_SHOT_FINAL's request file, labelled m01, m02, ...)
+                static int shots_asked = 0;
+                if (const char* dir = getenv("RX_VK_SHOT_FINAL"); dir && *dir) {
+                    const std::string path = std::string(dir) + "/go.txt";
+                    if (FILE* f = fopen(path.c_str(), "wb")) fprintf(f, "m%02d", ++shots_asked), fclose(f);
+                }
+            } else if (!strcmp(key, "NETD") || !strcmp(key, "NETU")) {   // (the test GameBanana's "down" file beside the pictures: the service down, up again)
+                if (const char* dir = getenv("RX_VK_SHOT_FINAL"); dir && *dir) {
+                    const std::string path = std::string(dir) + "/down";
+                    if (key[3] == 'D') { if (FILE* f = fopen(path.c_str(), "wb")) fclose(f); }
+                    else remove(path.c_str());
+                }
+            } else if (key[0] == 'T' && key[1] && strcmp(key, "TABL") && strcmp(key, "TABR")) {   // (T<letters>: that word, in lower case)
+                mods_script_word.clear();
+                for (const char* ch = key + 1; *ch; ch++) mods_script_word += (char)(*ch - 'A' + 'a');
+            }
             next = next[n] == ',' ? next + n + 1 : nullptr;
         }
     }
-    bool tab_left = press[10] || pad(HOS_PAD_LSHOULDER) || pad(HOS_PAD_LTRIGGER);
-    bool tab_right = press[11] || press[12] || pad(HOS_PAD_RSHOULDER) || pad(HOS_PAD_RTRIGGER);
+    // (the Mods tab's search field has the keyboard: Q and E are letters there, Tab and the pad's shoulders still change the tab)
+    const bool mods_typing = open_now.load() && cur_tab == TAB_MODS && modmenu::typing();
+    modmenu::Keys mods_keys;
+    if (mods_typing) {
+        if (press[10]) mods_keys.typed += 'q';
+        if (press[11]) mods_keys.typed += 'e';
+        press[10] = press[11] = false;
+        mods_keys.typed += mods_script_word, mods_script_word.clear();   // (RX_VK_MENU_SCRIPT's T<letters> token: a word typed into the field)
+        // (the real keyboard: letters, digits, the space, - and .; the host's queue as the other keys)
+        static bool text_held[40];
+        static const int text_keys[40] = {'A','B','C','D','F','G','H','I','J','K','L','M','N','O','P','R','S','T','U','V','W','X','Y','Z','0','1','2','3','4','5','6','7','8','9',
+                                         VK_SPACE, VK_OEM_MINUS, VK_OEM_PERIOD, 'E', 'Q', 0};
+        for (int i = 0; i < 38; i++) {
+            if (text_keys[i] == 'E' || text_keys[i] == 'Q') continue;   // (already the main loop's)
+            const bool down = mine && (GetAsyncKeyState(text_keys[i]) & 0x8000) != 0;
+            const bool queued = host && host->take_key_press && host->take_key_press(text_keys[i]);
+            const bool hit = host && host->take_key_press ? mine && queued : down && !text_held[i];
+            text_held[i] = down;
+            if (!hit) continue;
+            const int k = text_keys[i];
+            mods_keys.typed += k >= 'A' && k <= 'Z' ? (char)(k - 'A' + 'a') : k == VK_SPACE ? ' ' : k == VK_OEM_MINUS ? '-' : k == VK_OEM_PERIOD ? '.' : (char)k;
+        }
+        mods_keys.backspace = press[9] ? 1 : 0, mods_keys.clear = press[8];
+    }
+    bool tab_left = (!mods_typing && press[10]) || pad(HOS_PAD_LSHOULDER) || pad(HOS_PAD_LTRIGGER);
+    bool tab_right = (!mods_typing && press[11]) || press[12] || pad(HOS_PAD_RSHOULDER) || pad(HOS_PAD_RTRIGGER);
     if (press[12] && (GetAsyncKeyState(VK_SHIFT) & 0x8000)) tab_left = true, tab_right = false;
     bool changed = menu_refresh;
     menu_refresh = false;
@@ -3481,11 +3546,19 @@ void menu_tick() {
                 }
             } else if (on_row && (moved || ptr.pressed) && hit.index != sel) {
                 sel = hit.index, changed = true;
+            } else if (hit.part == menu_hit::kMods && cur_tab == TAB_MODS && moved && !(ptr.pressed & HOS_MOUSE_LEFT)) {
+                modmenu::point(hit.index, hit.side);
+                changed = true;
             }
             if ((ptr.pressed & HOS_MOUSE_LEFT) && drag_row < 0) {
                 if (hit.part == menu_hit::kTabPrev) tab_left = true;
                 else if (hit.part == menu_hit::kTabNext) tab_right = true;
                 else if (hit.part == menu_hit::kTab && hit.index != cur_tab) cur_tab = hit.index, changed = true;
+                else if (hit.part == menu_hit::kMods && cur_tab == TAB_MODS) {   // (a cell of the Mods page: chosen, then pressed)
+                    modmenu::point(hit.index, hit.side);
+                    mods_keys.confirm = true;
+                    changed = true;
+                }
                 else if (hit.part == menu_hit::kSlider) {
                     Row& d = rows[tab_row_to_global(cur_tab, hit.index)];
                     drag_row = hit.index;
@@ -3506,6 +3579,7 @@ void menu_tick() {
             // values change by a click on their arrows or halves, a slider's drag, Left and Right, A and Enter)
             if (ptr.wheel && drag_row < 0) wheel_rows[cur_tab] += ptr.wheel, changed = true;
         }
+        if (press[5] && cur_tab == TAB_MODS && modmenu::consumes_back()) mods_keys.back = true, press[5] = false, changed = true;   // (a question or a job of the Mods tab takes Esc)
         if (press[5] && cur_tab == TAB_MOTION) cur_tab = TAB_CONTROLS, press[5] = false, changed = true;   // (back)
         if (press[5] && pending) pending = nullptr, changed = true;   // (a Restart or Quit waiting for its second press: cancelled)
         else if (press[5] && cur_tab == TAB_MOTION) cur_tab = TAB_CONTROLS, press[5] = false, changed = true;   // (back)
@@ -3515,6 +3589,21 @@ void menu_tick() {
         if ((tab_left || tab_right) && cur_tab == TAB_MOTION) cur_tab = TAB_CONTROLS;
         if (tab_left) cur_tab = (cur_tab + TAB_COUNT - 1) % TAB_COUNT, changed = true;
         else if (tab_right) cur_tab = (cur_tab + 1) % TAB_COUNT, changed = true;
+        if (cur_tab == TAB_MODS) {   // (the Mods tab: its own keys; Esc closes the menu unless it stops a question or a job)
+            static bool mods_started = false;
+            if (!mods_started) {
+                mods_started = true;
+                std::string dir = ini_path();
+                dir.resize(dir.find_last_of("\\/"));
+                modmenu::shown(dir, [](const char* t) { logf("%s", t); });
+            }
+            mods_keys.up = press[1], mods_keys.down = press[2], mods_keys.left = press[3], mods_keys.right = press[4];
+            mods_keys.confirm |= press[7], mods_keys.page_prev = press[13], mods_keys.page_next = press[14];
+            const int got = modmenu::input(mods_keys);
+            if (modmenu::tick(prof_now()) || (got & modmenu::kChanged)) changed = true;
+            if (got & modmenu::kBackUsed) open_now = true;   // (the question or the job, not the menu, took the Esc)
+            else if (press[5]) open_now = false;
+        } else {
         const int tab_count = tab_row_count(cur_tab);
         int& selected = tab_selected[cur_tab];
         if (selected >= tab_count) selected = tab_count - 1;   // (a row gone since: the debug tools with them turned off)
@@ -3568,6 +3657,7 @@ void menu_tick() {
             else marquee_next = now + kMarqueeStep;
             changed = true;
         }
+        }   // (not the Mods tab)
     }
     {   // (hookshot) the window lets the mouse go while the menu is open, and takes it back after (host/display.c)
         static bool told = false;
