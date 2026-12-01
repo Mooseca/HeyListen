@@ -340,6 +340,39 @@ void Dispatcher::finish(GuestThread as, GuestAddr s_at, GuestAddr job) {
     // Complete (0x8004ac28): each dependent waits for one job fewer; those that wait for none are pushed.
     stats_.completes.fetch_add(1, std::memory_order_relaxed);
     const GuestAddr list = job + offsetof(guest::Job, dep_node);
+    if (JobLen::on()) {   // (HL_JOB_LPT: the dependents made ready now are pushed longest first)
+        GuestAddr ready[64];
+        uint32_t len[64];
+        unsigned n = 0;
+        for (GuestAddr node = ld(&j->dep_first); node != list; node = ld(&at<guest::DepNode>(node)->next)) {
+            const GuestAddr dep = ld(&at<guest::DepNode>(node)->job);
+            const int32_t was = __atomic_fetch_add(&at<guest::Job>(dep)->waiting, -1, __ATOMIC_SEQ_CST);
+            if (options_.check && was <= 0) {
+                stats_.bad_count.fetch_add(1, std::memory_order_relaxed);
+                violation("a dependent's waiting count went below 0", dep);
+            }
+            if (was != 1) continue;
+            if (n == 64) {   // (more than the batch holds: push the batch as it is)
+                for (unsigned i = 0; i < n; i++) push(as, s_at, ready[i]);
+                n = 0;
+            }
+            ready[n] = dep;
+            len[n] = JobLen::predict(ld(&at<guest::Job>(dep)->object) & ~(GuestAddr)1);
+            n++;
+        }
+        for (unsigned i = 1; i < n; i++) {   // (insertion sort, stable: unknown lengths keep the game's order)
+            const GuestAddr d = ready[i];
+            const uint32_t l = len[i];
+            unsigned k = i;
+            while (k > 0 && len[k - 1] < l) ready[k] = ready[k - 1], len[k] = len[k - 1], k--;
+            ready[k] = d, len[k] = l;
+        }
+        for (unsigned i = 0; i < n; i++) push(as, s_at, ready[i]);
+        st(&j->dep_first, list);
+        st(&j->dep_last, list);
+        if (job == s_at + offsetof(guest::Scheduler, end_job)) stage_over(as, s_at);
+        return;
+    }
     for (GuestAddr node = ld(&j->dep_first); node != list; node = ld(&at<guest::DepNode>(node)->next)) {
         const GuestAddr dep = ld(&at<guest::DepNode>(node)->job);
         const int32_t was = __atomic_fetch_add(&at<guest::Job>(dep)->waiting, -1, __ATOMIC_SEQ_CST);
