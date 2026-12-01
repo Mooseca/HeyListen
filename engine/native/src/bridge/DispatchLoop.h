@@ -155,7 +155,9 @@ public:
         const GuestAddr self = object & ~(GuestAddr)1;
         const GuestAddr fn = ld(mem<GuestAddr>(ld(mem<GuestAddr>(self)) + 0x10));
         const JobFrame frame{s_at, job, frame_word, 0};
+        rt.job_mark(self, fn, s_at, true);
         rt.call_with(as, fn, &self, 1, &frame, sizeof frame);
+        rt.job_mark(self, fn, s_at, false);
         if (const GuestAddr o = ld(&c->observer)) {
             st(&c->shown_begin, (uint8_t)0);
             call(ld(mem<GuestAddr>(ld(mem<GuestAddr>(o)))), o, shown);
