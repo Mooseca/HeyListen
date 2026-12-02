@@ -65,6 +65,7 @@
 #include "vk_menu.h"     // (psychov35_bank: PsychoV35's grading for its bank, uniform_range)
 #include "vk_texture.h"
 #include "vk_ledger.h"   // (RX_VK_LEDGER)
+#include "grass_distance.h"   // (the Grass distance row: uniform_range)
 #include "ubo_memo.h"    // (HL_UBO_MEMO)
 #include "predict_limits.h"   // (what the prediction of pipelines holds itself to)
 #include "compile_gate.h"     // (Longshot c392df3a: how many of the driver's compiles run at once)
@@ -79,6 +80,7 @@
 #include "shaders/taau_upscale_rgba_comp_spv.h"
 #include "shaders/movie_upscale_comp_spv.h"
 #include "shader_recompiler/backend/spirv/mma_layout.h"
+#include "pcache_bound.h"       // (the size the pipeline cache file may reach, and the room a save of it in play wants)
 #include "precompile_save.h"   // (the pipeline cache written before the title after a long precompile)
 #include "prepare_work.h"   // (what a program of the seed costs a preparation: its progress bar)
 #include "mesh_conv.h"   // (RX_VK_MESH_CONV: the indirect mesh draws' ring slots and the batch at the game's barriers)
@@ -1039,6 +1041,21 @@ VkResult pcache_get_data(size_t* n, void* data) {
 }
 /// The cache a build is given: none once a fetch faulted in this session
 VkPipelineCache pcache_usable() { return pcache_poisoned.load(std::memory_order_acquire) ? VK_NULL_HANDLE : pcache; }
+std::string pcache_base_path;   // (the note beside the file: the size of a cache after a start that began with none)
+bool pcache_fresh_start = false;
+/// A file that has outgrown what a rebuild from the state list yields (pcache_bound.h) is let go: data emptied, file deleted. The
+/// ledger is dropped by pcache_init as for any start with no data, so the precompile builds every pipeline again into a new cache
+void pcache_bound_check(std::vector<uint8_t>& data) {
+    if (data.empty()) return;
+    // (RX_VK_PCACHE_MAX_MB=<n>: the pipeline cache file is let go at the start when it is over n MB; 0 or unset: no bound, the default)
+    const uint64_t limit = pcache_bound::limit_bytes(pcache_bound::env_cap_bytes(getenv("RX_VK_PCACHE_MAX_MB")));
+    if (!pcache_bound::too_big(data.size(), limit)) return;
+    logf("vk: the pipeline cache file is %zu MB, over the %llu MB RX_VK_PCACHE_MAX_MB allows: it is let go and built again from the state "
+         "list", data.size() >> 20, (unsigned long long)(limit >> 20));
+    std::vector<uint8_t>().swap(data);
+    remove(pcache_path.c_str());
+    remove(pcache_base_path.c_str());
+}
 void pcache_init() {
     if (pcache) return;
     char exe[MAX_PATH];
@@ -1056,7 +1073,10 @@ void pcache_init() {
             }
             fclose(f);
         }
+    remove((pcache_path + ".tmp").c_str());   // (a save the exit cut short, or a crash in one: up to the cache's whole size of nothing)
+    pcache_base_path = pcache_path + ".base";
     std::vector<uint8_t> data = pcache_file_data(pcache_path);
+    pcache_bound_check(data);
     VkPipelineCacheCreateInfo ci{VK_STRUCTURE_TYPE_PIPELINE_CACHE_CREATE_INFO};
     ci.initialDataSize = data.size();
     ci.pInitialData = data.empty() ? nullptr : data.data();
@@ -1065,6 +1085,7 @@ void pcache_init() {
         vkCreatePipelineCache(dev.device, &ci, nullptr, &pcache);
     }
     pcache_loaded = pcache && ci.initialDataSize >= 32;
+    pcache_fresh_start = !pcache_loaded;   // (precompile_finished notes the size a start from nothing comes to: pcache_note_base)
     if (!pcache_loaded && shader_key_on()) ledger_drop_all();   // (what the ledger lists was built into a cache that is not this one)
     // (what it holds as read: a save of data that size has nothing to add to the file)
     size_t held = 0;
@@ -1679,49 +1700,115 @@ void compute_note(uint64_t key) {
 // (hookshot_pipeline_states_shipped.bin, nx2/make_game.py: work/pipeline_states.bin), builds them before the game and not in
 // play. Only hashes, formats and state: the stages themselves come from the player's own game (hookshot_shaders.bin) ----
 constexpr char kStateMagic[8] = {'H', 'K', 'S', 'T', 'A', 'T', 'E', '1'};
-struct StateRec {
-    uint64_t code[4];        // the stages' code keys: vertex (mesh), fragment, task, the header-only stage (0: none)
-    uint64_t variant;        // the program's (its answers about the textures)
-    uint32_t mesh, topo, n, samples, depth_format, has_depth;
-    uint32_t color_format[8];
-    uint8_t color_types[8];  // (Shader::AttributeType of each target: what the fragment outputs are translated for)
-    uint64_t blend[8];       // (nvn_blend_st)
-    uint32_t vattr[16], nvattr;   // (nvn_va_st: the vertex attributes' formats)
-    uint32_t stride[16], divisor[16];
+constexpr char kStateMagic2[8] = {'H', 'K', 'S', 'T', 'A', 'T', 'E', '2'};
+// What both versions of a record start with (388 bytes: nx2/pipeline_states.py has the layout)
+#define HK_STATE_CORE                                                                                                    \
+    uint64_t code[4];        /* the stages' code keys: vertex (mesh), fragment, task, the header-only stage (0: none) */  \
+    uint64_t variant;        /* the program's (its answers about the textures) */                                        \
+    uint32_t mesh, topo, n, samples, depth_format, has_depth;                                                            \
+    uint32_t color_format[8];                                                                                            \
+    uint8_t color_types[8];  /* (Shader::AttributeType of each target: what the fragment outputs are translated for) */  \
+    uint64_t blend[8];       /* (nvn_blend_st) */                                                                        \
+    uint32_t vattr[16], nvattr; /* (nvn_va_st: the vertex attributes' formats) */                                        \
+    uint32_t stride[16], divisor[16];                                                                                    \
     uint32_t blend_en, chmask, poly_mode, depth_clamp, a2c, pad;
-    // the program variant's texture answers: by descriptor (Program::answers: stage << 28 | descriptor << 12 | image << 8 | type), and
-    // as the translation asked them (Program::questions); a variant with more is noted without them, and made in play
+/// Version 1 (file "HKSTATE1", 528 bytes): the variant's texture answers by descriptor (Program::answers: stage << 28 | descriptor << 12
+/// | image << 8 | type), 24 at most, and as the translation asked them (Program::questions), 32 at most; a variant with more is noted
+/// without them. Read for as long as lists of this version are about; never written
+struct StateRecV1 {
+    HK_STATE_CORE
     uint32_t nanswers, nquestions;
     uint32_t answers[24];
     uint8_t questions[32];
 };
-static_assert(sizeof(StateRec) == 528 && std::is_trivially_copyable_v<StateRec>, "the state list's record is a file format");
+/// Version 2 (file "HKSTATE2", 696 bytes): the same 388 bytes, then the answers' TYPES in the order the translation lists them
+/// (Program::answers: the descriptor of each follows from the translation, which the start makes again), 128 at most, and the questions,
+/// 96 at most
+struct StateRecV2 {
+    HK_STATE_CORE
+    uint32_t nanswers, nquestions;
+    uint32_t reserved;       // (1: a version 1 record carried over: its answers, as many as it kept, are the first of the variant's)
+    uint32_t nptr;
+    uint32_t ptr[16];        // (Program::ptr_words: the constant buffer words the translation found to be pointers)
+    uint8_t answers[128];
+    uint8_t questions[96];
+    uint8_t tail_pad[4];
+};
+static_assert(sizeof(StateRecV1) == 528 && offsetof(StateRecV1, nanswers) == 388 && std::is_trivially_copyable_v<StateRecV1>, "a file format");
+static_assert(sizeof(StateRecV2) == 696 && offsetof(StateRecV2, nanswers) == 388 && std::is_trivially_copyable_v<StateRecV2>, "a file format");
+/// A record in memory, of either version
+struct StateRec {
+    HK_STATE_CORE
+    uint32_t nanswers, nquestions;
+    uint32_t answers[24];    // (version 1: by descriptor)
+    uint8_t questions[96];
+    uint8_t order[128];      // (version 2: the types in the translation's order)
+    uint32_t v2;
+    uint32_t nptr, ptr[16];  // (version 2: the pointer words)
+};
+static_assert(offsetof(StateRec, nanswers) == 388 && std::is_trivially_copyable_v<StateRec>, "the records' common part");
+constexpr size_t kStateCore = 388;
 std::string state_list_path(const char* name) {
     char exe[MAX_PATH];
     const DWORD n = game_module_path(exe, MAX_PATH);
     std::string dir(exe, n);
     return dir.substr(0, dir.find_last_of("\\/") + 1) + name;
 }
+/// (of the common part only: a record is the same pipeline whatever version it is kept in; the answers follow from the variant)
 uint64_t state_hash(const StateRec& r) {
     uint64_t h = 0xCBF29CE484222325ull;
     const uint8_t* b = (const uint8_t*)&r;
-    for (size_t i = 0; i < sizeof r; i++) h = (h ^ b[i]) * 1099511628211ull;
+    for (size_t i = 0; i < kStateCore; i++) h = (h ^ b[i]) * 1099511628211ull;
     return h;
 }
-/// The records of a state list (none when it is not one)
-std::vector<StateRec> state_list_read(const std::string& path) {
+StateRecV2 state_v2_of(const StateRec& r) {
+    StateRecV2 o{};
+    std::memcpy(&o, &r, kStateCore);
+    o.nanswers = r.nanswers, o.nquestions = r.nquestions, o.reserved = r.v2 ? 0 : 1;   // (1: carried from version 1)
+    o.nptr = r.nptr;
+    std::memcpy(o.ptr, r.ptr, sizeof o.ptr);
+    if (r.v2) std::memcpy(o.answers, r.order, r.nanswers);
+    else
+        for (uint32_t k = 0; k < r.nanswers && k < 128; k++) o.answers[k] = (uint8_t)(r.answers[k] & 0xFF);   // (kept in the translation's order)
+    std::memcpy(o.questions, r.questions, r.nquestions);
+    return o;
+}
+/// The records of a state list, of either version (none when it is not one). *version: 1 or 2 (0: not a list)
+std::vector<StateRec> state_list_read(const std::string& path, int* version = nullptr) {
     std::vector<StateRec> out;
+    if (version) *version = 0;
     FILE* f = fopen(path.c_str(), "rb");
     if (!f) return out;
     char magic[8];
     uint32_t size = 0;
-    if (fread(magic, 8, 1, f) == 1 && !memcmp(magic, kStateMagic, 8) && fread(&size, 4, 1, f) == 1 && size == sizeof(StateRec)) {
-        StateRec r;
-        while (fread(&r, sizeof r, 1, f) == 1) {
-            if (r.nanswers > std::size(r.answers) || r.nquestions > std::size(r.questions) || r.nvattr > 16 ||
-                !targets_ok(r.n, r.samples, r.topo) || !formats_ok(r.n, r.color_format, r.has_depth, r.depth_format))
-                continue;   // (hookshot: a pipeline is made from the rest: its counts must be ones it can have)
-            out.push_back(r);
+    const auto sane = [](const StateRec& r) {
+        return r.nvattr <= 16 && targets_ok(r.n, r.samples, r.topo) && formats_ok(r.n, r.color_format, r.has_depth, r.depth_format);
+    };   // (hookshot: a pipeline is made from the rest: its counts must be ones it can have)
+    if (fread(magic, 8, 1, f) == 1 && fread(&size, 4, 1, f) == 1) {
+        if (!memcmp(magic, kStateMagic, 8) && size == sizeof(StateRecV1)) {
+            if (version) *version = 1;
+            StateRecV1 b;
+            while (fread(&b, sizeof b, 1, f) == 1) {
+                StateRec r{};
+                std::memcpy(&r, &b, kStateCore);
+                r.nanswers = b.nanswers, r.nquestions = b.nquestions;
+                if (r.nanswers > std::size(b.answers) || r.nquestions > std::size(b.questions) || !sane(r)) continue;
+                std::memcpy(r.answers, b.answers, sizeof b.answers), std::memcpy(r.questions, b.questions, sizeof b.questions);
+                out.push_back(r);
+            }
+        } else if (!memcmp(magic, kStateMagic2, 8) && size == sizeof(StateRecV2)) {
+            if (version) *version = 2;
+            StateRecV2 b;
+            while (fread(&b, sizeof b, 1, f) == 1) {
+                StateRec r{};
+                std::memcpy(&r, &b, kStateCore);
+                r.nanswers = b.nanswers, r.nquestions = b.nquestions, r.v2 = 1, r.nptr = b.nptr;
+                if (r.nanswers > std::size(b.answers) || r.nquestions > std::size(b.questions) || b.reserved > 1 || b.nptr > std::size(b.ptr) || !sane(r))
+                    continue;
+                std::memcpy(r.ptr, b.ptr, sizeof b.ptr);
+                std::memcpy(r.order, b.answers, sizeof b.answers), std::memcpy(r.questions, b.questions, sizeof b.questions);
+                out.push_back(r);
+            }
         }
     }
     fclose(f);
@@ -1734,21 +1821,29 @@ std::unordered_set<uint64_t> state_seen;
 /// play: the first new pipeline in play read and hashed the whole list on the thread replaying, 8-18 ms
 void state_open_locked() {
     const std::string path = state_list_path("hookshot_pipeline_states.bin");
-    const std::vector<StateRec> had = state_list_read(path);
+    int version = 0;
+    const std::vector<StateRec> had = state_list_read(path, &version);
     for (const StateRec& o : had) state_seen.insert(state_hash(o));
     FILE* probe = fopen(path.c_str(), "rb");
-    const bool keep = probe && !had.empty();
+    bool keep = probe && !had.empty();
     if (probe) fclose(probe);
+    if (keep && version == 1) keep = false;   // (a version 1 list of the game's own is written again as version 2, below)
     state_file = fopen(path.c_str(), keep ? "ab" : "wb");
     if (state_file && !keep) {
-        const uint32_t size = sizeof(StateRec);
-        fwrite(kStateMagic, 8, 1, state_file), fwrite(&size, 4, 1, state_file);
+        const uint32_t size = sizeof(StateRecV2);
+        fwrite(kStateMagic2, 8, 1, state_file), fwrite(&size, 4, 1, state_file);
+        for (const StateRec& o : had) {
+            const StateRecV2 v = state_v2_of(o);
+            fwrite(&v, sizeof v, 1, state_file);
+        }
+        fflush(state_file);
     }
 }
 void state_record(const Program& p, const NvnState& s, const Targets& at, VkPrimitiveTopology topo, const uint8_t color_types[8]) {
     static const bool off = getenv("RX_VK_NO_STATE_LIST") != nullptr;
     if (off) return;
     StateRec r{};
+    r.v2 = 1;
     std::memcpy(r.code, p.codes, sizeof r.code);   // (kept with the program: the stages' lock is not taken on the draw's path)
     if (!r.code[0] || p.compute) return;
     r.variant = p.variant;
@@ -1760,18 +1855,32 @@ void state_record(const Program& p, const NvnState& s, const Targets& at, VkPrim
     for (int i = 0; i < 8; i++) std::memcpy(&r.blend[i], &s.blend[i], 8);
     r.blend_en = (uint32_t)s.color.blend_en, r.chmask = s.chmask.mask, r.poly_mode = (uint32_t)s.poly.mode;
     r.depth_clamp = s.depth_clamp ? 1 : 0, r.a2c = s.ms.a2c ? 1 : 0;
-    if (p.answers.size() <= 24 && p.questions.size() <= 32) {
-        r.nanswers = (uint32_t)p.answers.size(), r.nquestions = (uint32_t)p.questions.size();
-        for (size_t i = 0; i < p.answers.size(); i++) {
-            const Program::Answer& a = p.answers[i];
-            r.answers[i] = (uint32_t)(a.stage & 0xF) << 28 | (uint32_t)(a.desc & 0xFFFF) << 12 | (a.image ? 1u : 0u) << 8 | a.type;
-        }
+    {   // (RX_VK_STATE_LIST_DIAG: the largest each part of a variant has been, so that the record's room can be checked against play)
+        static std::atomic<size_t> max_a{0}, max_q{0}, max_p{0};
+        static const bool diag = getenv("RX_VK_STATE_LIST_DIAG") && getenv("RX_VK_STATE_LIST_DIAG")[0] == '1';
+        const auto top = [](std::atomic<size_t>& m, size_t v) {
+            size_t o = m.load();
+            while (v > o && !m.compare_exchange_weak(o, v)) {}
+            return v > o;
+        };
+        const bool a = top(max_a, p.answers.size()), q = top(max_q, p.questions.size()), w = top(max_p, p.ptr_words.size());
+        if (diag && (a || q || w))
+            logf("vk: state record: a variant with %zu answers, %zu questions, %zu pointer words (the record holds 128, 96, 16)", p.answers.size(),
+                 p.questions.size(), p.ptr_words.size());
+    }
+    if (p.answers.size() <= 128 && p.questions.size() <= 96 && p.ptr_words.size() <= 16) {
+        r.nanswers = (uint32_t)p.answers.size(), r.nquestions = (uint32_t)p.questions.size(), r.nptr = (uint32_t)p.ptr_words.size();
+        for (size_t i = 0; i < p.ptr_words.size(); i++) r.ptr[i] = p.ptr_words[i];
+        for (size_t i = 0; i < p.answers.size(); i++) r.order[i] = p.answers[i].type;
         std::memcpy(r.questions, p.questions.data(), p.questions.size());
     }
     const uint64_t h = state_hash(r);
     std::lock_guard lk(state_mu);
     if (!state_file) state_open_locked();
-    if (state_file && state_seen.insert(h).second) fwrite(&r, sizeof r, 1, state_file), fflush(state_file);
+    if (state_file && state_seen.insert(h).second) {
+        const StateRecV2 v = state_v2_of(r);
+        fwrite(&v, sizeof v, 1, state_file), fflush(state_file);
+    }
 }
 /// (HL_SHIPPED_STATES) The shipped list's contents by a hash, and the hash state_list_prepare last went through, in
 /// hookshot_pipeline_states_shipped.done: a list that came after the shaders were prepared (a list shipped later, or a folder
@@ -1838,6 +1947,15 @@ void state_list_prepare(void (*progress)(size_t done, size_t total), bool backgr
         if (fresh) want.push_back({&r});
         rec_program[i] = it->second;
     }
+    // (RX_VK_STATE_LIST_DIAG=1, a developer's: why a record's program or variant is not made, as log lines "state diag: ...")
+    static const bool diag = getenv("RX_VK_STATE_LIST_DIAG") && getenv("RX_VK_STATE_LIST_DIAG")[0] == '1';
+    std::vector<uint32_t> program_recs(want.size());
+    for (const size_t k : rec_program) program_recs[k]++;
+    std::mutex diag_mu;
+    std::unordered_map<uint64_t, std::string> diag_why;   // (a variant by mix(key, variant): what the translation said of it)
+    std::unordered_set<uint64_t> rederived;   // (the variants noted by the questions of a record whose answers belong to another translation)
+    std::unordered_set<uint64_t> diag_other_mode;   // (the variants whose answers fit the other kind of GPU's translation: handle tables)
+    std::unordered_map<uint64_t, uint64_t> variant_alias;   // (a record's variant by mix(key, variant): the hash it was made under here, when that is another)
     std::atomic<size_t> next{0}, made{0}, missing{0};
     const auto worker = [&] {
         ub_thread_off();   // (a background thread: see ub_thread_off; the pipeline state list's builds raced the replay's updates)
@@ -1850,7 +1968,24 @@ void state_list_prepare(void (*progress)(size_t done, size_t total), bool backgr
             std::unique_ptr<Program> p;
             // (a mesh program on a GPU without mesh shaders is not made; one with a header-only stage is made in play)
             if (!r.code[3] && (!r.mesh || dev.mesh_shader)) p = seed_program_of(r.code, r.mesh != 0, r.vattr, r.color_types, &want[i].key);
-            if (!want[i].key) missing++;
+            if (!want[i].key) {
+                missing++;
+                if (diag) {
+                    const char* why = r.code[3] ? "a header-only stage (code[3])" : (r.mesh && !dev.mesh_shader) ? "mesh program on a GPU without mesh shaders" : "";
+                    char st[96];
+                    int at = 0;
+                    for (int k = 0; k < 3 && !*why; k++) {
+                        if (!r.code[k]) continue;
+                        const int have = seed_stage_of(r.code[k]), need = k == 0 ? (r.mesh ? 7 : 0) : k == 1 ? 1 : 6;
+                        if (have == need) continue;
+                        at += snprintf(st + at, sizeof st - at, "%s%s %s", at ? ", " : "", k == 0 ? (r.mesh ? "mesh" : "vertex") : k == 1 ? "fragment" : "task",
+                                       have < 0 ? "absent" : "present as another stage type");
+                    }
+                    logf("vk: state diag: program missing: code %016llx %016llx %016llx %016llx mesh %u, %u records, why: %s", (unsigned long long)r.code[0],
+                         (unsigned long long)r.code[1], (unsigned long long)r.code[2], (unsigned long long)r.code[3], r.mesh, program_recs[i],
+                         *why ? why : at ? st : "no stage missing (a key of 0?)");
+                }
+            }
             if (p) {
                 if (!p->failed) made++;
                 for (Stage& st : p->stages)
@@ -1882,7 +2017,7 @@ void state_list_prepare(void (*progress)(size_t done, size_t total), bool backgr
                 variant_of.push_back(i);
         }
     }
-    std::atomic<size_t> variants_made{0};
+    std::atomic<size_t> variants_made{0}, variants_rederived{0};
     next = 0;
     const auto variant_worker = [&] {
         SetThreadPriority(GetCurrentThread(), background ? THREAD_PRIORITY_IDLE : THREAD_PRIORITY_BELOW_NORMAL);
@@ -1892,13 +2027,74 @@ void state_list_prepare(void (*progress)(size_t done, size_t total), bool backgr
             if (i >= variant_of.size()) return;
             const StateRec& r = recs[variant_of[i]];
             std::vector<uint8_t> questions(r.questions, r.questions + r.nquestions);
-            std::vector<Program::Answer> answers(r.nanswers);
-            for (uint32_t k = 0; k < r.nanswers; k++)
+            std::vector<Program::Answer> answers(r.v2 ? 0 : r.nanswers);
+            // (the answers' types in the order the translation lists them, a version 1 record's too: its answers are in that order, and the
+            // descriptors they name were those of the GPU it was recorded on, whose stages may be laid out otherwise (a mesh program's
+            // fallback has more); the translation here takes its own descriptors, and counts as made only when its variant is the record's)
+            std::vector<uint8_t> order(r.order, r.order + (r.v2 ? r.nanswers : 0));
+            if (!r.v2)
+                for (uint32_t k = 0; k < r.nanswers; k++) order.push_back((uint8_t)(r.answers[k] & 0xFF));
+            std::vector<uint32_t> ptrs(r.ptr, r.ptr + (r.v2 ? r.nptr : 0));
+            for (uint32_t k = 0; k < answers.size(); k++)
                 answers[k] = {(uint16_t)(r.answers[k] >> 28), (uint16_t)(r.answers[k] >> 12 & 0xFFFF), (uint8_t)(r.answers[k] & 0xFF),
                               (r.answers[k] >> 8 & 1) != 0};
-            if (const Program* p = seed_variant_of(r.code, r.mesh != 0, r.vattr, r.color_types, questions, answers)) {
-                if (p->variant == r.variant) variants_made++;
-                if (!background) ensure_layout(const_cast<Program&>(*p));
+            // (the answers by their order, whatever the record's version: the translation here has its own descriptors, and the variant counts
+            // as made only when it has as many answers as the record; it is made under its own hash, which the notes below find by the
+            // record's. A version 1 record's answers by descriptor were taken for made when the descriptors they name existed, though the
+            // translation had other ones: a variant that play then found by its hash and used)
+            const Program* p = seed_variant_of(r.code, r.mesh != 0, r.vattr, r.color_types, questions, answers, &order, r.v2 ? &ptrs : nullptr);
+            const bool fit = p && seed_variant_fit();
+            if (fit) {
+                variants_made++;
+                if (p->variant != r.variant) {
+                    std::lock_guard lk(diag_mu);
+                    variant_alias[mix(want[rec_program[variant_of[i]]].key, r.variant)] = p->variant;
+                }
+            }
+            // (answers that are not the translation's: a record made before handle tables, whose translation had other texture descriptors
+            // (RX_VK_STATE_LIST_DIAG says so of 2,354 of the shipped list's 2,356). The questions it was translated with, though, were all
+            // asked again, and the textures' types follow from them: the variant the translation has is the one a draw with those textures
+            // makes here, and it is noted for the record)
+            else if (p && r.nquestions) {
+                const char* d2 = "";
+                size_t used = 0;
+                seed_variant_why(&d2, &used);
+                if (used == r.nquestions) {
+                    variants_rederived++;
+                    std::lock_guard lk(diag_mu);
+                    variant_alias[mix(want[rec_program[variant_of[i]]].key, r.variant)] = p->variant;
+                    rederived.insert(mix(want[rec_program[variant_of[i]]].key, r.variant));
+                }
+            }
+            if (p && !background) ensure_layout(const_cast<Program&>(*p));
+            if (diag && !background && !fit) {
+                // (whether the other kind of GPU's translation, with handle tables where this one has none or the reverse, has the record's answers)
+                const size_t other = seed_variant_other_mode(r.code, r.mesh != 0, r.vattr, r.color_types, questions, order, r.v2 ? &ptrs : nullptr);
+                if (other != ~size_t{0}) {
+                    std::lock_guard lk(diag_mu);
+                    diag_other_mode.insert(mix(want[rec_program[variant_of[i]]].key, r.variant));
+                }
+                const char* desc = "";
+                size_t qused = 0;
+                std::string why = seed_variant_why(&desc, &qused);
+                char first[160]{};
+                if (p && !r.v2) {   // the first answer the translation does not have a slot for
+                    for (uint32_t k = 0; k < r.nanswers; k++) {
+                        const uint32_t st = r.answers[k] >> 28, d = r.answers[k] >> 12 & 0xFFFF, img = r.answers[k] >> 8 & 1;
+                        const size_t have = st < p->stages.size() ? (img ? p->stages[st].info.image_descriptors.size() : p->stages[st].info.texture_descriptors.size()) : 0;
+                        if (st >= p->stages.size() || d >= have) {
+                            snprintf(first, sizeof first, "answer %u of %u: stage %u %s %u, the stage has %zu", k, r.nanswers, st, img ? "image" : "texture", d,
+                                     st < p->stages.size() ? have : (size_t)0);
+                            break;
+                        }
+                    }
+                }
+                char line[600];
+                snprintf(line, sizeof line, "key %016llx want %016llx got %016llx: %s; %u answers %u questions (translation took %zu), translation has %zu answers, %u pointer words in the record, descriptors (tex/img by stage) %s%s%s",
+                         (unsigned long long)want[rec_program[variant_of[i]]].key, (unsigned long long)r.variant, p ? (unsigned long long)p->variant : 0ull,
+                         why.c_str(), r.nanswers, r.nquestions, qused, p ? p->answers.size() : (size_t)0, r.v2 ? r.nptr : 0u, desc, first[0] ? "; first: " : "", first);
+                std::lock_guard lk(diag_mu);
+                diag_why[mix(want[rec_program[variant_of[i]]].key, r.variant)] = line;
             }
         }
     };
@@ -1911,17 +2107,47 @@ void state_list_prepare(void (*progress)(size_t done, size_t total), bool backgr
              std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count(), workers);
         return;
     }
-    size_t noted_n = 0, no_variant = 0;
+    size_t noted_n = 0, no_variant = 0, d_trunc = 0, d_noans = 0, d_tried = 0, d_other = 0;
+    // (why a record was not noted, always counted: the log line after the list's says how many records each reason left out)
+    size_t r_header = 0, r_mesh_hw = 0, r_absent = 0, r_trunc = 0, r_unfit = 0, r_variant0 = 0, r_other_mode = 0, r_rederived = 0;
+    std::unordered_set<uint64_t> distinct;   // (the pipelines the noted records come to: several records can be one pipeline)
+    std::unordered_set<uint64_t> diag_told;
     auto s = std::make_unique<NvnState>();
     for (size_t i = 0; i < recs.size(); i++) {
         const StateRec& r = recs[i];
         const uint64_t key = want[rec_program[i]].key;
-        if (!key) continue;
-        const Program* p = program_find(key, r.variant);
-        if (!p) {
-            no_variant++;
+        if (!key) {
+            (r.code[3] ? r_header : (r.mesh && !dev.mesh_shader) ? r_mesh_hw : r_absent)++;
             continue;
         }
+        const auto alias = variant_alias.find(mix(key, r.variant));
+        const Program* p = program_find(key, alias != variant_alias.end() ? alias->second : r.variant);
+        if (!p) {
+            no_variant++;
+            if (!r.nanswers && !r.nquestions && r.variant) r_trunc++;
+            else if (!r.variant) r_variant0++;
+            else {
+                r_unfit++;
+                if (diag && diag_other_mode.count(mix(key, r.variant))) r_other_mode++;
+            }
+            if (diag) {
+                // (a record that kept no answers: more than 24 answers or 32 questions at the time: state_record keeps neither)
+                if (!r.nanswers && !r.nquestions && r.variant) d_trunc++;
+                else if (!r.nanswers && !r.nquestions) d_noans++;
+                else if (diag_why.count(mix(key, r.variant))) d_tried++;
+                else d_other++;
+                if (diag_told.insert(mix(key, r.variant)).second) {
+                    const auto w = diag_why.find(mix(key, r.variant));
+                    logf("vk: state diag: variant not made: %s%s", (!r.nanswers && !r.nquestions) ? "no answers kept (record truncated or none): " : "",
+                         w != diag_why.end() ? w->second.c_str() : "not tried (seed_variant_of was not asked: see the counts)");
+                    if (!r.nanswers && !r.nquestions && r.variant)
+                        logf("vk: state diag: truncated: key %016llx variant %016llx codes %016llx %016llx", (unsigned long long)key, (unsigned long long)r.variant,
+                             (unsigned long long)r.code[0], (unsigned long long)r.code[1]);
+                }
+            }
+            continue;
+        }
+        if (alias != variant_alias.end() && rederived.count(mix(key, r.variant))) r_rederived++;
         *s = NvnState{};
         for (int k = 0; k < 16; k++) s->vattr[k] = r.vattr[k], s->vstream[k].stride = r.stride[k], s->vstream[k].divisor = r.divisor[k];
         s->nvattr = (int)r.nvattr;
@@ -1933,12 +2159,25 @@ void state_list_prepare(void (*progress)(size_t done, size_t total), bool backgr
         at.depth = r.has_depth ? (Texture*)1 : nullptr;   // (never read through: whether there is one)
         for (int k = 0; k < 8; k++) at.color_format[k] = (VkFormat)r.color_format[k];
         if (!p->layout) ensure_layout(const_cast<Program&>(*p));
-        pipeline_note(pipeline_key(*p, *s, at, (VkPrimitiveTopology)r.topo), *p, *s, at, (VkPrimitiveTopology)r.topo);
+        const uint64_t pkey = pipeline_key(*p, *s, at, (VkPrimitiveTopology)r.topo);
+        pipeline_note(pkey, *p, *s, at, (VkPrimitiveTopology)r.topo);
+        distinct.insert(pkey);
         noted_n++;
     }
+    if (diag)
+        logf("vk: state diag: of the %zu records whose answers do not fit, %zu fit the translation of a GPU with handle tables %s (this device: %s)", r_unfit,
+             r_other_mode, handle_tables_here() ? "off" : "on", handle_tables_here() ? "on" : "off");
+    if (diag)
+        logf("vk: state diag: %zu records without their variant: %zu kept no answers (truncated), %zu with variant 0 and none, %zu asked of the seed, %zu not asked",
+             no_variant, d_trunc, d_noans, d_tried, d_other);
+    logf("vk: state list: %zu records not noted: %zu in a header-only stage's program, %zu mesh programs on a GPU without mesh shaders, %zu with a stage not in "
+         "the seed or one that does not translate, %zu whose variant kept no answers (more than the record has room for, or a version 1 record cut), "
+         "%zu whose recorded answers do not fit the translation here; %zu records are %zu distinct pipelines (%zu of them noted from the questions of a "
+         "record whose answers belong to another translation)", recs.size() - noted_n, r_header, r_mesh_hw,
+         r_absent, r_trunc, r_unfit + r_variant0, noted_n, distinct.size(), r_rederived);
     logf("vk: state list: %zu pipelines (%zu shipped), %zu programs (%zu translated now, %zu with stages not in the seed), %zu variants "
-         "by their textures (%zu made), %zu noted, %zu whose program variant was not made, in %.1f s", recs.size(), shipped,
-         want.size(), made.load(), missing.load(), variant_of.size(), variants_made.load(), noted_n, no_variant,
+         "by their textures (%zu made, %zu from their questions), %zu noted, %zu whose program variant was not made, in %.1f s", recs.size(), shipped,
+         want.size(), made.load(), missing.load(), variant_of.size(), variants_made.load(), variants_rederived.load(), noted_n, no_variant,
          std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count());
 }
 
@@ -2770,7 +3009,11 @@ VkSamplerAddressMode wrap(uint8_t w) {
 // get at least n-times anisotropic filtering (the game's value if it asks for more; the device's limit if n is above it): surfaces seen
 // at a slant keep their detail, for some GPU time. Part of every sampler's key below, so no cached sampler is one made for another n
 uint32_t aniso_override() {
-    static const uint32_t n = getenv("RX_VK_ANISO") ? (uint32_t)std::clamp(atoi(getenv("RX_VK_ANISO")), 0, 16) : 0u;
+    static const uint32_t n = [] {
+        if (getenv("RX_VK_ANISO")) return (uint32_t)std::clamp(atoi(getenv("RX_VK_ANISO")), 0, 16);
+        static const uint32_t rows[] = {0u, 2u, 4u, 8u, 16u};   // (RENDER1: the Anisotropic filtering row's steps)
+        return rows[std::clamp(opts.aniso, 0, 4)];
+    }();
     return n;
 }
 /// compare: the shader reads depth with a reference (a sampler without one cannot compare)
@@ -3223,6 +3466,23 @@ void ubo_memo_compare(const VkDescriptorBufferInfo& memo, const VkDescriptorBuff
              (unsigned long long)bad.load());
 }
 
+// (The Grass distance row, ported from Longshot's, #1382: opts.grass_distance) How far the short decorative blades reach (Kokiri Forest's
+// tufts, the moss on its stones). The game draws them from patches that a compute program picks around Link, its scene buffer's word 75
+// the radius, and each blade goes through a random cut by its distance in the task stage of both programs that draw it, words 46 and 47
+// of their scene buffer giving a fade between two distances. At n times the reach the radius is n times as large and both fades n
+// times as far (below 1 they are shorter: 3/4, 1/2, 1/4, for a small card): the copy the GPU reads is changed, never the game's
+// memory. Only a positive value of those words is changed (the same buffer slot has other numbers in other stages). The programs are
+// named by their keys (grass_distance.h). Large-scale simulated turf is not touched. RX_VK_GRASS_DISTANCE=<x> (a factor, 0.25 to 8)
+// over the row for a run
+thread_local uint64_t ub_prog_key = 0;   // (the program whose descriptors build_descriptors, or rebuild_uniform_slots, is making)
+float grass_reach() {
+    static const char* const env = getenv("RX_VK_GRASS_DISTANCE");
+    static const float forced = env && *env ? std::clamp((float)atof(env), 0.25f, 8.0f) : 0.0f;
+    if (forced > 0.0f) return forced;
+    static const float times[] = {0.25f, 0.5f, 0.75f, 1.0f, 2.0f, 3.0f, 4.0f};   // (menu_grass_distance's values; test_grass_distance.py)
+    const int v = menu_grass_distance();
+    return v >= 0 && v < 7 ? times[v] : 1.0f;
+}
 VkDescriptorBufferInfo uniform_range(const NvnState& s, const Stage& st, uint32_t index) {
     VkDescriptorBufferInfo bi{VK_NULL_HANDLE, 0, VK_WHOLE_SIZE};
     const uint64_t align = std::max<uint64_t>(dev.props.limits.minUniformBufferOffsetAlignment, 16);
@@ -3323,7 +3583,11 @@ VkDescriptorBufferInfo uniform_range(const NvnState& s, const Stage& st, uint32_
         ubomemo::Key memo_key;
         VkDescriptorBufferInfo memo_hit{};
         bool memo_hit_found = false;
-        if (memo_mode && u.addr < (1ull << 40) && !s.ubo_bytes[memo_stage][index - 3]) {
+        // (the Grass distance row: a buffer whose words are patched is a copy of its own each time, never the memo's pool buffer)
+        uint16_t grass_at[2];
+        int grass_pow[2];
+        const bool grass = index == 3 && ub_prog_key && grass_words(ub_prog_key, grass_at, grass_pow) && grass_reach() != 1.0f;
+        if (memo_mode && !grass && u.addr < (1ull << 40) && !s.ubo_bytes[memo_stage][index - 3]) {
             memo = &ubo_memo_slots()[memo_stage][index - 3];
             uint64_t limit = 0;
             memo_key = {u.addr, n, gpu_bind_stamp(), ub_view(&limit), limit, texture_segment()};
@@ -3338,6 +3602,30 @@ VkDescriptorBufferInfo uniform_range(const NvnState& s, const Stage& st, uint32_
         const auto full = [&]() -> VkDescriptorBufferInfo {
         const LedgerUse ledger_scope_(kUseUniform);   // (RX_VK_LEDGER: the block's memory, whichever way it reaches the GPU below)
         ledger_mark(u.addr, n, kUseUniform);
+        if (grass && stream_reserve(n, align)) {   // (a copy made as the ways below make theirs, then the words changed in it)
+            const float reach = grass_reach();
+            uint64_t at = UINT64_MAX;
+            if (const uint8_t* bytes = s.ubo_bytes[memo_stage][index - 3]) {
+                const uint64_t have = s.ubo_bytes_n[memo_stage][index - 3];
+                if ((at = stream_alloc(n, align)) != UINT64_MAX) {
+                    std::memcpy(cur->mapped + at, bytes, std::min(n, have));
+                    if (n > have) std::memset(cur->mapped + at + have, 0, n - have);
+                    ub_overlay_onto(u.addr, n, cur->mapped + at);
+                }
+            } else if ((at = ub_overlay(u.addr, n, cur->mapped, [&](uint64_t bytes) { return stream_alloc(bytes, align); })) == UINT64_MAX) {
+                if ((at = stream_alloc(n, align)) != UINT64_MAX) memory_read_as_submitted(u.addr, cur->mapped + at, n);
+            }
+            if (at == UINT64_MAX) return bi;
+            grass_patch(ub_prog_key, index, cur->mapped + at, n, reach, [&](uint16_t word, float was, float v) {
+                static std::mutex told_mu;   // (once for each program and word: what the row changes)
+                static std::set<std::pair<uint64_t, uint16_t>> told;
+                std::lock_guard<std::mutex> lk(told_mu);
+                if (told.insert({ub_prog_key, word}).second)
+                    logf("vk: Grass distance %gx: program %016llx word %u %g -> %g", (double)reach, (unsigned long long)ub_prog_key,
+                         (unsigned)word, (double)was, (double)v);
+            });
+            return {cur->stream, at, n};
+        }
         // (HeyListen, HL_UBO_INLINE: a slot bound with its bytes: those, with the stream's updates over them as ub_overlay
         // does, copied into the stream; past the bytes the bind carried, zeros. No guest read, no mirror)
         if (const uint8_t* bytes = s.ubo_bytes[std::clamp(st.nvn_stage, 0, kNvnStages - 1)][index - 3]) {
@@ -3742,12 +4030,53 @@ void meter_work_note(uint64_t key, const MeterOut& m, bool dispatch) {
     auto& v = cur[{key, m.guest, (uint64_t)(uintptr_t)m.buffer, (uint64_t)m.offset}];
     (dispatch ? v.second : v.first)++;
 }
+/// (RENDER2, RX_VK_DESC_PARTIAL=1; the uniform buffer slots of the last build rebuilt over its other writes) Whether the program's descriptors
+/// other than its uniform buffers are the same whatever a uniform buffer holds: no storage buffer (its address is read from a bank), no table
+/// or handle program, and every handle read from the driver banks (c0 to c2) and never from a bound uniform buffer
+template <class D>
+bool desc_handle_plain(const D& d) {
+    if constexpr (requires { d.handle_program; })
+        if (d.handle_program != ~0U) return false;
+    if (d.cbuf_index >= 3) return false;
+    if constexpr (requires { d.has_secondary; })
+        if (d.has_secondary && d.secondary_cbuf_index >= 3) return false;
+    return true;
+}
+bool program_partial_ok(const Program& p) {
+    const int8_t v = p.desc_partial.load(std::memory_order_relaxed);
+    if (v >= 0) return v == 1;
+    if (!p.ready.load(std::memory_order_acquire)) return false;
+    bool ok = !p.fallback && !p.stages.empty();
+    for (const Stage& st : p.stages) {
+        const Shader::Info& i = st.info;
+        ok = ok && i.storage_buffers_descriptors.empty() && !i.uses_global_memory && !i.stores_global_memory;
+        for (const auto& d : i.texture_descriptors) ok = ok && desc_handle_plain(d);
+        for (const auto& d : i.texture_buffer_descriptors) ok = ok && desc_handle_plain(d);
+        for (const auto& d : i.image_descriptors) ok = ok && desc_handle_plain(d);
+        for (const auto& d : i.image_buffer_descriptors) ok = ok && desc_handle_plain(d);
+    }
+    p.desc_partial.store(ok ? 1 : 0, std::memory_order_relaxed);
+    return ok;
+}
+/// (RENDER2) The uniform buffer slots of the writer's last build made again, in place: the writes stay as they are, their buffer infos are
+/// replaced. Only for a program that program_partial_ok judged, over a writer that holds that program's build
+void rebuild_uniform_slots(const NvnState& s, const Program& p) {
+    DescWriter& out = dw();
+    ub_prog_key = p.key;   // (the Grass distance row: uniform_range)
+    size_t at = 0;
+    for (const Stage& st : p.stages)
+        for (const auto& d : st.info.constant_buffer_descriptors)
+            for (uint32_t k = 0; k < d.count; k++) out.bufs[at++] = uniform_range(s, st, d.index + k);
+}
+
+
 void build_descriptors(const NvnState& s, const Program& p) {
     const RbWhoProg rbwho_scope(p.key);   // (READB2, RX_VK_RB_WHO: the program whose bindings the writes below belong to)
     if (p.key == 0x435a0138b9013040ull || p.key == 0x592079442d7129daull) meter_out = {};
     // (hookshot) the thread's writer asked for once: each out is a call and a thread-local read (__tls_get_addr in the shared
     // library), and a build made dozens of them. The same object for the thread's life, reset in place here
     DescWriter& out = dw();
+    ub_prog_key = p.key;   // (the Grass distance row: uniform_range)
     out.reset();
     out.prog = &p;
     desc_fp().clear(), desc_fp_dummy = false;   // (RX_VK_DESC_SLOTGEN: the samplers' generation is read before the first handle,
@@ -5204,6 +5533,30 @@ struct IndexBind {
 };
 thread_local IndexBind last_ib;
 SplitCount st_desc_reused;   // (TICK-052: split_count.h)
+SplitCount st_desc_partial;  // (RENDER2: draws that made only their uniform buffer slots again)
+/// (RENDER2, RX_VK_DESC_PARTIAL, on by default since RENDER3; =0 the whole build as before) A draw of the same program as the one before, after which only uniform buffers were bound anew, keeps the descriptor writes of
+/// its texture, sampler and image slots and makes only its uniform buffer slots again. Exact by construction (RX_VK_DRAW_CHECK=1 compares with a whole build: 120,001 compared, none differed)
+bool desc_partial_on() {
+    static const bool on = [] {
+        const char* e = getenv("RX_VK_DESC_PARTIAL");
+        return !e || !env_value_off(e);   // (RENDER3: on by default, proven exact by RX_VK_DRAW_CHECK=1; =0 is the old path)
+    }();
+    return on;
+}
+/// (RENDER2, RX_VK_DRAW_CHECK) a hash of what a writer's texture, sampler and view writes name (not its buffers)
+uint64_t desc_texture_hash(const DescWriter& w) {
+    uint64_t h = 1469598103934665603ull;
+    const auto mixw = [&](uint64_t v) { h = (h ^ v) * 1099511628211ull; };
+    for (const VkWriteDescriptorSet& x : w.writes) {
+        if (x.pBufferInfo) continue;
+        mixw(((uint64_t)x.dstBinding << 32) | x.descriptorType);
+        for (uint32_t i = 0; i < x.descriptorCount; i++) {
+            if (x.pImageInfo) mixw((uint64_t)x.pImageInfo[i].sampler), mixw((uint64_t)x.pImageInfo[i].imageView), mixw((uint64_t)x.pImageInfo[i].imageLayout);
+            if (x.pTexelBufferView) mixw((uint64_t)x.pTexelBufferView[i]);
+        }
+    }
+    return h;
+}
 
 thread_local uint64_t targets_serial = ~0ull;   // (the state's render targets resolved once per NOP_SET_RT)
 thread_local Targets cached_targets;
@@ -9339,11 +9692,47 @@ void draw(VkCommandBuffer cmd, NvnState& s, const DrawArgs& d) {
         if (told++ < 3) logf("vk: fallback: %016llx's descriptors built again after a dispatch", (unsigned long long)p.key);
     }
     if (same_desc && slotgen && last_desc_reg != reg_gen) st_desc_slotgen_saves++;   // (the global check would have rebuilt)
+    // (RENDER2, RX_VK_DESC_PARTIAL=1) the same program as the draw before, and nothing but uniform buffers moved since its build: no texture,
+    // sampler or image bind, no registration, no destroyed texture, no other writes held: its texture slots stand, only its uniform buffer
+    // slots are made again (an unchanged range makes the same info; the push compares and sends only what differs)
+    bool partial = false;
+    if (!same_desc && desc_partial_on() && !no_reuse && last_desc_valid && last_desc_prog == &p && dw().prog == &p && last_desc_dgen == dgen &&
+        (slotgen ? desc_slots_kept(reg_gen) : last_desc_reg == reg_gen) && !dump_on() && program_partial_ok(p)) {
+        partial = true;
+        for (const Stage& st : p.stages) {
+            const int ns = std::clamp(st.nvn_stage, 0, kNvnStages - 1);
+            if (s.tex_gen[ns] > last_desc_bind || s.ssbo_gen[ns] > last_desc_bind) {
+                partial = false;
+                break;
+            }
+        }
+    }
     if (g_fine) fine_ns[FT_GATES] += prof_now() - fine_gates_t0;
-    if (!same_desc) {
+    if (partial) {
         PROF_HOT(PROF_DESC);
         FINE_N(FC_BUILDS, 1);
-        trace_tex_hit = nullptr, trace_tex_mask = 0;
+        FINE_SCOPE(FT_BUILD);
+        static thread_local uint64_t part_checked = 0;
+        const bool chk = draw_check_on() && (part_checked++ & 15) == 0;
+        uint64_t before = 0;
+        if (chk) before = desc_texture_hash(dw());
+        rebuild_uniform_slots(s, p);
+        st_desc_partial++;
+        if (chk) {   // (RX_VK_DRAW_CHECK=1: a whole build into the same writer, its texture writes compared with the kept ones)
+            static std::atomic<int64_t> compared{0}, differ{0};
+            build_descriptors(s, p);
+            compared++;
+            if (desc_texture_hash(dw()) != before) {
+                differ++;
+                draw_check_note("partial descriptors", p.key);
+            }
+            if (compared % 2000 == 1)
+                logf("vk: partial descriptors (check): %lld compared with a whole build, %lld differed", (long long)compared.load(), (long long)differ.load());
+        }
+    }
+    if (!same_desc && !partial) {
+        PROF_HOT(PROF_DESC);
+        FINE_N(FC_BUILDS, 1);        trace_tex_hit = nullptr, trace_tex_mask = 0;
         {
             FINE_SCOPE(FT_BUILD);
             const bool desccmp = drawcap_desccmp_on();
@@ -9530,7 +9919,7 @@ void draw(VkCommandBuffer cmd, NvnState& s, const DrawArgs& d) {
         if (!bind_descriptors(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, p)) SKIP_HERE();
         last_desc_valid = true, last_desc_prog = &p, last_desc_bind = s.bind_gen, last_desc_reg = reg_gen;
         last_desc_ub = ub_gen, last_desc_dgen = dgen;
-        if (slotgen)   // (RX_VK_DESC_SLOTGEN: what its handles resolved; the next such draw may keep it through other slots' churn)
+        if (slotgen && !partial)   // (RX_VK_DESC_SLOTGEN: what its handles resolved; the next such draw may keep it through other slots' churn)
             last_desc_fp() = desc_fp(), last_desc_fp_dummy = desc_fp_dummy, last_desc_samp = desc_samp_seen,
             last_desc_destroy = desc_destroy_seen;
     } else {
@@ -11457,6 +11846,23 @@ struct Pre {
     std::chrono::steady_clock::time_point t0;
     std::string marker;
 };
+/// The cache's size now, kept as the size a start from nothing comes to (precompile_finished, after such a start)
+void pcache_note_base() {
+    if (!pcache_fresh_start || !pcache || pcache_fetch_faulted.load() || pcache_base_path.empty()) return;
+    pcache_fresh_start = false;
+    size_t n = 0;
+    {
+        PcacheFetch lock(kFetchQueueMs, true);   // (Intel: no build inside the driver while its data is asked for)
+        if (!lock.held() || pcache_get_data(&n, nullptr) != VK_SUCCESS || !n) return;
+    }
+    if (FILE* f = fopen(pcache_base_path.c_str(), "wb")) {
+        const std::string s = pcache_bound::base_text(n);
+        fwrite(s.data(), 1, s.size(), f);
+        fclose(f);
+        logf("vk: the pipeline cache after a start from nothing: %zu MB (the file may reach 3 times that and 256 MB before it is let go)",
+             n >> 20);
+    }
+}
 void precompile_finished(Pre* pre) {
     logf("vk: precompile: %zu graphics (%zu made, %zu not) and %zu compute pipelines built in %.0f ms%s", pre->items.size(),
          pre->made.load(), pre->failed.load(), pre->computes.size(),
@@ -11476,6 +11882,7 @@ void precompile_finished(Pre* pre) {
              "(RX_VK_PRECOMPILE_SAVE_S=0: not)", build_s,
              std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - s0).count());
     }
+    if (!pre->background && !pre->abandoned.load()) pcache_note_base();   // (a start from nothing: what it came to is the bound's measure)
     // (FOOT2, RX_VK_PCACHE_RELEASE=1, off by default) The driver holds the file's whole data (2.1 GB here) and every pipeline it built
     // from it in host memory for the session (nvoglv64's arenas: 6 GB of commit, 5.8 GB of it resident in the first minute, 2 GB of it
     // this cache). The start-up precompile built everything the notes name; what is built in play after this goes into an empty
@@ -12449,7 +12856,20 @@ void dispatch(VkCommandBuffer cmd, NvnState& s, uint32_t x, uint32_t y, uint32_t
     end_pass(cmd);
     static const bool no_grid_patch = getenv("RX_VK_NO_GRID_PATCH") != nullptr;
     grid_patch_want = indirect && !no_grid_patch, grid_patch_at = UINT64_MAX;
+    const bool bind_probed = bind_probe_begin(p.key);   // (CHAIN1, RX_VK_BIND_PROBE)
     build_descriptors(s, p);
+    if (bind_probed) {
+        bind_probe_end();
+        static std::mutex pmu;
+        static std::unordered_map<uint64_t, int> pseen;
+        std::lock_guard lk(pmu);
+        if (pseen[p.key]++ == 0) {
+            logf("vk: bind-probe prog %016llx: dispatch %ux%ux%u%s, %zu sampled textures, %zu storage images in the program", (unsigned long long)p.key, x, y, z,
+                 indirect ? " (indirect)" : "", draw_sampled().size(), p.stages.empty() ? (size_t)0 : p.stages[0].info.image_descriptors.size());
+            for (const Texture* t : draw_sampled())
+                if (t) logf("vk: bind-probe prog %016llx: texture %ux%ux%u format %u, device image", (unsigned long long)p.key, t->width, t->height, t->depth, (unsigned)t->format);
+        }
+    }
     grid_patch_want = false;
     dclock.t_desc = slow_dispatch_timing() ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
     if (dump_on())
@@ -13054,6 +13474,9 @@ void draw_records_log(uint64_t lo, uint64_t hi) {
         for (const std::string& l : it->second) logf("vk:   %s", l.c_str());
     }
 }
+int64_t draw_desc_partial() {
+    return st_desc_partial;
+}
 int64_t draw_desc_reused() {
     return st_desc_reused;
 }
@@ -13150,12 +13573,14 @@ void pipeline_cache_between_builds() {
 // out of the working set came back: pages the new file pages had pushed out of RAM, read back from the page file. Room: the
 // physical memory available is at least twice the cache plus kPlaySaveSpareMB, so that its pages take free RAM, not the
 // game's. 0 save, 1 put off for room, 2 put off for the interval, 3 never in play
-constexpr uint64_t kPlaySaveSpareMB = 4096;
+// (pcache_bound.h play_spare_mb: the spare is 4 GB for a cache over 512 MB, 1 GB for a smaller one. The RX 6600 player's 16 GB PC
+// had 4.5 GB free at best: with the cache let to grow to 1.2 GB the gate needed 6.5 GB and never opened until it did, once, and that
+// one save took 134 s; with the file bounded at the start (pcache_init) a cache is a few hundred MB and the gate asks 1.3 GB for 145 MB)
 constexpr int64_t kPlaySaveMinS = 300;
 int pcache_play_save_gate(int mode, uint64_t avail_bytes, uint64_t cache_bytes, int64_t since_last_s) {
     if (mode >= 2) return 0;
     if (mode <= 0) return 3;
-    if (avail_bytes < 2 * cache_bytes + (kPlaySaveSpareMB << 20)) return 1;
+    if (avail_bytes < 2 * cache_bytes + (pcache_bound::play_spare_mb(cache_bytes) << 20)) return 1;
     if (since_last_s >= 0 && since_last_s < kPlaySaveMinS) return 2;
     return 0;
 }
@@ -13183,9 +13608,10 @@ uint64_t pcache_available_bytes() {
 /// PC 3050 it seldom did: 4.5-4.8 GB free against the 4.6 GB the gate wants); the next start's precompile built them again. The file
 /// is written whole as .tmp and renamed (pcache_save_mapped / the vector path): a save cut by the exit leaves the old file as it was.
 /// RX_VK_EXIT_SAVE=0: nothing written at the close, as before
-int caches_save_at_exit(uint32_t budget_ms) {
-    static const bool off = getenv("RX_VK_EXIT_SAVE") && env_value_off(getenv("RX_VK_EXIT_SAVE"));
-    if (off || !pcache) return 0;
+/// The forced save on a thread of its own, waited for at most budget_ms: true when it ended in time. A save that has not ended then
+/// goes on in the background (the cache is written aside and renamed, so what the caller does next cannot tear the file) and the
+/// caller goes on: nothing that closes the window or restarts the game waits on the driver's serialisation of the cache
+bool pcache_forced_save_within(uint32_t budget_ms) {
     const auto t0 = std::chrono::steady_clock::now();
     auto done = std::make_shared<std::atomic<bool>>(false);
     try {
@@ -13194,18 +13620,34 @@ int caches_save_at_exit(uint32_t budget_ms) {
             done->store(true, std::memory_order_release);
         }).detach();
     } catch (const std::exception&) {
-        return 0;
+        return false;
     }
     while (!done->load(std::memory_order_acquire) &&
            std::chrono::steady_clock::now() - t0 < std::chrono::milliseconds(budget_ms))
         Sleep(5);
-    const bool ok = done->load(std::memory_order_acquire);
+    return done->load(std::memory_order_acquire);
+}
+/// (the menu's Restart now and its restart questions) The pipeline cache saved with a limit of its own: it ran on the menu's thread
+/// (the replay's), and one save of a cache that had grown to 1.2 GB took 134 s of the driver's time
+void pipeline_cache_save_within(uint32_t budget_ms) {
+    if (!pcache) return;
+    const auto t0 = std::chrono::steady_clock::now();
+    const bool ok = pcache_forced_save_within(budget_ms);
+    logf("vk: the menu's restart: pipeline cache %s in %.0f ms (at most %u ms; the window's close tries again)",
+         ok ? "saved" : "still being saved, not waited for", std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count(),
+         budget_ms);
+}
+int caches_save_at_exit(uint32_t budget_ms) {
+    static const bool off = getenv("RX_VK_EXIT_SAVE") && env_value_off(getenv("RX_VK_EXIT_SAVE"));
+    if (off || !pcache) return 0;
+    const auto t0 = std::chrono::steady_clock::now();
+    const bool ok = pcache_forced_save_within(budget_ms);
     logf("vk: the window's close: pipeline cache %s in %.0f ms (at most %u ms; RX_VK_EXIT_SAVE=0: not)", ok ? "saved" : "not saved",
          std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count(), budget_ms);
     return ok ? 1 : 0;
 }
 // (FOOT3, RX_VK_PCACHE_RELEASE=1 only) A save of the play file: the cache the release left holds only what play met (a few hundred
-// pipelines, a few MB), so the room the file's own saves in play ask for (twice the cache and kPlaySaveSpareMB more, for a 2 GB
+// pipelines, a few MB), so the room the file's own saves in play ask for (twice the cache and pcache_bound's spare more, for a 2 GB
 // fetch) is not what this fetch takes: its own size twice is. Written on a thread of its own, as those are; RX_VK_PCACHE_PLAY_SAVE=0
 // keeps it to the forced saves (Restart now), and force writes it there and then.
 constexpr int64_t kPlayFileSaveMinS = 120;
@@ -13318,7 +13760,8 @@ void pipeline_cache_save(bool force) {
                      gate == 3 ? "RX_VK_PCACHE_PLAY_SAVE=0" : "too little free memory for it", (long long)pcache_built_since_save.load());
             if (gate == 1 && (told <= 4 || told % 32 == 0))
                 logf("vk:   (%llu MB available, %llu MB of cache: a save in play wants twice the cache and %llu MB more)",
-                     (unsigned long long)(avail >> 20), (unsigned long long)(size >> 20), (unsigned long long)kPlaySaveSpareMB);
+                     (unsigned long long)(avail >> 20), (unsigned long long)(size >> 20),
+                     (unsigned long long)pcache_bound::play_spare_mb(size));
             return;
         }
         pcache_saved_at_s = now_s;

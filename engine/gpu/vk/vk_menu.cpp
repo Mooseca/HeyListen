@@ -71,6 +71,7 @@ HWND app_window();
 Options opts;
 
 namespace {
+constexpr uint32_t kRestartSaveMs = 5000;   // (the pipeline cache saved before a restart: waited for at most this long)
 
 enum MenuTab {
     TAB_GRAPHICS = 0,
@@ -731,6 +732,38 @@ MENU_HINTS(hn_tex_res, 0,
            "Every level of the game's textures: the sharpest picture, and the most video memory.",
            "The largest textures lose their top level, a quarter of their size: about 30-40% less video memory in Hyrule Field and "
            "the Market, for cards of 6 GB and less that run out of it (missing icons and text, noise). Rendered images are not touched.")
+const char* tx_aniso(int v) {
+    static const char* t[] = {"Game's", "2x", "4x", "8x", "16x"};
+    return t[std::min(std::max(v, 0), 4)];
+}
+MENU_HINTS(hn_aniso, 0,
+           "The game's own filtering: the console's, 1x or 2x depending on the texture.",
+           "At least 2x anisotropic filtering on textures that filter between mip levels.",
+           "At least 4x: ground and walls seen at a slant keep more detail, for a little GPU time.",
+           "At least 8x: sharper at a slant, a little more GPU time.",
+           "At least 16x: the sharpest slanted surfaces; the card's limit if it is lower.")
+const char* tx_shadow_res(int v) {
+    static const char* t[] = {"Auto", "Game's", "Half", "Quarter", "Eighth"};
+    return t[std::min(std::max(v, 0), 4)];
+}
+MENU_HINTS(hn_shadow_res, 0,
+           "Today's behaviour: the game's own sun shadow map, and half the size each way on a card of 4.5 GB of video memory or less.",
+           "The game's own sun shadow map (12288 texels a side, 288 MB of video memory) whatever the card.",
+           "Half the size each way: a quarter of the memory and of the shadow pass's pixels; the shadows' edges are a little softer.",
+           "A quarter of the size each way: 18 MB; the shadows are visibly coarser.",
+           "An eighth of the size each way: the smallest; blocky shadows, for the smallest cards.")
+const char* tx_grass_distance(int v) {
+    static const char* t[] = {"1/4", "1/2", "3/4", "Game's", "2x", "3x", "4x"};
+    return t[std::min(std::max(v, 0), 6)];
+}
+MENU_HINTS(hn_grass_distance, 0,
+           "A quarter of the game's reach: the short blades stop at about 5 m. For the smallest cards.",
+           "Half of the game's reach: the blades stop at about 10 m.",
+           "Three quarters of the game's reach: the blades stop at about 15 m.",
+           "The game's own reach: the blades stop at about 20 m.",
+           "Twice the game's reach: the blades go on to about 40 m, for some GPU time.",
+           "Three times the game's reach: about 60 m, for more GPU time.",
+           "Four times the game's reach: about 80 m, for the most GPU time.")
 const char* tx_preset(int v) {
     static const char* t[] = {"Custom", "Lowest (integrated GPU)", "Minimum (4GB)", "Low (6GB)", "Balanced (8GB)", "High (12GB)", "Ultra (16GB+)"};
     return t[std::min(std::max(v, 0), 6)];
@@ -1106,6 +1139,17 @@ Row rows[] = {
     {TAB_GRAPHICS, "Texture resolution", &opts.tex_low, 0, 1, 1, tx_tex_res,
      "How sharp the game's large textures are. Low keeps cards with little video memory inside it. Applies after a restart.",
      hn_tex_res, true, true},
+    {TAB_GRAPHICS, "Anisotropic filtering", &opts.aniso, 0, 4, 1, tx_aniso,
+     "How sharp textures stay when seen at a slant. Game's keeps the console's filtering. Applies after a restart; RX_VK_ANISO in the environment wins over it.",
+     hn_aniso, true, true},
+    {TAB_GRAPHICS, "Grass distance", &opts.grass_distance, 0, 6, 1, tx_grass_distance,
+     "How far away the short grass blades reach, such as Kokiri Forest's tufts and the moss on its stones. The game stops them at about "
+     "20 m. Lower is lighter on the GPU, higher extends their reach. Applies at once; RX_VK_GRASS_DISTANCE=<factor> in the environment wins over it.",
+     hn_grass_distance, false, true},
+    {TAB_GRAPHICS, "Shadow resolution", &opts.shadow_res, 0, 4, 1, tx_shadow_res,
+     "The size of the sun's shadow map. Auto and Game's are the game's own size (Auto halves it on a card of 4.5 GB or less). Applies after a restart; "
+     "RX_VK_SHADOW_SHIFT in the environment wins over it.",
+     hn_shadow_res, true, true},
 
     // Gameplay
     {TAB_GAMEPLAY, "FPS counter", &opts.show_fps, 0, 2, 1, tx_perf,
@@ -2688,6 +2732,7 @@ bool fog_runs() {   // (asked at each fog dispatch: the row applies at once; RX_
     return v;
 }
 static std::atomic<bool> options_read{false};   // (set at the end of menu_init: the rows hold the options file's values)
+int menu_grass_distance() { return std::atomic_ref<int>(opts.grass_distance).load(std::memory_order_relaxed); }
 int menu_handheld_now() { return options_read.load(std::memory_order_acquire) ? opts.handheld != 0 : -1; }
 static bool lowend_mirror;
 bool lowend_mirror_not_wait() { return lowend_mirror; }
@@ -3368,7 +3413,7 @@ void menu_tick() {
         } else if (press[7]) {   // (Restart now: everything saved, then the window closes as the player would close it)
             logf("menu: restart now, to apply %s", restart_list(", ").c_str());
             save();
-            pipeline_cache_save(true);
+            pipeline_cache_save_within(kRestartSaveMs);
             open_now = false, page = 0, changed = true;
             PostMessageA(app_window(), WM_APP + 9, 0, 0);
         }
@@ -3639,7 +3684,7 @@ void menu_tick() {
                     pending = &r, changed = true;
                 } else {   // (as Restart now: saved first, as the window's own close does not force the pipeline cache)
                     save();
-                    pipeline_cache_save(true);
+                    pipeline_cache_save_within(kRestartSaveMs);
                     pending = nullptr;
                     if (&r == &rows[kRestartRow]) {   // (the restart question's Restart now: the window closes, then the game starts again)
                         logf("menu: restart");

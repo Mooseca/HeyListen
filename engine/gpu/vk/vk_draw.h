@@ -112,6 +112,7 @@ int64_t draw_pipe_fresh_skips();   // (TICK-008) draws left out for a pipeline i
 bool draw_stats4(int64_t* links, double* link_ms, int64_t* lib_hits, int64_t* lib_cold, int64_t* lib_built, double* lib_build_ms);
 void draw_skip_report(double frames);   // (hookshot) skips by the line that made them
 int64_t draw_desc_reused();
+int64_t draw_desc_partial();   // (RENDER2: draws that made only their uniform buffer slots again)
 /// (RX_VK_DESC_SLOTGEN) Of those, the reuses the global registrations' generation check would have rebuilt for
 int64_t draw_slotgen_saves();
 /// RX_VK_FLASH_RECORD=<key>,...: the last frames' draws of those programs, written to the log for frames around a flash
@@ -127,6 +128,7 @@ uint64_t ub_view(uint64_t* limit);
 void ub_thread_off();
 /// The pipeline cache to disk (force: whatever was built since the last save; else only after a few new ones)
 void pipeline_cache_save(bool force);
+void pipeline_cache_save_within(uint32_t budget_ms);   // (the menu's restart: a forced save waited for at most budget_ms)
 void shader_key_commit();   // (RX_VK_SHADER_KEY: what the driver built so far goes to hookshot_compiled.bin)
 /// (longshot #404) the serial builds' thread between two builds: a save put off for builds under way, run there (vk_jobs.cpp)
 void pipeline_cache_between_builds();

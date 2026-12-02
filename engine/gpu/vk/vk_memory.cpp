@@ -35,6 +35,7 @@
 #include "vk_texture.h"   // (upload_command_buffer)
 #include "vk_draw.h"      // (extern_guarded_shader_module, extern_guarded_compute)
 #include "vk_ledger.h"    // (RX_VK_LEDGER)
+#include "log_every.h"    // (a counted line logged the first few times, then once a minute)
 #include "vk_lag.h"       // (RX_VK_LAG_LOG)
 #include "vk_gprof.h"      // (RX_VK_PASS_TIMING)
 #include "import_hold.h"
@@ -1131,7 +1132,7 @@ bool collect_by_gaps(uint32_t** pages_out, int64_t* n_out) {
                         while (k < owned0.size() && owned0[k].second <= lo) k++;
                         for (size_t q = k; lo < hi; q++) {
                             // (the captures' ranges are byte ranges: a page they cover only in part stays in the gaps, whole)
-                            const uint64_t olo = q < owned0.size() ? std::max(lo, (owned0[q].first + 4095) & ~4095ull) : hi;
+                            const uint64_t olo = q < owned0.size() ? std::max(lo, (uint64_t)((owned0[q].first + 4095) & ~4095ull)) : hi;
                             const uint64_t ohi = q < owned0.size() ? owned0[q].second & ~4095ull : hi;
                             const uint64_t cut = std::min(olo, hi);
                             if (cut > lo) gaps->push_back(lo), gaps->push_back(cut), gap_bytes += cut - lo;
@@ -2723,9 +2724,13 @@ const uint8_t* memory_as_submitted(uint64_t guest, const uint8_t* live, uint64_t
                     if (earlier_on) {
                         if (!own) {   // (the submission's capture took no page: no copy of it is that submission's)
                             const int64_t seen = st_no_own.fetch_add(1, std::memory_order_relaxed) + 1;
-                            if (seen <= 8 || seen % 1024 == 0)
+                            // (counted a page at a time: 3000 a second in the Market on an RTX 4060, 11 million in an hour, and the line
+                            // was logged every 1024th: 570 to 690 lines in a 6-minute log. The first 4, then one a minute)
+                            static LogEvery no_own_log(4, 60000);
+                            if (no_own_log.due(std::chrono::duration_cast<std::chrono::milliseconds>(
+                                                   std::chrono::steady_clock::now().time_since_epoch()).count()))
                                 logf("vk: texture read with no capture of its own submission (%lld so far, texture frame %llu): page %#llx, the "
-                                     "shadow's copy %llu (the game wrote it after the submit, or long before it)",
+                                     "shadow's copy %llu (the game wrote it after the submit, or long before it; this line: the first 4, then one a minute)",
                                      (long long)seen, (unsigned long long)texture_frame_no(), (unsigned long long)(p << 12),
                                      (unsigned long long)it->second.seq);
                         } else if (it->second.seq > own) {   // (a later capture's copy: the page was written after the submit)
@@ -7807,7 +7812,57 @@ bool cap_excl_note_all() {   // (RX_VK_CAP_EXCL_NOTE_ALL=1: the left-out ranges'
     static const bool v = getenv("RX_VK_CAP_EXCL_NOTE_ALL") && atoi(getenv("RX_VK_CAP_EXCL_NOTE_ALL")) != 0;
     return v;
 }
+BufferRef gpu_buffer_bind_main(uint64_t gpu, uint64_t size, bool written);   // (below)
+namespace {
+thread_local uint64_t tl_probe_key = 0;
+const char* probe_prefix() {
+    static const char* v = getenv("RX_VK_BIND_PROBE");
+    return v && *v ? v : nullptr;
+}
+}   // namespace
+bool bind_probe_begin(uint64_t key) {
+    const char* pre = probe_prefix();
+    if (!pre) return false;
+    char hex[20];
+    snprintf(hex, sizeof hex, "%016llx", (unsigned long long)key);
+    if (strncmp(hex, pre, strlen(pre)) != 0) return false;
+    tl_probe_key = key;
+    return true;
+}
+void bind_probe_end() { tl_probe_key = 0; }
+// (the probe's line: once for each distinct pool, kind and direction, then again at the 1000th and the 100000th time)
+static void bind_probe_log(uint64_t gpu, uint64_t size, bool written, const BufferRef& r) {
+    const uint64_t guest = gpu >= (1ull << 40) ? host->gpu_guest(gpu) : gpu;
+    static std::mutex mu;
+    static std::map<std::tuple<uint64_t, int, bool, bool>, int64_t> seen;
+    const Pool* p = nullptr;
+    {
+        std::lock_guard lk(pools_mu);
+        p = pool_of(guest, size);
+    }
+    int kind = 3;   // other: a stream copy, staging, a capture buffer
+    if (p && r.buffer && r.buffer == p->mirror) kind = 1;
+    else if (p && r.buffer && r.buffer == p->buffer) kind = 0;
+    else if (!r.buffer) kind = 4;
+    std::lock_guard lk(mu);
+    const int64_t n = ++seen[{p ? p->lo : 0, kind, written, p ? p->mstate == Pool::MIRROR_ON : false}];
+    if (n != 1 && n != 1000 && n != 100000) return;
+    static const char* const kn[] = {"IMPORT of guest memory (host memory, reached over the bus)", "MIRROR (device buffer)", "?", "OTHER (stream copy, staging or capture buffer)", "NOT BOUND"};
+    uint32_t flags = 0;
+    if (kind == 1) flags = vma_alloc_flags(p->mirror_alloc);
+    logf("vk: bind-probe prog %016llx: %s %#llx+%#llx (%llu bytes) -> %s%s; pool %#llx..%#llx (%llu MB) mirror-state %d lazy-held %d gpu-written %d; memory flags %#x (device-local %d, host-visible %d), seen %lld",
+         (unsigned long long)tl_probe_key, written ? "WRITTEN" : "read", (unsigned long long)guest, (unsigned long long)size, (unsigned long long)size,
+         kn[kind], r.buffer ? "" : "", p ? (unsigned long long)p->lo : 0ull, p ? (unsigned long long)p->hi : 0ull,
+         p ? (unsigned long long)((p->hi - p->lo) >> 20) : 0ull, p ? (int)p->mstate : -1, p ? (int)p->lazy_held : -1,
+         p ? (int)p->gpu_written : -1, flags, (flags & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT) != 0, (flags & VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT) != 0,
+         (long long)n);
+}
 BufferRef gpu_buffer_bind(uint64_t gpu, uint64_t size, bool written) {
+    const BufferRef r = gpu_buffer_bind_main(gpu, size, written);
+    if (__builtin_expect(tl_probe_key != 0, 0)) bind_probe_log(gpu, size, written, r);
+    return r;
+}
+BufferRef gpu_buffer_bind_main(uint64_t gpu, uint64_t size, bool written) {
     if (written) texture_gpu_wrote(gpu, size);
     if (written) rbring_note_written(gpu >= (1ull << 40) ? host->gpu_guest(gpu) : gpu, size);   // (STEP1, HL_RB_LAG)
     if (written && size == 0x3980) ot_note_r4_writer();   // (FLASH2: the culling results' writer's place in its frame, for the order thread's precise wait)

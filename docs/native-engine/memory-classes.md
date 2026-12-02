@@ -210,3 +210,37 @@ Done at once: `RX_VK_COLLECT_GAPS` on by default (440f376de). To do, in order:
       the broad phase, the point queries 0x82bcfae0;
    d. Havok Cloth (0x8016b320, 0x80166100).
    Start of the next session: read physics-loops.md 2.1, 4, 8 and 9, then the solver task's lifted body (local).
+
+## 1 Dec, 15:30: what the reading after the order found
+
+- **The 20 us polls of the visibility item are a help-while-waiting loop, not a plain join.** At the site (lr 0x8009a478) the
+  code compares the item's counter (+500) with a saved value and, when they differ, sleeps one step and goes back to the top
+  of the item's main loop, where it looks for work to take itself. A sleep under a millisecond is, on Windows, a yield loop
+  until its time (`hos_thread.c`, `short_sleep_how`; the 0.5 ms timer would make the join late), so the main thread's 0.72 ms
+  (5070) and 1.59 ms (3050) a frame there are processor time. An event needs a wake where the counter moves (the lifted
+  workers' atomic stores) and one for new work; the lifted code calls no wake. Parked: it frees part of one thread on a
+  PC of 4 cores and risks the join's latency. Worth doing only inside a native visibility item (below).
+- **`HL_VIS` is not in this tree.** The native visibility unit lives on `perf/vis1` (10 commits, 660 behind main) and
+  `refactor/vis3`; it was set aside on 22 Nov ("0.1 to 0.2 ms of the critical path"). The A/B of this morning with
+  `HL_VIS=1` therefore compared the same build twice: its "nothing" says nothing. Under the owner's rule of 1 Dec the unit
+  is to be judged again: rebase `perf/vis1`, check, native by default if exact.
+- **The job trace's "work" share of idle threads was an accounting artefact**: the all-thread sample of the morning shows
+  Porter, nn.npln.Shared, the six BaseProcCreateAndDelete threads and the PreActorModelCompose threads waiting 100 % of the
+  time. Running shares (5070, Market): order thread 62.5 %, the six executors 37 to 42 %, main thread 31 %, the five module
+  workers 26 to 29 %, the navigation worker 14 %, the four replay workers 17 % on average.
+- **`RX_VK_DRAW_FRONT_UNLOCKED` is not a plain default flip**: the switch also turns the draw capture's bookkeeping on
+  (`vk_replay.cpp`, the capture's own "on" test) and the kept answers serve only draws that are not mesh draws. A/B running
+  on the main PC (tag `fu`); as a default it must first be cut loose from the capture.
+- **Native physics**: given to an Opus agent (PHYS1, worktree `HeyListen-wt/phys`, branch `refactor/phys-native`, brief
+  `scratch-kit/BRIEF-PHYS1.md`) with the owner's word: `sil` whole first, then the contact solver.
+- **`RX_VK_DRAW_FRONT_UNLOCKED`, A/B on the 5070 (Market, tag `fu`, build rf1f)**: not a default. Round 1 (both arms
+  in first person: slot b's options file had it on since 28 Nov, turned off during the run): submit 5.39 ms off against 6.07
+  on. The one clean pair in the normal view: off 111.2 fps, submit 6.15 ms, programs 2.29 ms; on 109.6 fps, submit 6.45,
+  programs 2.56. The time under "programs" does not fall and the submit is no shorter: as built, the switch brings the
+  capture's bookkeeping with it. It stays off; cutting the kept answers loose from the capture is the only way it could pay.
+- **All-thread sample, Market, 5070, build rf1f (`scratch-refonte/rf-s4-mkt.samples.txt`)**: physics is 15.6 % of the game
+  threads' running time, none on the main thread: cloth 65 % of it, narrow phase 18 %, world step 6 %, solver 5.5 %, point
+  queries 3 %, Jacobian build 2 %. PHYS1's order was changed to: `sil`, then the cloth leaves, then the contact solver.
+- **`RX_VK_POOL_IDLE=600` on the 3050 (A/B of 1 Dec, tags `pl` and `plhf`)**: nothing within noise. Market, 3 rounds: 600 gives
+  60.05 fps and 13.54 ms of submit, the default 60.63 and 13.36 (the default's rounds spread 58.2 to 62.0). Hyrule Field, 2
+  rounds: 65.80 fps and 12.11 ms against 65.75 and 12.40. A longer pool idle alone does not pay; it stays at its default.
