@@ -3412,6 +3412,8 @@ static void col_check(Unit *u, Ctx *c) {
         }
 }
 /* HL_MATH_TIME: per mode, native or translated, the call's ticks whole and without its calls of 0x81b8c000 */
+static volatile LONG64 b8_t[4][3];   /* [kind byte 0, 1, 2, other][calls, ticks, candidates] (HL_MATH_TIME) */
+static void cl_report(void);
 static volatile LONG64 col_t[2][2][3];   /* [mode 0, other][native, translated][calls, ticks, ticks without 0x81b8c000] */
 static void col_time_report(void) {
     for (int m = 0; m < 2; m++)
@@ -3420,6 +3422,11 @@ static void col_time_report(void) {
                 hos_log("hl math time: collide mode %s %s: %lld calls, %.0f ticks a call, %.0f without 0x81b8c000",
                         m ? "1+" : "0", k ? "translated" : "native", (long long)col_t[m][k][0],
                         (double)col_t[m][k][1] / col_t[m][k][0], (double)col_t[m][k][2] / col_t[m][k][0]);
+    for (int v = 0; v < 4; v++)
+        if (b8_t[v][0])
+            hos_log("hl math time: 0x81b8c000 kind %d: %lld calls, %.0f ticks a call, %.1f candidates a call", v,
+                    (long long)b8_t[v][0], (double)b8_t[v][1] / b8_t[v][0], (double)b8_t[v][2] / b8_t[v][0]);
+    cl_report();
 }
 static int col_go(Unit *u, Ctx *c) {
     if (!u->native_on && !u->check_on) return 0;
@@ -3484,10 +3491,16 @@ static int run_solve(Ctx *c) {
     if (!tr) tr = hl_translated(0x81b8c000ULL);
     if (!tr) return 0;
     const uint64_t t0 = __builtin_ia32_rdtsc();
+    const unsigned var = (unsigned)(c->x[5] & 0xff) < 3 ? (unsigned)(c->x[5] & 0xff) : 3;   /* (the collidable's kind byte: 0, 1, 2, other) */
+    const int64_t cand = (int32_t)G32(c->x[2] + 8);
     b8_bypass = 1;
     tr(c);
     b8_bypass = 0;
-    col_nested += (int64_t)(__builtin_ia32_rdtsc() - t0);
+    const int64_t dt = (int64_t)(__builtin_ia32_rdtsc() - t0);
+    col_nested += dt;
+    InterlockedIncrement64(&b8_t[var][0]);
+    InterlockedAdd64(&b8_t[var][1], dt);
+    InterlockedAdd64(&b8_t[var][2], cand);
     return 1;
 }
 
@@ -3936,11 +3949,72 @@ HL_GATE(81784460, "2d9d0419711bbcde") { return callee_timer(5, c); }
 HL_GATE(81784620, "28594c4ff4e333c2") { return callee_timer(6, c); }
 HL_GATE(8178413c, "256912e95a61b6bd") { return callee_timer(7, c); }
 HL_GATE(81775920, "afcad463c0f949a0") { return callee_timer(8, c); }
+/* ---- HL_MATH_TIME=1: the cloth step's functions timed whole (a measurement, game-cpu.md "sixth session"): gates that call the
+   lifted function and count its ticks, inclusive of what it calls, by the root that runs it (0x8016b320: the player's world;
+   0x80166100: the other worlds). A function already running under its own timer on the thread is not timed again. ---- */
+enum { CL_N = 18 };
+static const uint64_t cl_addr[CL_N] = {0x8016b320ULL, 0x80166100ULL, 0x8016b620ULL, 0x81b47080ULL, 0x81b56de0ULL, 0x81b58720ULL,
+                                       0x81b57a80ULL, 0x81c66a60ULL, 0x8003d320ULL, 0x8003dac0ULL, 0x80168320ULL, 0x80162aa0ULL,
+                                       0x81db9a40ULL, 0x81cdff40ULL, 0x81b3a558ULL, 0x85751760ULL, 0x81c1a240ULL, 0x81b574bcULL};
+static A64Fn cl_tr[CL_N];
+static volatile LONG64 cl_t[3][CL_N][2];   /* [root: none, 0x8016b320, 0x80166100][function][calls, ticks] */
+static volatile LONG64 cl_first_ns;
+static _Thread_local unsigned cl_busy;     /* bit i: function i runs on this thread under its timer */
+static _Thread_local int cl_root;
+static void cl_report(void) {
+    const double secs = cl_first_ns ? (double)(hos_now_ns() - cl_first_ns) / 1e9 : 1.0;
+    static const char *const rn[3] = {"no root", "0x8016b320", "0x80166100"};
+    for (int r = 0; r < 3; r++)
+        for (int i = 0; i < CL_N; i++)
+            if (cl_t[r][i][0])
+                hos_log("hl math time: cloth %s: %#llx: %lld calls (%.0f a second), %.0f ticks a call, %.2f M ticks a second", rn[r],
+                        (unsigned long long)cl_addr[i], (long long)cl_t[r][i][0], cl_t[r][i][0] / secs,
+                        (double)cl_t[r][i][1] / cl_t[r][i][0], cl_t[r][i][1] / secs / 1e6);
+}
+static int cl_timer(int i, Ctx *c) {
+    if (!time_on || (cl_busy >> i & 1)) return 0;
+    if (!cl_tr[i]) cl_tr[i] = hl_translated(cl_addr[i]);
+    if (!cl_tr[i]) return 0;
+    if (!cl_first_ns) InterlockedCompareExchange64(&cl_first_ns, hos_now_ns(), 0);
+    const int prev = cl_root, mine = i == 0 ? 1 : i == 1 ? 2 : 0;
+    if (mine) cl_root = mine;
+    cl_busy |= 1u << i;
+    const uint64_t t0 = __builtin_ia32_rdtsc();
+    cl_tr[i](c);
+    const uint64_t t1 = __builtin_ia32_rdtsc();
+    cl_busy &= ~(1u << i);
+    InterlockedIncrement64(&cl_t[cl_root][i][0]);
+    InterlockedAdd64(&cl_t[cl_root][i][1], (LONG64)(t1 - t0));
+    cl_root = prev;
+    return 1;
+}
+HL_GATE(8016b320, "ae4e1f9631edfc5b") { return cl_timer(0, c); }
+HL_GATE(80166100, "9936120bfbe65718") { return cl_timer(1, c); }
+HL_GATE(8016b620, "8a0c12fdbb0cdc49") { return cl_timer(2, c); }
+HL_GATE(81b47080, "8b45135399d3b829") { return cl_timer(3, c); }
+HL_GATE(81b56de0, "e1b6135bb72f7b0c") { return cl_timer(4, c); }
+HL_GATE(81b58720, "12e66e99c3bb935c") { return cl_timer(5, c); }
+HL_GATE(81b57a80, "7d4cf7b51619ea91") { return cl_timer(6, c); }
+HL_GATE(81c66a60, "94f14ccef66b41fc") { return cl_timer(7, c); }
+HL_GATE(8003d320, "99cd5cd5df050290") { return cl_timer(8, c); }
+HL_GATE(8003dac0, "71fc7e13c22860ec") { return cl_timer(9, c); }
+HL_GATE(80168320, "490bee0648016b49") { return cl_timer(10, c); }
+HL_GATE(80162aa0, "1da772215b3ca0c3") { return cl_timer(11, c); }
+HL_GATE(81db9a40, "49dd9a819cf8cc8a") { return cl_timer(12, c); }
+HL_GATE(81cdff40, "c379705ef009e6fa") { return cl_timer(13, c); }
+HL_GATE(81b3a558, "22d464ce57f109b0") { return cl_timer(14, c); }
+HL_GATE(85751760, "336f164ea0805865") { return cl_timer(15, c); }
+HL_GATE(81c1a240, "dab1235b0bb71989") { return cl_timer(16, c); }
+HL_GATE(81b574bc, "67ce9007e33f5a2e") { return cl_timer(17, c); }
 /* (the probe's and the collide unit's gates: 0x81b5a3c0 also for HL_MATH_PROBE_CLOTH, 0x81b8c000 for the probe, the
    collide check's capture and HL_MATH_TIME) */
 static void gates_extra(void) {
     if (probe_cloth) hl_gate_on_81b5a3c0 = 1;
     hl_gate_on_81b8c000 = probe_cloth || units[COLLIDE].check_on || time_on;
+    hl_gate_on_8016b320 = hl_gate_on_80166100 = hl_gate_on_8016b620 = hl_gate_on_81b47080 = hl_gate_on_81b56de0 = time_on;
+    hl_gate_on_81b58720 = hl_gate_on_81b57a80 = hl_gate_on_81c66a60 = hl_gate_on_8003d320 = hl_gate_on_8003dac0 = time_on;
+    hl_gate_on_80168320 = hl_gate_on_80162aa0 = hl_gate_on_81db9a40 = hl_gate_on_81cdff40 = hl_gate_on_81b3a558 = time_on;
+    hl_gate_on_85751760 = hl_gate_on_81c1a240 = hl_gate_on_81b574bc = time_on;
     hl_gate_on_81785c60 = hl_gate_on_817893a0 = hl_gate_on_81784840 = hl_gate_on_81784a80 = time_on;
     hl_gate_on_81784260 = hl_gate_on_81784460 = hl_gate_on_81784620 = hl_gate_on_8178413c = hl_gate_on_81775920 = time_on;
 }

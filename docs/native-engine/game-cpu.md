@@ -403,3 +403,95 @@ On the control trace: the stretches in which no executor ran a job, 3 to 400 us,
 
 The Windows suite ran after the change (see the commit). Not run: the dispatcher's `HL_DISPATCH_CHECK`, the four-scene replay check (neither switch changes what a job computes: HOT only delays a sleep, the new mark is a trace record), the Field on this PC.
 Next step: (1) the 3050's reading of request 02 (HOT, LPT, the hand-over on its traces); (2) for 0x8004fe90, extract the dependency chain (job objects readied by the end of which job) from the marks, now that hooked pushes are marked, and see whether its long pieces wait for a predecessor that could be started sooner; (3) for 0x800aff80, a length rule for its queue; (4) a faster cloth long runner belongs to the physics branch.
+
+
+# Sixth session (JOBS3, 2 December 2026): what the cloth step is made of, and the first cut
+
+Order: make the long cloth runners cheaper (the player's cloth job 0x8007f6c0 runs the cloth step 0x8016b320; the other worlds run under 0x80166100). Builds: jb3a (the tip plus timing gates and per-kind counters of 0x81b8c000), jb3b (jb3a plus change 1 below), jb3c (jb3b with the cloth timers' hashes fixed), jb3d (jb3c plus change 2). Market (`market-mid`, `market-spin`, `Market_Child` confirmed in every run), this PC (noisy: other games and builds ran beside), runs of 100 s.
+
+## 1. The cloth step, mapped
+
+One call of the player's job root 0x8016b320 steps about **3.3 cloth worlds** (Link's cloth: the world step 0x8016b620 runs 3.28 times a call; the other worlds' job 0x80166100 runs it 1.8 times a call). A world step is the simulate operator driver 0x81b47080, which runs the world's operators in order: the constraint solve 0x81b56de0 (it calls the constraint sets, then collide and solve), the integrate operator 0x81c66a60, skinning 0x81db9a40 and a few small ones.
+
+**HL_MATH_TIME=1 now also times the cloth step's functions** (`cl_timer` in `engine/host/hl_math.c`: gates that call the translated function and count its ticks, inclusive of its callees, by the root that runs it; report lines `hl math time: cloth <root>: <function>: ...`; the gates are on only with HL_MATH_TIME=1 and add two time-stamp reads a call). Build jb3c, Market, one run (`E:\OOT\scratch-jobs\cltable.py` prints the table). Per root call (ticks of this PC's counter, timers included; shares are of the root's inclusive time, so rows nest):
+
+| function (what it is) | calls per root call, player's root | ticks a call | share, player's root | share, other worlds' root |
+|---|---:|---:|---:|---:|
+| 0x8016b320, the player's cloth job step | 1 | 723,525 | 100 % | |
+| world step 0x8016b620 | 3.29 | 216,498 | 98.3 % | 90.5 % |
+| simulate operator driver 0x81b47080 | 3.28 | 173,040 | 78.6 % | 77.2 % |
+| solve 0x81b56de0 (constraint sets and collide) | 3.28 | 97,895 | 44.4 % | 46.7 % |
+| collide and solve 0x81b58720 (its 0x81b57a80 "iterate collidables" 27.3 %, its outer part 0x81b574bc 9.6 %) | 3.28 | 61,671 | 28.0 % | 21.1 % |
+| integrate operator 0x81c66a60 | 3.28 | 45,284 | 20.6 % | 21.7 % |
+| of it 0x8003d320 and **0x8003dac0** (one function of 3,026 instructions: 105 fused multiply-adds, 20 divisions, 120 compares, 33 indirect calls; 73 % of its samples are its own code) | 3.28 | 33,675 | **15.3 %** | 17.1 % |
+| skinning 0x81db9a40 | 3.29 | 19,413 | 8.8 % | 6.6 % |
+| 0x81b3a558 | 11.5 | 3,157 | 5.0 % | 3.3 % |
+| 0x81cdff40 (under skinning) | 3.29 | 7,896 | 3.6 % | 1.7 % |
+| the guard helper 0x85751760 | 44.7 | 384 | 2.4 % | 2.7 % |
+
+(The other worlds' root also waits: 0x80168320, its start / wait of the world step, holds 99.6 % of it: a wait, not work.) The constraint sets (bend, link, bendlink, range, stretch: native since PHYS1 and PHYS2) are what is left of the solve's 44 % outside collide, about 16 % of the player's root.
+
+**Samples** (all-thread, build jb2a, 20 s of play, `E:\OOT\scratch-jobs\clothleaf.py`; 193 samples under 0x8016b320 and 740 under 0x80166100: few, read the shares as plus or minus 4 points). Innermost guest function, share of the root's samples (player's root / other worlds): `0x81b8c000` 19.2 % / 14.5 %; the native constraint kernels (host leaves `run_pass` of bend, `link_apply`, `bendlink_apply`, `range_apply`, `stretch_apply`, the block estimate `Block::rsqrte`, which the sampler's frame walk charges to `0x81b56de0` and `0x81c7f880`) about 26 % / 36 %; `0x81b5a3c0` (collide, mode 1 and what stays translated) 13.0 % / 4.5 %; `0x8003dac0` 4.7 % / 7.2 %. The player's cloth leans on collision more than the other worlds (0x81b8c000 and 0x81b5a3c0 together 32 %), the other worlds on the constraint sets.
+
+## 2. The leaves, ticks a call (HL_MATH_TIME=1, Market, builds jb3a / jb3d; calls of one run each)
+
+| leaf | state | jb3a | jb3d |
+|---|---|---:|---:|
+| `0x81b8c000` (collide's kernel; **every call in every run is kind 0**, 11.4 candidates a call) | translated | 14,308 | 14,574 |
+| bend `0x81c7f880` | native | 47,247 | 39,739 |
+| link `0x81c86720` | native | 15,621 | 13,302 |
+| bendlink `0x81c7d2e0` | native | 10,428 | 8,668 |
+| range `0x81c7bd00` | native | 7,844 | 6,634 |
+| stretch `0x81c88940` | native | 5,332 | 4,472 |
+| clothbox `0x81b38800` | native, untouched | 3,799 | 4,143 |
+| collide mode 0 `0x81b5a3c0`, whole / without `0x81b8c000` | native | 12,046 / 1,858 | 12,389 / 1,943 |
+| collide mode 1 | translated | 20,667 | 20,583 |
+
+Total ticks of the run by leaf (calls times ticks, jb3a): `0x81b8c000` 14.0 G, bend 8.7 G, link 6.3 G, collide mode 1 4.6 G, bendlink 3.6 G, collide mode 0 outside its kernel 2.6 G, range 2.6 G, stretch 1.8 G, clothbox 1.3 G. **`0x81b8c000` alone is 31 % of the identified cloth leaf time**, the five constraint kernels together 51 %.
+
+## 3. The first cut: cheaper block checks for the cloth kernels (exact, native by default)
+
+Two changes in what all five constraint units share (`hl/math/Vec.h`, `Cloth.cpp`); no unit is added or removed:
+
+1. **`Block::nans` (NaN carried): Arm's NaN is built only for the lanes the operation uses, and only when there is one.** It used to build Arm's NaN result (about 20 SSE operations: the signalling test, the pick, the quieting) for every operation and select it in where a lane held a NaN; the cloths' particles hold a quiet NaN in their fourth lane, so every operation paid it. Now `n & l` (the lanes the operation is declared to use) is tested once and the work is skipped when it is empty. A NaN in a lane outside `l` keeps x86's result there: the kernels never read those lanes (their uses of the fourth lane are operations with the full mask, which still carry it); the replay check below is the proof. On a standalone benchmark of bend (600 constraints, a quiet NaN in every fourth lane): 202 ns a constraint to 164 ns, same output hash. In the game, ticks a call (jb3a against jb3b): bend 47,247 to 41,306, link 15,621 to 14,205, bendlink 10,428 to 9,186, range 7,844 to 6,889, stretch 5,332 to 4,781: **0.88 to 0.91**.
+2. **`Block::rsqrte_b`: the broadcast estimate.** `vinv_sqrt` takes the reciprocal square root of a value broadcast to four equal lanes (every caller builds it from broadcast sums); the estimate used to be looked up four times (a scalar table read a lane, the function-local table's guard each time). Now one lookup, broadcast: exact by construction (the lanes are equal). A vectorised estimate (a gather) was measured and **rejected**: bit-exact over all 2,130,706,432 positive normal inputs, but 2.17 ns a four-lane call against 2.21 ns for the scalar loop (standalone): the lookup is not the cost, the repetition was.
+
+Together (jb3a against jb3d; the untouched `0x81b8c000` reads 14,308 and 14,574 in the two runs, so this PC's speed did not move between them): bend **0.84**, link 0.85, bendlink 0.83, range 0.85, stretch 0.84 of their ticks a call.
+
+**Exactness.** (a) `engine/native/tests/math_test.cpp` passes (the NaN, FZ and give-up cases of every cloth kernel and the fuzz of the block kernels against the scalar `Guard` ones; run with change 1, and again with change 2 before the commit). (b) The replay check (`HL_MATH_CHECK=1 HL_MATH_UNITS=bend,link,bendlink,range,stretch,clothbox`: the translation runs for real, the native result is compared with it, particles and FPSR) on the four scenes with their saves, maps confirmed. Counts below are calls compared, mismatches 0 and FPSR differences 0 and declined 0 everywhere:
+
+| scene (map line) | build | bend | link | bendlink | range | stretch | clothbox |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Kakariko (castle-move, kakariko-village) | jb3b | 95,152 | 254,855 | 166,070 | 199,270 | 199,270 | 199,457 |
+| | jb3d | 21,754 | 58,424 | 39,918 | 45,776 | 45,773 | 45,949 |
+| Kokiri village (kokiri-idle, kokiri-village) | jb3b | 90,390 | 203,070 | 134,695 | 149,465 | 149,462 | 149,815 |
+| | jb3d | 24,180 | 54,480 | 35,532 | 39,318 | 39,316 | 39,669 |
+| Hyrule Field (hyrule-walk, hyrule-field) | jb3b | 99,966 | 207,711 | 143,064 | 157,430 | 157,430 | 157,599 |
+| | jb3d | 41,254 | 89,749 | 60,652 | 67,122 | 67,118 | 67,271 |
+| Market (market-spin, market-mid) | jb3b | 166,339 | 364,801 | 308,289 | 302,299 | 310,456 | 310,848 |
+| | jb3d | 163,936 | 360,469 | 304,346 | 298,870 | 306,868 | 307,261 |
+
+(jb3b: change 1 only; jb3d: both changes. The last report of each run; the jb3d runs of the three first scenes were shorter, the checks' own cost slowing the game. Every call compared was equal: no particle, no FPSR bit differs; none declined.) Total over the eight runs: 0 mismatches in 4.8 million compared calls of the five constraint kernels and clothbox. The scenes' fps with the check on (it runs the translation too): 108 to 131 on this PC.
+
+## 4. What is not done, and the next step
+
+- **`0x81b8c000` (31 % of the leaf ticks, 14,300 ticks a call, translated) is the lever.** Read so far, in my own words: it is called by every mode 0 call of collide, with the collidable's 176-byte record, the candidate list (16-bit particle indices), the two float arrays and the byte the map gives for the collidable. Three bodies by that byte (0, 1, 2); **only 0 is ever taken** (counted: 0.98 to 1.03 million calls a run, none of kind 1, 2 or another), 11.4 candidates a call. A body does a short transform of the record (twelve vector operations), calls `0x81b50724` once, then works the candidates 16 at a time through an unrolled loop (a candidate index list, each index times 16 the particle's offset) and the remainder (n mod 16) through a 15-way jump table into the unrolled tail, one candidate after another. The first tail entry (one candidate) is two floating-point blocks of 22 and 18 operations: the particle minus a reference point, scaled by a vector, summed over the three lanes (a dot product), a difference with a scalar, the particle moved along the scale vector by that amount; then the particle's displacement against its position in the second array, a friction-like term with a factor kept on the frame (sp + 672) and the factor of the call, and the result stored back to the second array: that is a plane contact with friction, per candidate about 40 vector operations of multiply, add, subtract and lane shuffles, no square root, no division, no min / max, no compare. The 16-wide body does the same algebra on four-lane transposes (2,919 vector operations, 211 floating-point blocks in the whole kind 0 body). A native version should cost a few hundred ticks a candidate (the translation spends about 1,250: block entry and exit move 16 registers through the context each time). **Next step**: (1) read the prologue (the lifted lines 1 to 450 of the function in `E:\OOT\gamemap\gen-snapshot`, kind 0: the record transform, the frame slots it fills, `0x81b50724`) and the tail's first entry in full; (2) a driver, `sil`'s pattern (the frame laid out as the guest's, `0x81b50724` called as the guest calls it, declined before the first write for the 16-wide path when n >= 16 and for every kind but 0), the arithmetic on `Block` operations in the guest's order; (3) the replay check by the collide unit's capture (the arrays, the frame, FPSR) on the four scenes; (4) a histogram of n (candidates a call) first: it tells how much of the calls the tail-only version covers (the mean is 11.4, so most calls are below 16).
+- **`0x8003dac0` (15 % of the player's root, inclusive; self 73 %)** is the second: one function, not a loop: a general routine under the integrate operator with divisions, conversions and 33 virtual calls: read it before judging (the timers say where, not what).
+- Collide mode 1 (20,600 ticks a call, 6 % of the leaf ticks; the families `0x81b5b5c0`, `0x81b5c380`, the loop `0x81b5ace4`), written in `physics-loops.md` 14.4 and 16.4, is still the third.
+- The lifter side: the 16-wide body spends 68 ticks a floating-point block, mostly the 16 vector registers each block loads from and stores back to the context (`a64_bk_ld` / `a64_bk_st`: 1,569 and 1,641 of them in the kind 0 body); hot functions keep their context by design (`keep_hot`: their blocks are made from the context's text and the PGO profile is recorded on it), so keeping vector registers in locals across blocks is a lifter project, not a unit. Not started.
+
+## 5. The effect on the long runners (job-marked traces, Market, this PC)
+
+Medians of 3-second job traces at 95 s (`tools/bench/jobphase.py`; `E:\OOT\scratch-jobs\sum.py`), no environment variable: jb3a 5 runs, jb3b 3 runs, jb3d 3 runs (runs that did not reach play, 105 draws a frame, were left out: two of jb3a's):
+
+| | jb3a (control) | jb3b | jb3d |
+|---|---:|---:|---:|
+| the player's cloth job: longest runner, us | 346 (331 .. 407) | 321 (305 .. 358) | **322** (315 .. 329) |
+| the player waits for it, us | 214 (196 .. 245) | 196 (190 .. 211) | **195** (188 .. 196) |
+| the player's job, start to end, us | 895 | 851 | 852 |
+| cloth phase 0x80166100: longest instance, us | 746 | 685 | 705 |
+| cloth phase 0x80166100: span, us | 1,031 | 1,013 | 970 |
+
+The direction is the one the ticks predict (the constraint kernels are about half of a cloth runner: 0.84 of half is 0.92), and the size too (about 7 % of the longest runner, 20 us of 340 on this PC), but **it is not proven**: the arms were not interleaved (the jb3a runs were made at three different times of the evening and the later two are the slowest), 3 against 5 runs, other games and a build ran beside. On the 3050 (request `E:\OOT\scratch-jobs\requests\03.md`, which interleaves A and B) the same ticks are a longer share of a longer runner.
+
+Windows suite (`python -I -B tests/run_all.py`, llvm-mingw first in PATH): 602 passed, 3 failed (the three known: `nx2/test_nup_read_name`, `nx2/test_nup_paths`, `tests/test_renderer_new_handler`), 65 skipped.
