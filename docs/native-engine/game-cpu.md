@@ -569,3 +569,32 @@ Market (Market_Child, 23 shots, the last at frame 13,800), Kakariko (31), Kokiri
 `0x8003dac0`'s instruction-level profile (item 5), and a cheaper mode 1 (the two translated callees of its prologue, the candidate box function and the key lookup, are called as the guest calls them).
 
 Windows suite: 602 passed, 3 failed (the three known), 65 skipped; Linux native test (`wsl`, g++ -Werror): ok.
+
+
+# Ninth session (JOBS7, 2 December 2026): the player's job, profiled whole
+
+Tool added (build jb7a, host only): `HOS_SAMPLE_JOBS=1` (with `HOS_SAMPLE_ALL`) appends to each sampled thread's line the job it runs, `;#<function>:<object>`, from the dispatcher's marks (`hos_sample_job_mark`, kept only while the switch is set); `HOS_SAMPLE_ONLY=<text>` samples only threads whose name holds the text; `HOS_SAMPLE_MS=<n>` sets the pause between rounds (2). It removes the need for a 3 s trace window: the stack (16 frames) never reached the job root, the mark does. Runs: executors only, 1 ms rounds, 60 s (Market, `market-spin` with `market-mid`) and 90 s (Field, `hyrule-walk` with `hyrule-field`) of sampling, maps confirmed, 2,354 / 1,978 draws a frame. **The sampler suspends the executors: the runs went at 24.7 and 49.4 fps, so read shares, not times.** The player's job is the one object of 0x800b3ce0 with an order of magnitude more samples than the 25 others (Market 1,626, Field 3,968).
+
+## The table (shares of the player's object's running samples; idle = blocked in the host)
+
+| | Market (1,374 running, idle 252 = 15.5 % of all) | Field (3,360 running, idle 608 = 15.3 %) |
+|---|---:|---:|
+| animation and state, `0x8030b390` | 42.4 % | 48.1 % |
+| of it the animation evaluator `0x801d7ac0` > `0x801d99a0` (inclusive) | 25.5 % | 26.7 % + 2.3 |
+| of it `0x8030c240` (queries: `0x803120f0` > `0x80312220`, `0x80337360`, `0x803196f0`) | 16.2 % | 15.3 % |
+| cloth, `0x80186a00` > `0x80168320` (the player's own thread steps the cloth: `0x8016b150`) | 40.7 % (`0x8016b150` 24.6 %) | 35.5 % (19.5 %) |
+| the rest of the actor update (`hos_oot_lift_player`, `0x802cf7f0`, ...) | about 4 % | about 3 % |
+| the job's frame around the update (`0x82c3fab0`: 8 other callees) | 13 % | 12.6 % |
+| idle: the wait for the cloth runners (event wait) | 228 of 252 | 567 of 608 |
+
+Largest self times (innermost lifted function, native callees included), Market / Field: `0x801d99a0` 16.4 / 20.5 %; `0x80168320` 10.8 / 8.6 %; `0x80162aa0` 4.0 / 3.8 %; `0x8003dac0` 3.3 / 3.5 %; `0x81b56de0` 3.2 / 2.7 %; `0x801d7ac0` 2.4 / 2.3 %; `0x81a4a540` 2.4 / 2.5 %; `0x818623a0` 2.3 / 2.5 % (these two and `0x81a20b40` 2.6 % in the Field are the Havok ray cast under `0x8121d820`, 6.5 % of the job together); `0x81b5a3c0` 1.9 / 1.8 %; `0x81db9a40` 1.7 %. Then nothing above 1.8 %: the top ten hold 47 % (Market) and 51 % (Field).
+
+Where the samples sit (instruction at the sampled address, `ipc.py`, local): in `0x801d99a0` 27 % loads and 32 % stores (the stores are the lifter's register file traffic around calls, not the game's data), 13 % compares, 7 % floating-point arithmetic; over the whole job 33 to 37 % stores, 20 % loads, 6 to 7 % arithmetic. The addresses are flat: `0x801d99a0` has 689 samples (Field) over about a thousand distinct addresses, the best five hold 6 %; `0x80168320` (208 KB of straight code, 5,000 lifted lines, run twice a frame) 289 samples, none above 3 %. In the cloth job's runners (`0x8007f6c0`, Market, 1,536 samples): `0x8003dac0` 13.6 %, native callees 25 % together, `0x81b47080` 6.1 %, `0x81db9a40` 5.7 %, `0x81cdff40` 5.3 %, `0x81b3a558` 4.9 %: also flat. Calls a frame: not measured for these functions (no counter exists outside the cloth gates; the map's figure for the evaluator is about 548 evaluations a frame over all actors).
+
+## What it says
+
+- **No function pays on its own.** One percent of the job's running samples is about 7 us here and perhaps 16 us on the 3050 (job 1.94 ms there). The largest candidate, the evaluator, is an interpreter of animation nodes with no loop and no arithmetic to port (one path a call, samples spread over a 1 MB function): a port would be the whole function for a 5 to 10 % gain on a 16 to 20 % share, i.e. 1 to 2 % of the job. `0x85751760` (an SDK sine/cosine style routine, 384 ticks a call, 0.9 % of the job) is the only short exact port in sight and is worth under 15 us on the 3050. I wrote no native unit: none clears "exact AND worth its cost".
+- **The job is half cloth and half animation, and both halves are on the player's own thread in series.** Cloth (the player's thread steps part of it itself, then waits 15 % of the object's samples for the other runners) 40 to 50 % of the object; animation and queries 42 to 48 %. Per the call order in `0x82c415e0` the animation (line 685) comes before the cloth start (883), and inside `0x8030b390` the queries `0x8030c240` and the evaluator `0x801d7ac0` are called from one loop over the animation controller's entries, interleaved: so a split of the queries onto an idle executor needs the loop's data flow read first (not done: it would also need a second guest context with its own stack for the other thread, and the allocators' thread-local state is unknown). That is the one lever that could be large (16 % of the job, 15 % in the Field, the Havok ray casts alone 6.5 %), and it is not proven exact or even possible.
+- The pilot's note of 3 Dec (3050: the capsule unit cut the player's wait for cloth 290 to 152 us in the Field, 325 to 244 in the Market, but the main thread's stage wait did not move in the Field): another phase then holds the frame; this profile says the player's job has little left that is cheap.
+
+Not done: `0x8003dac0`, skinning and mode 1's prologue callees (the pilot gave them to another machine); the loop data-flow read of `0x8030b390`; the interleaved traces (nothing changed in the game's behaviour). Windows suite not re-run: the commit adds host code used only under `HOS_SAMPLE_JOBS`.

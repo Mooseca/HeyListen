@@ -252,5 +252,8 @@ enum {
 /* (TICK-042) the job marks: called around f_8004ab40's indirect calls in a diagnostic build only (the patched lifted C); one
    load and a branch outside the trace window */
 void hos_jt_job(uint64_t obj, uint64_t target, uint64_t site, int begin);
+extern volatile int hos_sample_jobs;   /* (JOBS7: HOS_SAMPLE_JOBS) */
+void hos_sample_job_mark(uint64_t obj, uint64_t fn, int begin);
+int hos_sample_job_of(unsigned long tid, uint64_t *fn, uint64_t *obj);
 #define HOS_JT(t, a, b) do { if (__builtin_expect(hos_jt_on, 0)) hos_jt_rec((t), (uint64_t)(a), (uint64_t)(b)); } while (0)
 #endif

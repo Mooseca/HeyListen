@@ -2,7 +2,7 @@
  "schema": 1,
  "generated_by": "engine/scripts/list_switches.py",
  "scope": "C, C++ and headers under engine/ (engine/tests and vendored trees other than a64-kit excluded) and the Python the builder, the lifter and the scripts run: getenv, std::getenv, _wgetenv, the code's own env helpers and table-driven reads, and os.environ.",
- "count": 1698,
+ "count": 1701,
  "switches": [
   {
    "name": "A64_",
@@ -4076,11 +4076,11 @@
    "files": [
     {
      "path": "host/hos_jobtrace.c",
-     "line": 243
+     "line": 277
     },
     {
      "path": "host/hos_jobtrace.c",
-     "line": 350
+     "line": 384
     }
    ],
    "default": "unset",
@@ -4101,7 +4101,7 @@
    "files": [
     {
      "path": "host/hos_jobtrace.c",
-     "line": 264
+     "line": 298
     }
    ],
    "default": "unset",
@@ -4122,7 +4122,7 @@
    "files": [
     {
      "path": "host/hos_jobtrace.c",
-     "line": 356
+     "line": 390
     }
    ],
    "default": "unset",
@@ -4143,7 +4143,7 @@
    "files": [
     {
      "path": "host/hos_jobtrace.c",
-     "line": 250
+     "line": 284
     }
    ],
    "default": "unset",
@@ -4164,7 +4164,7 @@
    "files": [
     {
      "path": "host/hos_jobtrace.c",
-     "line": 179
+     "line": 213
     }
    ],
    "default": "unset",
@@ -7990,7 +7990,7 @@
    "files": [
     {
      "path": "host/hos_jobtrace.c",
-     "line": 367
+     "line": 401
     }
    ],
    "default": "unset",
@@ -8011,7 +8011,7 @@
    "files": [
     {
      "path": "host/hos_jobtrace.c",
-     "line": 103
+     "line": 137
     }
    ],
    "default": "unset",
@@ -8032,7 +8032,7 @@
    "files": [
     {
      "path": "host/hos_jobtrace.c",
-     "line": 103
+     "line": 137
     }
    ],
    "default": "unset",
@@ -8464,7 +8464,7 @@
    "files": [
     {
      "path": "host/mkw_glue.c",
-     "line": 1462
+     "line": 1476
     }
    ],
    "default": "off (unset)",
@@ -10262,7 +10262,7 @@
     },
     {
      "path": "host/mkw_glue.c",
-     "line": 1391
+     "line": 1405
     },
     {
      "path": "host/posix/prof.c",
@@ -10614,7 +10614,7 @@
    "files": [
     {
      "path": "host/mkw_glue.c",
-     "line": 1393
+     "line": 1407
     },
     {
      "path": "host/posix/prof.c",
@@ -10639,7 +10639,7 @@
    "files": [
     {
      "path": "host/mkw_glue.c",
-     "line": 1395
+     "line": 1409
     },
     {
      "path": "host/posix/prof.c",
@@ -10682,6 +10682,48 @@
    "use": null
   },
   {
+   "name": "HOS_SAMPLE_JOBS",
+   "area": "logging",
+   "group": "Profiling and timing",
+   "audience": "diagnostic",
+   "files": [
+    {
+     "path": "host/mkw_glue.c",
+     "line": 1307
+    }
+   ],
+   "default": "off (unset)",
+   "values": "on or off (0, false, off, no and empty are off); the description names `1`",
+   "explanation": "(JOBS7) HOS_SAMPLE_MS: the pause between two rounds (2); HOS_SAMPLE_ONLY=<text>: only threads whose name holds it; HOS_SAMPLE_JOBS=1: each line ends with the job the thread runs, \";#<function>:<object>\".",
+   "comment": "(JOBS7) HOS_SAMPLE_MS: the pause between two rounds (2); HOS_SAMPLE_ONLY=<text>: only threads whose name holds it; HOS_SAMPLE_JOBS=1: each line ends with the job the thread runs, \";#<function>:<object>\".",
+   "documented_in": null,
+   "source": "comment at host/mkw_glue.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HOS_SAMPLE_MS",
+   "area": "logging",
+   "group": "Profiling and timing",
+   "audience": "diagnostic",
+   "files": [
+    {
+     "path": "host/mkw_glue.c",
+     "line": 1305
+    }
+   ],
+   "default": "unset",
+   "values": "text (`1` named)",
+   "explanation": "(JOBS7) HOS_SAMPLE_MS: the pause between two rounds (2); HOS_SAMPLE_ONLY=<text>: only threads whose name holds it; HOS_SAMPLE_JOBS=1: each line ends with the job the thread runs, \";#<function>:<object>\".",
+   "comment": "(JOBS7) HOS_SAMPLE_MS: the pause between two rounds (2); HOS_SAMPLE_ONLY=<text>: only threads whose name holds it; HOS_SAMPLE_JOBS=1: each line ends with the job the thread runs, \";#<function>:<object>\".",
+   "documented_in": null,
+   "source": "comment at host/mkw_glue.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
    "name": "HOS_SAMPLE_NS",
    "area": "logging",
    "group": "Profiling and timing",
@@ -10689,13 +10731,34 @@
    "files": [
     {
      "path": "host/mkw_glue.c",
-     "line": 1380
+     "line": 1388
     }
    ],
    "default": "off (unset)",
    "values": "on or off (0, false, off, no and empty are off); the description names `1`",
    "explanation": "(TICK-039) HOS_SAMPLE_NS=1: the instant of this thread's sample in ns (hos_now_ns, the clock of HOS_JOBTRACE) as a last \";@<ns>\" frame, to match a sample to a trace's 50-200 us segments (the line's ms is 1 ms coarse).",
    "comment": "(TICK-039) HOS_SAMPLE_NS=1: the instant of this thread's sample in ns (hos_now_ns, the clock of HOS_JOBTRACE) as a last \";@<ns>\" frame, to match a sample to a trace's 50-200 us segments (the line's ms is 1 ms coarse).",
+   "documented_in": null,
+   "source": "comment at host/mkw_glue.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HOS_SAMPLE_ONLY",
+   "area": "logging",
+   "group": "Profiling and timing",
+   "audience": "diagnostic",
+   "files": [
+    {
+     "path": "host/mkw_glue.c",
+     "line": 1305
+    }
+   ],
+   "default": "unset",
+   "values": "text (`1` named)",
+   "explanation": "(JOBS7) HOS_SAMPLE_MS: the pause between two rounds (2); HOS_SAMPLE_ONLY=<text>: only threads whose name holds it; HOS_SAMPLE_JOBS=1: each line ends with the job the thread runs, \";#<function>:<object>\".",
+   "comment": "(JOBS7) HOS_SAMPLE_MS: the pause between two rounds (2); HOS_SAMPLE_ONLY=<text>: only threads whose name holds it; HOS_SAMPLE_JOBS=1: each line ends with the job the thread runs, \";#<function>:<object>\".",
    "documented_in": null,
    "source": "comment at host/mkw_glue.c",
    "documented": true,
@@ -11263,7 +11326,7 @@
    "files": [
     {
      "path": "host/mkw_glue.c",
-     "line": 1389
+     "line": 1403
     },
     {
      "path": "host/posix/prof.c",
@@ -11838,7 +11901,7 @@
    "files": [
     {
      "path": "host/mkw_glue.c",
-     "line": 1397
+     "line": 1411
     },
     {
      "path": "host/posix/prof.c",
@@ -11926,7 +11989,7 @@
    "files": [
     {
      "path": "host/mkw_glue.c",
-     "line": 1399
+     "line": 1413
     }
    ],
    "default": "off (unset)",
