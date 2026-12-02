@@ -68,6 +68,22 @@ void hos_out_of_memory(int wait);
    first touched (mkw_glue.c commit_on_touch), instead of whole. A system call given a guest buffer needs hos_commit on
    it first: the kernel does not come through the handler. HOS_LAZY_COMMIT=0: committed whole, as before */
 int hos_lazy_commit(void);
+/* (HeyListen, GAMECPU3, hos_guestlarge.c) HOS_GUEST_LARGE=1 (off by default): parts of the window in Windows large pages when the
+   account holds "Lock pages in memory". hos_gl_reserve reserves the whole window [0, space) in pieces around them (1) or does
+   nothing (0: the caller reserves it as before); hos_gl_overlap(lo, hi) is 1 when a guest range takes in a page of a large part
+   (what reprotects, decommits or discards guest pages leaves such a range alone); hos_gl_commit commits [p, p + n) around them */
+extern int hos_gl_n;
+/* (GAMECPU3) the spin of a wait before it blocks (nn_os_sync.c spin_until_set / spin_until_free, hos_svc.c spin_for_release), in us when
+   HOS_SPIN_US is not set: 20, or with HOS_SPIN_AUTO=<n> (1 means 8; off by default) 0 on a PC whose physical cores, less the one kept
+   for the replay, are fewer than n: the spinners then share a core with a thread that works (hos_thread.c) */
+int64_t hos_spin_default_us(void);
+int hos_gl_wanted(void);
+int hos_gl_reserve(uint64_t space);
+#ifdef _WIN32
+__declspec(dllexport)   /* (the Vulkan back end finds it by name: vk_memory.cpp wbl_guard_arm) */
+#endif
+int hos_gl_overlap(uint64_t lo, uint64_t hi);
+int hos_gl_commit(void *p, size_t n);
 /* (HeyListen) hos_memsplit.c keeps the list of NVN memory pools with storage in guest memory: the ranges [lo, hi) of
    those with one of the flags given (flags NULL: every pool) that were made before `made_before_ns` (hos_now_ns), sorted,
    those that touch merged; 1 while HOS_POOL_TRAP has pages NOACCESS. hl_mem.c (HL_MEM_COLD) is told of pools made and of

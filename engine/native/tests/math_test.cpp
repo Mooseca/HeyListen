@@ -15,7 +15,9 @@
 #include "hl/bridge/MathBridge.h"
 #include "hl/c/hl_math.h"
 #include "hl/math/Bounds.h"
+#include "hl/math/Capsule.h"
 #include "hl/math/Cloth.h"
+#include "hl/math/Deact.h"
 #include "hl/math/Exact.h"
 #include "hl/math/MotionStep.h"
 #include "hl/math/Solver.h"
@@ -2801,6 +2803,254 @@ void shape_boxes_match_the_register_twin() {
     CHECK(mism == 0 && answered[0] > 20000 && answered[1] > 20000);
 }
 
+void cloth_capsule() {
+    // The capsule contact against a plain scalar twin written from its specification (docs physics-loops.md 35): every
+    // candidate in order, each operation one rounding in the guest's order; the groups of 16 take their clamp and bias
+    // from the globals, the rest clamp to one; of the first two hits of a group of four the second one's friction goes
+    // to the first one's previous position.
+    Rng r;
+    int total_hits = 0, multi_hits = 0, tail_hits = 0;
+    auto sum3 = [](const float* v, bool z_first) { return z_first ? v[2] + (v[0] + v[1]) : (v[0] + v[1]) + v[2]; };
+    auto inv_sqrt = [](float l) {
+        const float r0 = math::f32(math::rsqrte_bits(math::bits(l)));
+        auto step = [&](float x) { return (float)((3.0 - (double)l * (double)x) / 2.0); };   // (one rounding of a fused sum)
+        const float r1 = r0 * step(r0 * r0);
+        return r1 * step(r1 * r1);
+    };
+    for (int trial = 0; trial < 400; trial++) {
+        const int n = trial % 5 == 0 ? 16 : 1 + (int)(r.next() % 40);
+        const int np = 64;
+        std::vector<float> P(4 * np), Q(4 * np), data(4 * np);
+        const float nan = std::numeric_limits<float>::quiet_NaN();
+        for (int i = 0; i < np; i++) {
+            for (int l = 0; l < 3; l++) {
+                P[4 * i + l] = r.uniform(-1.2f, 1.2f);
+                Q[4 * i + l] = P[4 * i + l] + r.uniform(-0.05f, 0.05f);
+            }
+            P[4 * i + 3] = Q[4 * i + 3] = nan;
+            data[4 * i + 2] = r.uniform(0.0f, 0.03f);
+            data[4 * i + 3] = r.uniform(0.1f, 1.0f);
+        }
+        std::vector<uint16_t> list;
+        for (int i = 0; i < np && (int)list.size() < n; i++)
+            if (r.next() % 2 || np - i <= n - (int)list.size()) list.push_back((uint16_t)i);
+        std::vector<float> first(n), second(n);
+        for (int k = 0; k < n; k++) {
+            first[k] = data[4 * list[k] + 2];
+            second[k] = data[4 * list[k] + 3];
+        }
+        hl_math_capsule cp = {};
+        cp.count = n;
+        cp.list = list.data();
+        cp.first = first.data();
+        cp.second = second.data();
+        cp.data = data.data();
+        cp.particles = P.data();
+        cp.previous = Q.data();
+        for (int l = 0; l < 3; l++) {
+            cp.a[l] = r.uniform(-0.6f, 0.6f);
+            cp.b[l] = r.uniform(-0.6f, 0.6f);
+            cp.pivot[l] = r.uniform(-1.0f, 1.0f);
+            cp.vel[l] = r.uniform(-0.1f, 0.1f);
+            cp.spin[l] = r.uniform(-0.1f, 0.1f);
+        }
+        cp.a[3] = cp.b[3] = 1.0f;
+        cp.radius = r.uniform(0.15f, 0.7f);
+        float len2 = 0.0f;
+        {
+            float d[3];
+            for (int l = 0; l < 3; l++) d[l] = cp.b[l] - cp.a[l];
+            len2 = (d[0] * d[0] + d[1] * d[1]) + d[2] * d[2];
+        }
+        cp.inv_l2 = 1.0f / len2;
+        cp.factor = r.uniform(0.0f, 1.0f);
+        float global[0x280 / 4] = {};
+        for (int l = 0; l < 4; l++) {
+            global[0x60 / 4 + l] = 1.0f;
+            global[0x270 / 4 + l] = trial % 2 ? r.uniform(0.0f, 1e-4f) : 0.0f;
+        }
+        cp.global = global;
+        cp.fz = 1;
+        // the twin, on its own copies
+        std::vector<float> P2 = P, Q2 = Q;
+        const float* A = cp.a;
+        float axis[4];
+        for (int l = 0; l < 4; l++) axis[l] = cp.b[l] - A[l];
+        struct Hit { int idx; float np[4], dq[4], q[4]; };
+        auto contact = [&](int idx, const float* p, const float* q, const float* c, const float* d, float inv, float thick, float fric, Hit& h) {
+            float nn[4], s[4], e[4], np_[4], sr[4], vs[4], rel[4], w[3], tang[4];
+            for (int l = 0; l < 4; l++) nn[l] = d[l] * inv;
+            for (int l = 0; l < 4; l++) s[l] = c[l] + nn[l] * cp.radius;
+            for (int l = 0; l < 3; l++) e[l] = nn[l] * (p[l] - s[l]);
+            const float pd = sum3(e, true);
+            const float g = thick - pd;
+            for (int l = 0; l < 4; l++) np_[l] = p[l] + nn[l] * g;
+            for (int l = 0; l < 3; l++) sr[l] = s[l] - cp.pivot[l];
+            sr[3] = 0.0f;
+            const int ro[3] = {1, 2, 0};
+            float raw[3];
+            for (int l = 0; l < 3; l++) raw[l] = cp.spin[l] * sr[ro[l]] - sr[l] * cp.spin[ro[l]];
+            const float cr[3] = {raw[1], raw[2], raw[0]};
+            for (int l = 0; l < 3; l++) vs[l] = cp.vel[l] + cr[l];
+            for (int l = 0; l < 3; l++) rel[l] = (np_[l] - q[l]) - vs[l] * cp.factor;
+            rel[3] = nan;
+            for (int l = 0; l < 3; l++) w[l] = nn[l] * rel[l];
+            const float vn = sum3(w, false);
+            for (int l = 0; l < 3; l++) tang[l] = rel[l] - nn[l] * vn;
+            h.idx = idx;
+            for (int l = 0; l < 3; l++) {
+                h.np[l] = np_[l];
+                h.dq[l] = tang[l] * fric;
+                h.q[l] = q[l];
+            }
+        };
+        const int groups = n >> 4;
+        for (int gI = 0; gI < groups; gI++) {
+            for (int quad = 0; quad < 4; quad++) {
+                std::vector<Hit> hits;
+                float dd[4][4], cc[4][4], pp[4][4], inv[4], l2[4], dot[4];
+                for (int j = 0; j < 4; j++) {
+                    const int k = 16 * gI + 4 * quad + j, idx = list[k];
+                    for (int l = 0; l < 4; l++) pp[j][l] = P2[4 * idx + l];
+                    float w[3];
+                    for (int l = 0; l < 3; l++) w[l] = axis[l] * (pp[j][l] - A[l]);
+                    dot[j] = sum3(w, true);
+                }
+                for (int j = 0; j < 4; j++) {
+                    float t = dot[j] * cp.inv_l2;
+                    t = math::fmax(t, 0.0f);
+                    t = math::fmin(t, global[0x60 / 4 + j]);
+                    float sq[3];
+                    for (int l = 0; l < 4; l++) {
+                        cc[j][l] = A[l] + axis[l] * t;
+                        dd[j][l] = pp[j][l] - cc[j][l];
+                    }
+                    for (int l = 0; l < 3; l++) sq[l] = dd[j][l] * dd[j][l];
+                    l2[j] = global[0x270 / 4 + j] + sum3(sq, true);
+                    inv[j] = inv_sqrt(l2[j]);
+                }
+                for (int j = 0; j < 4; j++) {
+                    const int k = 16 * gI + 4 * quad + j, idx = list[k];
+                    const float dist = l2[j] * inv[j];
+                    const float pen = (dist - cp.radius) - first[k];
+                    if (pen < 0.0f) {
+                        Hit h;
+                        contact(idx, pp[j], &Q2[4 * idx], cc[j], dd[j], inv[j], first[k], second[k], h);
+                        hits.push_back(h);
+                    }
+                }
+                total_hits += (int)hits.size();
+                multi_hits += hits.size() >= 2;
+                for (size_t h = 0; h < hits.size(); h++) {
+                    const Hit& x = hits[h];
+                    for (int l = 0; l < 3; l++) P2[4 * x.idx + l] = x.np[l];
+                    if (h == 1) continue;
+                    for (int l = 0; l < 3; l++) {
+                        float q = x.q[l] + x.dq[l];
+                        if (h == 0 && hits.size() >= 2) q = hits[1].dq[l] + q;
+                        Q2[4 * x.idx + l] = q;
+                    }
+                }
+            }
+        }
+        for (int k = 16 * groups; k < n; k++) {
+            const int idx = list[k];
+            float pp[4], w[3], dd[4], cc[4], sq[3];
+            for (int l = 0; l < 4; l++) pp[l] = P2[4 * idx + l];
+            for (int l = 0; l < 3; l++) w[l] = axis[l] * (pp[l] - A[l]);
+            float t = sum3(w, false) * cp.inv_l2;
+            if (t < 0.0f) t = 0.0f;
+            else if (t > 1.0f) t = 1.0f;
+            for (int l = 0; l < 4; l++) {
+                cc[l] = A[l] + axis[l] * t;
+                dd[l] = pp[l] - cc[l];
+            }
+            for (int l = 0; l < 3; l++) sq[l] = dd[l] * dd[l];
+            const float l2 = sum3(sq, false);
+            const float inv = l2 > 0.0f ? inv_sqrt(l2) : 0.0f;   // (the largest subnormal is flushed to zero under FZ)
+            const float dist = l2 * inv;
+            const float thick = data[4 * idx + 2];
+            if ((dist - cp.radius) - thick < 0.0f) {
+                Hit h;
+                contact(idx, pp, &Q2[4 * idx], cc, dd, inv, thick, data[4 * idx + 3], h);
+                tail_hits++;
+                for (int l = 0; l < 3; l++) {
+                    P2[4 * idx + l] = h.np[l];
+                    Q2[4 * idx + l] = h.q[l] + h.dq[l];
+                }
+            }
+        }
+        const int why = hl_math_cloth_capsule(&cp);
+        CHECK(why == 0);
+        for (int i = 0; i < np; i++) {
+            CHECK(std::memcmp(P.data() + 4 * i, P2.data() + 4 * i, 12) == 0 && P[4 * i + 3] != P[4 * i + 3]);
+            CHECK(std::memcmp(Q.data() + 4 * i, Q2.data() + 4 * i, 12) == 0 && Q[4 * i + 3] != Q[4 * i + 3]);
+        }
+    }
+    CHECK(total_hits > 100 && multi_hits > 20 && tail_hits > 100);
+    // declined, nothing written: a list that does not ascend, an infinite particle
+    {
+        const float nan = std::numeric_limits<float>::quiet_NaN();
+        float P[16], Q[16], data[16] = {}, global[0x280 / 4] = {};
+        for (int i = 0; i < 4; i++) {
+            P[4 * i] = 0.1f * i;
+            P[4 * i + 1] = 0.05f;
+            P[4 * i + 2] = 0.0f;
+            P[4 * i + 3] = nan;
+        }
+        std::memcpy(Q, P, sizeof P);
+        for (int l = 0; l < 4; l++) global[0x60 / 4 + l] = 1.0f;
+        const uint16_t list[3] = {2, 1, 3};
+        const float first[3] = {0, 0, 0}, second[3] = {0.5f, 0.5f, 0.5f};
+        hl_math_capsule cp = {};
+        cp.count = 3, cp.list = list, cp.first = first, cp.second = second, cp.data = data, cp.particles = P, cp.previous = Q;
+        cp.b[0] = 1.0f, cp.radius = 0.3f, cp.inv_l2 = 1.0f, cp.factor = 0.5f, cp.global = global, cp.fz = 1;
+        float P0[16];
+        std::memcpy(P0, P, sizeof P);
+        CHECK(hl_math_cloth_capsule(&cp) == 1 && std::memcmp(P, P0, sizeof P) == 0);
+        const uint16_t asc[3] = {1, 2, 3};
+        cp.list = asc;
+        P[4 * 2] = std::numeric_limits<float>::infinity();
+        std::memcpy(P0, P, sizeof P);
+        CHECK(hl_math_cloth_capsule(&cp) == 2 && std::memcmp(P, P0, sizeof P) == 0);
+    }
+    // the end points: the twelve operations, against plain ones
+    {
+        float rec[16], tr[8], a[4], b[4];
+        for (float& x : rec) x = r.uniform(-1.0f, 1.0f);
+        for (float& x : tr) x = r.uniform(-1.0f, 1.0f);
+        CHECK(hl_math_capsule_ends(rec, tr, 1, a, b) == 1);
+        for (int l = 0; l < 4; l++) {
+            const float pa = rec[12 + l] + (rec[8 + l] * tr[2] + (rec[l] * tr[0] + rec[4 + l] * tr[1]));
+            const float pb = rec[12 + l] + (rec[8 + l] * tr[6] + (rec[l] * tr[4] + rec[4 + l] * tr[5]));
+            CHECK(math::bits(a[l]) == math::bits(pa) && math::bits(b[l]) == math::bits(pb));
+        }
+        tr[0] = std::numeric_limits<float>::infinity();
+        CHECK(hl_math_capsule_ends(rec, tr, 1, a, b) == 0);
+    }
+    // one over the squared length, the helper's arithmetic written out plainly (two refinements, squared, divided)
+    for (int trial = 0; trial < 200; trial++) {
+        float a[4], b[4], q = 0.0f;
+        for (int l = 0; l < 3; l++) {
+            a[l] = r.uniform(-1.0f, 1.0f);
+            b[l] = a[l] + r.uniform(-1.0f, 1.0f);
+        }
+        a[3] = b[3] = 1.0f;
+        float d[3];
+        for (int l = 0; l < 3; l++) d[l] = b[l] - a[l];
+        const float l2 = (d[0] * d[0] + d[1] * d[1]) + d[2] * d[2];
+        const float r0 = math::f32(math::rsqrte_bits(math::bits(l2)));
+        auto step = [&](float x) { return (float)((3.0 - (double)l2 * (double)x) / 2.0); };
+        const float r1 = r0 * step(r0 * r0), r2 = r1 * step(r1 * r1);
+        const float len = l2 * r2, want = 1.0f / (len * len);
+        CHECK(hl_math_capsule_frame(a, b, 1, &q) == 1 && math::bits(q) == math::bits(want));
+    }
+    {
+        float a[4] = {0, 0, 0, 1}, b[4] = {0, 0, 0, 1}, q;
+        CHECK(hl_math_capsule_frame(a, b, 1, &q) == 0);   // (a zero length: the helper divides by zero)
+    }
+}
+
 // ---- the swept cast's second transform (0x817d8c90, PHYS-L2): the register sequence of Bounds.cpp against the same
 // arithmetic written as named scalars; with the guest's real index tables (a local dump, HL_SWEPT_TBL=<file>; the game's bytes
 // are never in the tree) the result is also checked to be a rotation ---
@@ -2954,8 +3204,12 @@ void swept_transform_matches_the_twin() {
         const bool real_tables = have && round % 4 != 3;
         if (real_tables) std::memcpy(s.tbl, real, sizeof real);
         else
-            for (auto& tb : s.tbl)
-                for (uint8_t& v : tb) v = (uint8_t)(bb_rnd() % 18);
+            for (auto& tb : s.tbl) {   // (our own index vectors of the shape the function takes: each float lane picks a whole lane)
+                for (int lane = 0; lane < 4; lane++) {
+                    const uint32_t k = bb_rnd() % 4;
+                    for (int by = 0; by < 4; by++) tb[lane * 4 + by] = (uint8_t)(k * 4 + by);
+                }
+            }
         math::PreciseTransform a, b;
         std::memset(&a, 0x5a, sizeof a), std::memset(&b, 0x5a, sizeof b);
         const bool ra = math::swept_transform(s, a), rb = swept_twin::transform(s, b);
@@ -2976,9 +3230,85 @@ void swept_transform_matches_the_twin() {
     }
     std::printf("swept transform/twin: %d inputs, answered %d, differences %d; real tables %s: %d rotations, %d not orthonormal\n",
                 total, answered, mism, have ? "used" : "not available (HL_SWEPT_TBL)", rotations, bad_rotations);
-    // (the game's tables are local only: without them the index vectors are random and few inputs are answered, so only the
-    // twin comparison counts there; with them, the answered share and the rotations are checked too)
-    CHECK(mism == 0 && answered > (have ? 50000 : 100) && bad_rotations * 10000 <= rotations);   // (a very large step leaves the polynomial's range)
+    // (the game's tables are local only: without them our own lane permutations are used and only the twin comparison and the
+    // answered share count; with them the rotations are checked too)
+    CHECK(mism == 0 && answered > (have ? 50000 : 20000) && bad_rotations * 10000 <= rotations);   // (a very large step leaves the polynomial's range)
+}
+
+// ---- the deactivation check (0x81830268, PHYS-L3): the register sequence of Deact.cpp against the named-scalar twin ----
+void deact_matches_the_twin() {
+    int total = 0, answered = 0, mism = 0, heavy = 0, moved = 0, still = 0, accum = 0, zero_exit = 0, results = 0;
+    for (int round = 0; round < 400000; round++) {
+        const bool wild = round % 5 == 4;
+        math::DeactIn in;
+        std::memset(&in, 0, sizeof in);
+        for (uint8_t& b : in.rec) b = (uint8_t)bb_rnd();
+        in.rec[15] = bb_rnd() % 25 == 0 ? 1 : 0;
+        in.rec[11] = bb_rnd() % 4 == 0 ? 0 : (uint8_t)(bb_rnd() % (bb_rnd() % 3 ? 24 : 250));
+        in.rec[10] = bb_rnd() % 2 ? (uint8_t)(bb_rnd() % 256) : (uint8_t)(((bb_rnd() % 64) << 2) | 3);
+        in.rec[12] = (uint8_t)(bb_rnd() % 300), in.rec[13] = (uint8_t)(bb_rnd() % 300), in.rec[14] = (uint8_t)(bb_rnd() % 300);
+        const float mrange = bb_rnd() % 3 ? 1.0f : 6.0f;
+        for (float& f : in.m0) f = bb_val(wild, -mrange, mrange);
+        for (double& d : in.pos) d = (double)bb_val(wild, -300, 300);
+        const bool still_body = bb_rnd() % 3 == 0;
+        for (float& f : in.m40) f = still_body ? bb_val(wild, -1e-3f, 1e-3f) : bb_val(wild, -3, 3);
+        for (float& f : in.m48) f = bb_rnd() % 6 == 0 ? 0.0f : still_body ? bb_val(wild, -1e-3f, 1e-3f) : bb_val(wild, -3, 3);
+        in.p4 = bb_val(wild, 1e-6f, 1.0f), in.p8 = bb_val(wild, 1e-6f, 1.0f), in.p12 = bb_val(wild, 0.002f, 0.2f);
+        in.p16 = (int16_t)bb_rnd(), in.p18 = (int16_t)bb_rnd();
+        in.p20 = (uint8_t)(bb_rnd() % 3 ? bb_rnd() % 40 : bb_rnd() % 256);
+        in.p21 = (uint8_t)(bb_rnd() % 256), in.p22 = (uint8_t)(bb_rnd() % 256);
+        in.p23 = (uint8_t)(bb_rnd() % 60), in.p24 = (uint8_t)(bb_rnd() % 256);
+        for (float& f : in.prev) f = bb_rnd() % 5 == 0 ? 0.0f : bb_val(wild, -2, 2);
+        for (float& f : in.sq) f = bb_val(wild, 0, 0.5f);
+        for (float& f : in.g96) f = bb_val(wild, 0.5f, 1.5f);
+        for (float& f : in.g336) f = bb_val(wild, 0, 1.0f);
+        for (uint8_t& v : in.idx) v = 255;
+        if (bb_rnd() % 8) {   // (lanes of the vector picked whole, or zero)
+            for (int lane = 0; lane < 4; lane++) {
+                const uint32_t k = bb_rnd() % 5;
+                for (int by = 0; by < 4; by++) in.idx[lane * 4 + by] = k == 4 ? 255 : (uint8_t)(k * 4 + by);
+            }
+        } else {
+            for (uint8_t& v : in.idx) v = (uint8_t)(bb_rnd() % 18);
+        }
+        in.c1[0] = in.c1[1] = bb_val(false, 90, 140);
+        in.c2[0] = in.c2[1] = bb_val(false, 0.004f, 0.02f);
+        if (bb_rnd() % 7 == 0) in.c1[1] = bb_val(false, 90, 140), in.c2[1] = bb_val(false, 0.004f, 0.02f);
+        in.guard1 = bb_rnd() % 20 != 0;
+        in.guard2 = bb_rnd() % 20 != 0;
+        if (bb_rnd() % 2) {   // a settled body: the record holds the position and speed bytes this call would store
+            for (float& f : in.sq) f = bb_val(false, 0, 1e-5f);
+            for (float& f : in.m48) f = bb_val(false, -1e-3f, 1e-3f);
+            in.p4 = bb_val(false, 0.01f, 1.0f), in.p8 = bb_val(false, 0.01f, 1.0f);
+            const float k1 = 1024.0f * in.p12;
+            uint32_t packed = 0;
+            for (int i = 0; i < 3; i++) packed |= ((uint32_t)(int32_t)(k1 * (float)(double)(float)in.pos[i]) & 1023u) << (10 * i);
+            std::memcpy(in.rec, &packed, 4);
+            for (int i = 0; i < 4; i++) in.rec[4 + i] = (uint8_t)((int32_t)(in.c1[i & 1] * in.m0[i]) + 128 + (int)(bb_rnd() % 7 == 0 ? bb_rnd() % 9 : 0) - (bb_rnd() % 7 == 0 ? 4 : 0));
+            if (bb_rnd() % 2) in.rec[11] = (uint8_t)((bb_rnd() % 30) * 4);
+            if (bb_rnd() % 2) in.rec[10] = (uint8_t)(((bb_rnd() % 64) << 2) | 3);
+        }
+        math::DeactOut a, b;
+        std::memset(&a, 0x5a, sizeof a), std::memset(&b, 0x5a, sizeof b);
+        math::DeactDecline wa, wb;
+        const bool ra = math::deact_check(in, a, wa), rb = math::deact_check_twin(in, b, wb);
+        total++;
+        if (ra != rb || (ra && (std::memcmp(a.rec, b.rec, 16) != 0 || a.stored != b.stored || a.result != b.result))) {
+            if (++mism < 6) std::printf("deact differs from the twin: round %d answers %d %d why %d %d result %x %x stored %x %x\n", round, ra, rb, (int)wa, (int)wb, a.result, b.result, a.stored, b.stored);
+        }
+        if (rb) {
+            answered++;
+            if (b.stored & 1) heavy++;
+            if (b.stored & (1u << 8)) accum++;
+            if (b.result) results++;
+            if (b.rec[11] == 0) moved++;
+            if (b.rec[10] == 0) zero_exit++;
+            if (b.stored & 1 && b.rec[11] != 0) still++;
+        }
+    }
+    std::printf("deact/twin: %d inputs, answered %d, differences %d; position stored %d, moved %d, still-reset %d, accumulator %d, resets %d, true %d\n",
+                total, answered, mism, heavy, moved, still, accum, zero_exit, results);
+    CHECK(mism == 0 && answered > 40000 && heavy > 5000 && accum > 5000 && results > 500);
 }
 
 int main() {
@@ -3001,6 +3331,7 @@ int main() {
     shape_blocks_match_scalar();
     shape_boxes_match_the_register_twin();
     swept_transform_matches_the_twin();
+    deact_matches_the_twin();
     body_box_inline();
     motion_step_still();
     motion_step_moving();
@@ -3013,6 +3344,7 @@ int main() {
     cloth_stretch();
     cloth_range();
     cloth_box();
+    cloth_capsule();
     vector_blocks();
     motion_fast_matches_the_step();
     sub_step_matches_the_registers();

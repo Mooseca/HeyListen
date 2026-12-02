@@ -102,6 +102,9 @@ static void LeaveCriticalSection(CRITICAL_SECTION *cs) { cs->depth--; }
 static void rx_nvn_submit_q(const uint64_t *h, int n, uint64_t q) { (void)h, (void)n, (void)q; replays++, replays_with_core += core; }
 static void rx_nvn_submit(const uint64_t *h, int n) { (void)h, (void)n; replays++, replays_with_core += core; }
 
+static int call_ref_on(void) { return 0; }
+static uint64_t expand_for_submit(uint64_t h) { return h; }
+
 @FLUSH@
 
 @SUBMIT@

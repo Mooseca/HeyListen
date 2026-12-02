@@ -52,6 +52,23 @@ typedef struct {
     int decline;
 } hl_math_body_plan;
 int hl_math_body_box(const hl_guest_host *host, const hl_math_body_args *a, hl_math_body_plan *plan);
+/* 0x81830268, the deactivation check (hl/math/Deact.h; physics-loops.md 35), with its arguments as guest addresses read
+   through host->ptr: rec = x0 (16 bytes), motion = x1, params = x2, prev = x3, sq = x4, global = the physics module's
+   global object. Nothing is written to the game: plan holds the record as the function leaves it, which of its bytes the
+   function stores (bit i: byte i) and its result. Returns 1, or 0 with the reason in plan->decline
+   (hl::math::DeactDecline: 1 a value outside the rules, 2 a static of the guest not initialised, 3 a saturating narrow).
+   scalar 1: the named-scalar twin answers instead (A/B runs). */
+typedef struct {
+    uint64_t rec, motion, params, prev, sq, global;
+    int scalar;
+} hl_math_deact_args;
+typedef struct {
+    uint8_t rec[16];
+    uint16_t stored;
+    uint32_t result;
+    int decline;
+} hl_math_deact_plan;
+int hl_math_deact(const hl_guest_host *host, const hl_math_deact_args *a, hl_math_deact_plan *plan);
 /* 1: hl_math_body_box answers through the scalar function only (hl::math::body_box_update_scalar: every operation tested one
    at a time), the fast path's twin and the exact one; 0 (the default): the block form. For A/B runs. */
 void hl_math_set_body_scalar(int on);
@@ -188,6 +205,29 @@ typedef struct {
     const void *global;
 } hl_math_range;
 int hl_math_cloth_range(const hl_math_range *r, const hl_math_exact *ex);
+
+/* 0x81b8c000's capsule contact (hl/math/Capsule.h CapsuleArgs): the candidates' index list (count entries), the two
+   float arrays and the particle data (16 bytes a particle), the particles and their previous positions (changed in
+   place), the capsule's end points a and b, radius, one over the squared length, the friction's factor, the collidable's
+   pivot, velocity and spin (float4 each), global the physics module's global object (its float4 at +0x60, the clamp, and
+   at +0x270, the bias), fz the guest's flush-to-zero. Returns 0 when answered, else why it was declined (1: the list is not
+   ascending, 2: a value outside the rules); nothing is written then. hl_math_capsule_ends: the end points from the
+   record's float4s at +0x20, +0x30, +0x40, +0x50 under the transform's float4s at +0x20 and +0x30 (1: done, 0: declined) */
+typedef struct {
+    int32_t count;
+    const void *list, *first, *second, *data;
+    void *particles, *previous;
+    float a[4], b[4];
+    float radius, inv_l2, factor;
+    float pivot[4], vel[4], spin[4];
+    const void *global;
+    int fz;
+} hl_math_capsule;
+int hl_math_cloth_capsule(const hl_math_capsule *c);
+int hl_math_capsule_ends(const void *record20, const void *transform20, int fz, float *a, float *b);
+/* one over the capsule's squared length as the guest's helper 0x81b50724 makes it from the end points a and b (1, or 0:
+   declined) */
+int hl_math_capsule_frame(const float *a, const float *b, int fz, float *inv_l2);
 
 /* 0x81c88940's loop, one pass of a cloth's stretch link constraints (hl/math/Cloth.h), k the stiffness; returns as above */
 int hl_math_cloth_stretch(int32_t count, void *particles, const void *constraints, float k, const hl_math_exact *ex);

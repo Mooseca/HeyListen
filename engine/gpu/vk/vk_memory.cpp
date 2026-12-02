@@ -5772,6 +5772,10 @@ WbGuardPool* wbl_guard_pool(const Pool& p, bool make) {   // (pools_mu held)
 }
 /// (pools_mu held) the pages [first, last) of p, just put off: no access from now on
 void wbl_guard_arm(Pool& p, uint64_t first, uint64_t last) {
+    {   // (HOS_GUEST_LARGE: large pages cannot be reprotected by 4 KB; as a refused VirtualProtect below: the pages are not guarded)
+        static const auto overlap = (int (*)(uint64_t, uint64_t))(void*)GetProcAddress(GetModuleHandleA(nullptr), "hos_gl_overlap");
+        if (overlap && last > first && overlap(p.lo + (first << kPageShift), p.lo + (last << kPageShift))) return;
+    }
     WbGuardPool* gp = last > first ? wbl_guard_pool(p, true) : nullptr;
     if (!gp) return;
     std::atomic<uint64_t>* bits = gp->bits.load(std::memory_order_relaxed);
