@@ -2494,3 +2494,5 @@ call, 485 of them the helper's. What is left is mostly a fixed cost of about 1,2
 helper's arithmetic, the plan's setup, and the timers' own atomic counters under HL_MATH_TIME), which is why the small calls
 gain least; once that is taken away the leaf costs about 170 to 200 ticks a candidate against about 1,150 translated (the calls of 32 candidates and more, most of them groups of sixteen).
 **Native by default** (`validated = 1`): exact on 2.13 M calls and 0.27 of the translation's ticks.
+
+**Defaults** (build jb4c, no environment variable: `capsule native` in the first `hl math:` line, every other validated unit native too): the four scenes with their saves, 100 s each, maps confirmed (Market_Child, KakarikoVillage_Child, KokiriForest_Child, HyruleField_Child), no crash, steady fps 96.5 / 143.3 / 136.1 / 136.4 (Market, Kakariko, Kokiri village, Hyrule Field; a rate that this PC's other games and the sampler's habits move: not a verdict). The pictures of these runs were not taken (the run wrapper did not honour `RX_VK_SHOTS`); what vouches for the arithmetic is the replay check above, not a picture.
