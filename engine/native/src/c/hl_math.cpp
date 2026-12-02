@@ -11,6 +11,7 @@
 #include "hl/bridge/MathBridge.h"
 #include "hl/math/Bounds.h"
 #include "hl/math/Cloth.h"
+#include "hl/math/Deact.h"
 #include "hl/math/Exact.h"
 #include "hl/math/MotionStep.h"
 #include "hl/math/Solver.h"
@@ -64,6 +65,55 @@ extern "C" int hl_math_model_sphere(const hl_guest_host* host, uint64_t bounds, 
 namespace {
 volatile int body_scalar_on = 0;
 }
+extern "C" int hl_math_deact(const hl_guest_host* host, const hl_math_deact_args* a, hl_math_deact_plan* plan) {
+    auto at = [host](uint64_t guest) { return static_cast<const uint8_t*>(host->ptr(host->user, guest)); };
+    math::DeactIn in;
+    std::memcpy(in.rec, at(a->rec), 16);
+    const uint8_t* m = at(a->motion);
+    std::memcpy(in.m0, m, 16);
+    std::memcpy(in.pos, m + 16, 24);
+    std::memcpy(in.m40, m + 40, 16);
+    std::memcpy(in.m48, m + 48, 16);
+    const uint8_t* p = at(a->params);
+    std::memcpy(&in.p4, p + 4, 4);
+    std::memcpy(&in.p8, p + 8, 4);
+    std::memcpy(&in.p12, p + 12, 4);
+    std::memcpy(&in.p16, p + 16, 2);
+    std::memcpy(&in.p18, p + 18, 2);
+    in.p20 = p[20], in.p21 = p[21], in.p22 = p[22], in.p23 = p[23], in.p24 = p[24];
+    std::memcpy(in.prev, at(a->prev), 16);
+    std::memcpy(in.sq, at(a->sq), 8);
+    const uint8_t* g = at(a->global);
+    std::memcpy(in.g96, g + 96, 8);
+    std::memcpy(in.g336, g + 336, 8);
+    // the guest's constant index vector, and the two function-local statics (a guard byte and a value, each reached through
+    // a pointer in the module's table); read where the guest reads them, never held here
+    static const uint64_t kIndex = 0x83e41000ull + 416, kStatics = 0x84cc1000ull;
+    std::memcpy(in.idx, at(kIndex), 16);
+    auto stat = [&](uint64_t guard_slot, uint64_t value_slot, float out_v[2]) {
+        uint64_t ga, va;
+        std::memcpy(&ga, at(kStatics + guard_slot), 8);
+        std::memcpy(&va, at(kStatics + value_slot), 8);
+        if (!ga || !va || !(*at(ga) & 1)) return false;
+        std::memcpy(out_v, at(va), 8);
+        return true;
+    };
+    in.guard1 = stat(792, 800, in.c1);
+    in.guard2 = stat(808, 816, in.c2);
+    math::DeactOut out;
+    math::DeactDecline why;
+    const bool ok = a->scalar ? math::deact_check_twin(in, out, why) : math::deact_check(in, out, why);
+    if (!ok) {
+        plan->decline = (int)why;
+        return 0;
+    }
+    std::memcpy(plan->rec, out.rec, 16);
+    plan->stored = out.stored;
+    plan->result = out.result;
+    plan->decline = 0;
+    return 1;
+}
+
 extern "C" void hl_math_set_body_scalar(int on) { body_scalar_on = on; }
 
 extern "C" int hl_math_body_box(const hl_guest_host* host, const hl_math_body_args* a, hl_math_body_plan* plan) {
