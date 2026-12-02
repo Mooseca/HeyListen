@@ -159,7 +159,7 @@ def no_throttle(handle=None):
         pass
 
 def HOT_ORDER():
-    p = os.path.join(kit.WORK, "hot_order.txt")
+    p = os.environ.get("RX_HOT_ORDER") or os.path.join(kit.WORK, "hot_order.txt")   # (GAMECPU1: RX_HOT_ORDER=<file>: another order file)
     if not os.path.exists(p) or os.environ.get("RX_NO_ORDER"):
         return []
     if LINUX:
@@ -174,7 +174,7 @@ def HOT_ORDER():
 # hos_guestpages.c and hos_memsplit.c are Windows-only) is exported as nothing and still not found, as before
 HOST_EXPORTS = ("hos_posix_*", "hos_jt_mark_ext",
                 "hos_gpu_live_pools", "hos_gpu_write_live", "hos_gran_take", "hos_lag_sub", "hos_lag_frames", "hos_lag_counts",
-                "hos_mem_tag", "hos_mem_untag", "hos_gp_hold", "hos_gp_dropped_in", "hos_pool_trap_release", "hos_noaccess_import",
+                "hos_mem_tag", "hos_mem_untag", "hos_gp_hold", "hos_gl_overlap", "hos_gp_dropped_in", "hos_pool_trap_release", "hos_noaccess_import",
                 "hos_noaccess_unimport", "hos_mirror_held", "hos_drop_spill_bytes", "hos_hostsplit_totals", "hos_ledger_pages")
 HOST_LIBS = ["-lpthread", "-ldl", "-lm"] if LINUX else \
     ["-lwinhttp", "-lws2_32", "-luser32", "-lwinmm", "-ladvapi32", "-lole32", "-lshell32", "-lgdi32", "-ldbghelp"]
@@ -818,6 +818,12 @@ def main():
     # (HeyListen, sprint 5) RX_HOT_FLAGS=<flags, space separated>: more compiler flags for the hot pieces alone (a measurement:
     # a tuning target, inlining thresholds); they are in the objects' keys like the others
     hot_fl = hot_fl + os.environ.get("RX_HOT_FLAGS", "").split()
+    # (GAMECPU1) RX_HOT_CAPTURE=<n> (default 100000; 5000 is the old limit): how many uses of the context pointer the optimiser follows
+    # before it gives up that the pointer is not captured. The hot pieces' biggest functions use it 10,000 to 64,000 times: past the
+    # limit every store to guest memory ends the guest registers' lives in them (loads of the context a function had 2,134, 328
+    # without that). Compile time only: the same code, exact. docs/native-engine/game-cpu.md
+    _cap = "-capture-tracking-max-uses-to-explore=" + os.environ.get("RX_HOT_CAPTURE", "100000").strip()
+    hot_fl = [_cap if f.startswith("-capture-tracking-max-uses-to-explore=") else f for f in hot_fl]
     # (hookshot) RX_PGO=gen: code_hot.c counts its branches (host/pgo_rt.c writes them; -O1 builds much sooner, and the counters are
     # placed before the optimiser, so a profile from it fits the -O2 build). RX_PGO=<merged .prof>: built with that profile
     if PGO == "gen":

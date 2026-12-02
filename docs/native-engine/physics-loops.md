@@ -2386,3 +2386,113 @@ The declined calls of u3 were mostly the swept cast: a body whose record has fla
 **Replay check** (`HL_MATH_CHECK=1`, 100 s of play, build pl8, maps confirmed): castle-move Kakariko 26,522 / 30,662 compared, kokiri-idle 15,335 / 15,821, hyrule-walk 55,366 / 64,417, market-spin 76,149 / 90,795 (per thread, last report): **0 mismatches** in every scene; saves: 28 files, 0 differences before and after every run.
 
 **Cost** (Market, `HL_MATH_TIME`, 3 runs a side interleaved, u3's ticks a call over all its calls): translated cast (`HL_MATH_SWEPT_CAST=0`) 5,282 / 5,565 / 4,999 (median 5,282; cast declines 389 to 446 on the last report of a thread, the translated calls 832 to 1,423 a run at 89,000 to 132,000 ticks each); native 5,377 / 4,383 / 4,252 (median 4,383, no cast declines): 0.83, exact. Native by default; `HL_MATH_SWEPT_CAST=0` gives it back to the translation.
+
+## 35. The collide step's solver leaf `0x81b8c000` for a capsule (unit `capsule`, stream JOBS4)
+
+`0x81b8c000` is what collide and solve (`0x81b5a3c0`, 16.4) calls once per collidable that has candidates: x0 the
+collidable's 176-byte record R, x1 the candidate list (16-bit particle indices, ascending: the scan makes them in
+particle order), x2 and x3 the two float arrays the caller filled (the +8 and the +12 floats of each candidate's 16-byte
+record in the particle data), x4 the simulation S (+0x18 its data, +0x20 and +0x30 the particles and their previous
+positions, 16 bytes each, the fourth lane a quiet NaN), w5 the collidable's kind byte, s0 a factor. Its translation costs
+about 14,300 ticks a call (game-cpu.md, sixth session). The kind byte takes one of three bodies; **only kind 0 has ever
+been seen** (1.0 million calls a run, none of 1 or 2), and kind 0 is a **capsule**: a segment with a radius. This section
+describes what kind 0 does, as the instructions of the image read; the native form is `hl/math/Capsule.h`.
+
+### 35.1 What it does
+
+*The set-up (every kind).* Two of the record's points are put through the collidable's transform (R +0x98: its columns at
++0x20 and +0x30 and a float at +0x50): with the record's four vectors r20, r30, r40, r50 and the transform's columns
+t20, t30, the two ends are `r50 + (r40 t20.z + (r20 t20.x + r30 t20.y))` and the same with t30 (twelve vector
+operations). The helper `0x81b50724` is called with them and the transform's float: it builds, in a 0x58-byte block on the
+caller's frame, the segment's two ends (at +0x20 and +0x30), the radius (+0x50) and one over the squared length of the
+segment (+0x54); it calls nothing and the translation keeps calling it.
+
+*One candidate, as a particle p moves.* Let A and B be the two ends, d = B - A, r the radius, k = 1 / |d|^2. The point of the
+segment nearest to p is c = A + d t with t = ((d_x (p-A)_x + d_y (p-A)_y) + d_z (p-A)_z) k kept in [0, 1]; the distance is
+|p - c|, from the squared length by the reciprocal square root (the estimate refined by two steps) times the squared
+length. The particle penetrates when distance - r - w1 is below zero, w1 the candidate's +8 float. It then moves to the
+surface point's side: with n = (p - c) / |p - c| and s = c + n r, p moves along n by w1 - n.(p - s) (to w1 above the surface);
+the surface point s has a velocity vel + spin x (s - pivot) (R +0x70, +0x80, +0x50), and the particle's previous position q
+takes the friction: rel = (p' - q) - velocity * factor, its part along n taken away, and q' = q + w2 * that part (w2 the +12
+float). So a particle pushed out of the capsule slides: the previous position follows the tangential motion.
+
+*The two ways the loop runs.* The candidates are taken **sixteen at a time** while 16 remain (four groups of four, with the
+arithmetic of the four across the lanes of a vector: the clamp of t is FMAX with zero then FMIN with the physics globals'
+float4 at +0x60 lane by lane, and the squared distance is biased by the float4 at +0x270 before its reciprocal square root);
+the n mod 16 that remain are taken **one at a time** (t clamped to one then to zero by compares, no bias). Both read
+the two floats from the arrays (the groups) or from the particle data (the rest): the same numbers. The groups compute every
+lane's distance before anything is written; each hit is then handled by one of 15 unrolled routines chosen by the group's
+hit mask. **What the groups do with two hits or more is not what the single path does**: the second hit's friction is added to
+the *first* hit's previous position (after the first's own) and the second hit's previous position is left as it was;
+the third and fourth hits are handled as alone. (Found by running the instruction stream on synthetic data, all 55 masks of
+the four groups agree; the single path and the first hit alone are as the specification above.) Whether the game's own code
+means this or not, the native form does what the translation does.
+
+### 35.2 The native form
+
+`hl::math::capsule_apply` (`engine/native/src/math/Capsule.cpp`), the arithmetic on `Block` operations in the guest's order,
+the groups four candidates across the lanes (the dot products and the squared lengths transposed so one block operation
+serves four), one candidate at a time for the rest, the fourth lane's NaN carried as the other cloth kernels carry it. The
+particles and previous positions are written after every candidate was done (a plan), so a call that must be declined writes
+nothing. Declined (the translation then runs): a list that is not strictly ascending (no particle twice: the groups read
+before they write), a block whose mask is not empty (a non-finite value, a subnormal under FZ, a squared length that is not a
+positive normal in any lane of a group, since the guest's FRSQRTE runs on all sixteen lanes and raises flags there).
+
+The driver (`hl_math.c`, `cap_go`, in the gate of `0x81b8c000`): declined before anything is written for another kind, a
+count outside 1 to 65535, an FPCR with a bit but FZ; the twelve operations native (`hl_math_capsule_ends`), the helper's
+arithmetic native too (`hl_math_capsule_frame`: build jb4a called `0x81b50724` from the guest's frame, 485 ticks a call, and
+had the same results; the block it fills on the caller's frame is read by nothing else, and the translated helper
+runs for the declined calls), then the kernel on the pushed-out candidates. FPSR: IXC is set, as the translation does on any
+inexact operation (the check compares it).
+
+### 35.3 The check, the cost
+
+**Check** (`HL_MATH_CHECK=1 HL_MATH_UNITS=capsule`: the native pass runs on the entry state, the candidates' particles and
+previous positions are put back, the translation runs for real, both are compared with the FPSR; build jb4b, the four scenes
+with their saves, `map:` lines confirmed, runs of 100 s; the last report of each run):
+
+| scene (map) | calls | compared | mismatches | FPSR differs | declined |
+|---|---:|---:|---:|---:|---:|
+| Kakariko (castle-move, kakariko-village: KakarikoVillage_Child) | 345,382 | 345,380 | 0 | 0 | 1 (a value outside the rules) |
+| Kokiri village (kokiri-idle, kokiri-village: KokiriForest_Child) | 286,627 | 286,624 | 0 | 0 | 0 |
+| Hyrule Field (hyrule-walk, hyrule-field: HyruleField_Child) | 483,831 | 483,830 | 0 | 0 | 0 |
+| Market (market-spin, market-mid: Market_Child) | 1,011,681 | 1,011,677 | 0 | 0 | 0 |
+
+2.13 million calls, **0 mismatches**, kind 0 every time (no call of another kind), no call declined for its count, its list or
+its FPCR. (Build jb4a, which ran the frame and the helper as the translation does, gave the same: Market 459,932 calls,
+Kakariko 407,480, Hyrule Field 397,715, 0 mismatches; its Kokiri run did not start: the slot's executable was busy.)
+Offline, the instruction stream itself was run on synthetic cases by a small interpreter of the subset (local tools, not in
+the repository) against the native kernel: 3,000 cases of 1 to 70 candidates (the groups of 16 and the rest, nonuniform
+clamp and bias, fourth lanes NaN or not, particles on the segment's ends), 38,000 hits, 0 differences; the hit masks of the
+four groups were enumerated (35.1).
+
+**Candidates a call** (HL_MATH_TIME, Market, translated, 1.01 M calls, mean 11.5): n 1 to 3: 319,801 calls; 4 to 7: 250,690;
+8 to 11: 142,941; 12 to 15: 80,270 (**78 % of the calls have n < 16**); 16 to 31: 127,764; 32 to 47: 49,183; 48 to 63: 25,042; 64
+to 127: 16,553; 128 and more: none. Translated ticks a call by bucket: 2,921 / 4,950 / 7,988 / 12,791 / 27,946 / 56,738 /
+69,166 / 82,289; **the calls with n >= 16 hold 69 % of the ticks**: a tail-only native form (n < 16) would have covered 31 % of
+the time; both paths are native here.
+
+**Cost** (HL_MATH_TIME=1, Market, build jb4b, three runs a side interleaved A B A B A B on one slot lease; ticks a call of the
+kernel's leaf 0x81b8c000 kind 0, native side including the driver, the transform and the helper):
+
+| candidates a call (calls a run) | translated, ticks a call | native, ticks a call | ratio |
+|---|---:|---:|---:|
+| 1 to 3 (320,000) | 2,909 | 1,664 | 0.57 |
+| 4 to 7 (256,000) | 5,127 | 2,342 | 0.46 |
+| 8 to 11 (155,000) | 8,347 | 3,767 | 0.45 |
+| 12 to 15 (84,000) | 11,605 | 4,598 | 0.40 |
+| 16 to 31 (124,000) | 27,350 | 5,729 | 0.21 |
+| 32 to 47 (50,000) | 57,284 | 8,870 | 0.155 |
+| 48 to 63 (25,000) | 68,211 | 11,184 | 0.164 |
+| 64 to 127 (17,000) | 81,080 | 13,154 | 0.162 |
+| **all, kind 0 (1.03 M calls, 11.4 to 11.5 candidates a call)** | **13,412** (13,406 .. 13,417) | **3,660** (3,628 .. 3,673) | **0.273** |
+
+Median of three runs a side (the spread inside a side is under 1.4 %); the whole mode 0 call of collide and solve, with this leaf native
+or translated: 11,895 against 4,857 ticks a call (0.41). Build jb4a, whose driver called the translated helper from a frame of its
+own and saved the registers around it, read 13,568 against 4,324 (0.319): doing the helper's arithmetic natively saved 660 ticks a
+call, 485 of them the helper's. What is left is mostly a fixed cost of about 1,200 ticks a call (the gate, the transform, the
+helper's arithmetic, the plan's setup, and the timers' own atomic counters under HL_MATH_TIME), which is why the small calls
+gain least; once that is taken away the leaf costs about 170 to 200 ticks a candidate against about 1,150 translated (the calls of 32 candidates and more, most of them groups of sixteen).
+**Native by default** (`validated = 1`): exact on 2.13 M calls and 0.27 of the translation's ticks.
+
+**Defaults** (build jb4c, no environment variable: `capsule native` in the first `hl math:` line, every other validated unit native too): the four scenes with their saves, 100 s each, maps confirmed (Market_Child, KakarikoVillage_Child, KokiriForest_Child, HyruleField_Child), no crash, steady fps 96.5 / 143.3 / 136.1 / 136.4 (Market, Kakariko, Kokiri village, Hyrule Field; a rate that this PC's other games and the sampler's habits move: not a verdict). The pictures of these runs were not taken (the run wrapper did not honour `RX_VK_SHOTS`); what vouches for the arithmetic is the replay check above, not a picture.

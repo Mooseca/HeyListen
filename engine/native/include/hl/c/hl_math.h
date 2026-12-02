@@ -189,6 +189,29 @@ typedef struct {
 } hl_math_range;
 int hl_math_cloth_range(const hl_math_range *r, const hl_math_exact *ex);
 
+/* 0x81b8c000's capsule contact (hl/math/Capsule.h CapsuleArgs): the candidates' index list (count entries), the two
+   float arrays and the particle data (16 bytes a particle), the particles and their previous positions (changed in
+   place), the capsule's end points a and b, radius, one over the squared length, the friction's factor, the collidable's
+   pivot, velocity and spin (float4 each), global the physics module's global object (its float4 at +0x60, the clamp, and
+   at +0x270, the bias), fz the guest's flush-to-zero. Returns 0 when answered, else why it was declined (1: the list is not
+   ascending, 2: a value outside the rules); nothing is written then. hl_math_capsule_ends: the end points from the
+   record's float4s at +0x20, +0x30, +0x40, +0x50 under the transform's float4s at +0x20 and +0x30 (1: done, 0: declined) */
+typedef struct {
+    int32_t count;
+    const void *list, *first, *second, *data;
+    void *particles, *previous;
+    float a[4], b[4];
+    float radius, inv_l2, factor;
+    float pivot[4], vel[4], spin[4];
+    const void *global;
+    int fz;
+} hl_math_capsule;
+int hl_math_cloth_capsule(const hl_math_capsule *c);
+int hl_math_capsule_ends(const void *record20, const void *transform20, int fz, float *a, float *b);
+/* one over the capsule's squared length as the guest's helper 0x81b50724 makes it from the end points a and b (1, or 0:
+   declined) */
+int hl_math_capsule_frame(const float *a, const float *b, int fz, float *inv_l2);
+
 /* 0x81c88940's loop, one pass of a cloth's stretch link constraints (hl/math/Cloth.h), k the stiffness; returns as above */
 int hl_math_cloth_stretch(int32_t count, void *particles, const void *constraints, float k, const hl_math_exact *ex);
 
