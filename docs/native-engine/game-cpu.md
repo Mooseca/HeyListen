@@ -106,3 +106,11 @@ job set the time: 12 jobs of 0x800b3ce0 in parallel, then the player's alone wit
 of executor time). The jobs are not serialised by a lock the samples show (`mutex_lock` 0.3 %). More parallelism needs the game's own job
 graph split (the cloth worlds, the player's job) or a stage overlapped with the next, which changes what the game computes in an order the game did not
 write: not attempted.
+
+## State at the end of the first session
+
+- Builds: `gc1a` (the three cuts) and `gc0a` (control: the same tree with the old hot list, old order and `RX_HOT_CAPTURE=5000`), both on this PC, about 20 and 13 minutes. Gate lines of the two mkg logs and of the earlier build rf1f are identical (155 lines, 21 functions not gated in all three): no gate hash moved.
+- Run on this PC in the Market (windowed, scripted, `Market_Child` map line): both builds play, 95 fps, no crash. A picture comparison could not be made: headless shots of this scene depend on timing, so frames of two runs differ whatever the build; the exactness rests on the cuts being compile-time and lifter-choice only (the block lift is the one already proven for the hot functions).
+- Tests (`run_all`): only the known failures plus `tests/test_wb_stamp.py` (a `vk_api.h` / `rx_backend.c` member check in files this branch does not touch).
+- Request 01 sent to the 3050 session (A/B gc0a against gc1a, `HOS_SPIN_US=0` third arm, traced rounds); result not read yet.
+- Next step: read `C:\OOT\pc3050s-out\gamecpu\01\RESULT.txt`; if gc1a is not slower, keep the cuts; then the recording copy (row 7) or a profile refresh for the new hot functions (RX_PGO=gen build, Market + Field runs, merge).
