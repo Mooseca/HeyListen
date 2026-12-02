@@ -196,7 +196,7 @@ enum { U2, AFFINE, U1, SPHERE, U3, SIL, SUPPORT, RELXF, BEND, LINK, CLOTHBOX, BE
    (Havok Cloth) over the same four: 431,246 and 946,047 calls compared, no mismatch;
    clothbox over the same four (build ph1g): 829,207 calls, no mismatch; bendlink (build ph2a, Kokiri with the village
    save): no mismatch (physics-loops.md 14.5); range (build ph2c): no mismatch (14.6); stretch (build ph2d, the four corrected scenes): no mismatch
-   (14.7); capsule (build jb4b, the four scenes: 2.13 M calls compared, no mismatch, physics-loops.md 34); subint (build ph4c, the four scenes): 195,181 calls compared, no mismatch (17.4); rows7, tailcopy and defscan (builds ph7c and
+   (14.7); capsule (build jb4b, the four scenes: 2.13 M calls compared, no mismatch, physics-loops.md 35); subint (build ph4c, the four scenes): 195,181 calls compared, no mismatch (17.4); rows7, tailcopy and defscan (builds ph7c and
    ph7e, the four scenes): no mismatch (physics-loops.md 21, 22, 23); tailscan is by construction and off */
 static Unit units[UNITS] = {
     [U2] = {.name = "u2", .guest = 0x81a040bcULL, .validated = 1, .native = u2_native, .out_at = u2_out,
@@ -269,6 +269,7 @@ static _Thread_local int bypass;   /* the check is running the translated functi
    under the gate and counts in "translated". Counts and mean ticks every 10 s with the other counters. One run with the
    units native and one with HL_MATH_UNITS naming none of them give the two sides on the same calls. */
 static int time_on;
+static int swept_cast = 1;    /* HL_MATH_SWEPT_CAST=0: u3 leaves the swept cast (0x817d8c90) to the translation (native since PHYS-L2) */
 static int shape_boxes = 1;   /* HL_MATH_SHAPE_BOXES=0: u3 declines the shapes 0x81a011b0 and 0x818556f0 (native since PHYS-L) */
 static int body_scalar;   /* HL_MATH_BODY_SCALAR=1: u3's every operation tested one at a time (the exact path, the check's twin) */
 static volatile LONG64 t_calls[UNITS][2], t_ticks[UNITS][2];
@@ -355,6 +356,8 @@ __attribute__((constructor)) static void hl_math_switches(void) {
         body_scalar = bs && atoi(bs) == 1;
         const char *sb = getenv("HL_MATH_SHAPE_BOXES");   /* (0: u3 leaves the two shapes that end in 0x80825860 to the translation) */
         shape_boxes = !(sb && atoi(sb) == 0);
+        const char *sw = getenv("HL_MATH_SWEPT_CAST");   /* (0: the swept cast stays with the translation) */
+        swept_cast = !(sw && atoi(sw) == 0);
         hl_math_set_body_scalar(body_scalar);
     }
     if (chosen && !chosen[0]) chosen = NULL;
@@ -632,7 +635,7 @@ static int run_body(Unit *u, Ctx *c) {
     const uint64_t p0 = time_on ? __builtin_ia32_rdtsc() : 0;
     const hl_math_body_args args = {.ctx = c->x[0], .motion = c->x[1], .record = c->x[2], .prev = c->x[3],
                                     .body = c->x[4], .state = c->x[5], .global = G64(BOX_BIAS_PTR),
-                                    .start = VERTEX_START, .shape_kind = shape_kind(u, c->x[4])};
+                                    .start = VERTEX_START, .shape_kind = shape_kind(u, c->x[4]), .swept = swept_cast};
     static _Thread_local hl_math_body_plan plan;
     const uint64_t p1 = time_on ? __builtin_ia32_rdtsc() : 0;
     if (!hl_math_body_box(hl_host(), &args, &plan)) {
@@ -3529,7 +3532,7 @@ static int run_collide(Ctx *c) {
     if (now - was >= 10000000000LL && InterlockedCompareExchange64(&last, now, was) == was) col_time_report();
     return 1;
 }
-/* ---- capsule: 0x81b8c000 for a capsule (kind byte 0), the collide step's solver leaf (physics-loops.md 34) ----
+/* ---- capsule: 0x81b8c000 for a capsule (kind byte 0), the collide step's solver leaf (physics-loops.md 35) ----
    x0 the collidable's 176-byte record R (+0x20 .. +0x5f four float4, +0x50 the pivot, +0x70 its velocity, +0x80 its spin,
    +0x98 its transform), x1 the candidate list (pointer, count), x2 and x3 the two float arrays, x4 the simulation S (+0x18
    its data, +0x20 and +0x30 the particles and their previous positions), w5 the kind byte, s0 the friction's factor. It
@@ -3539,7 +3542,7 @@ static int run_collide(Ctx *c) {
    is written for another kind, a count outside 1 .. 65535, an FPCR with a bit but FZ, a value the kernel gives up on
    (the translation then runs, helper included). The check runs the native pass, puts the rows back, runs the translation
    for real and compares the candidates' particles and previous positions and the FPSR (build jb4a ran the frame and the
-   helper as the translation does, the kernel the same: 0 mismatches, physics-loops.md 34.3). */
+   helper as the translation does, the kernel the same: 0 mismatches, physics-loops.md 35.3). */
 static volatile LONG64 cap_decl[4];   /* [kind, inputs, list order, value] */
 static _Thread_local int b8_bypass;
 static void cap_report(void) {

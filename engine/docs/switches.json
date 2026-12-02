@@ -2,7 +2,7 @@
  "schema": 1,
  "generated_by": "engine/scripts/list_switches.py",
  "scope": "C, C++ and headers under engine/ (engine/tests and vendored trees other than a64-kit excluded) and the Python the builder, the lifter and the scripts run: getenv, std::getenv, _wgetenv, the code's own env helpers and table-driven reads, and os.environ.",
- "count": 1695,
+ "count": 1697,
  "switches": [
   {
    "name": "A64_",
@@ -2452,7 +2452,7 @@
    "files": [
     {
      "path": "host/hl_math.c",
-     "line": 338
+     "line": 339
     }
    ],
    "default": "unset",
@@ -2473,13 +2473,13 @@
    "files": [
     {
      "path": "host/hl_math.c",
-     "line": 354
+     "line": 355
     }
    ],
    "default": "unset",
    "values": "text (`0`, `1` named)",
-   "explanation": "HL_MATH_SHAPE_BOXES=0: u3 declines the shapes 0x81a011b0 and 0x818556f0 (native since PHYS-L) HL_MATH_BODY_SCALAR=1: u3's every operation tested one at a time (the exact path, the check's twin).",
-   "comment": "HL_MATH_SHAPE_BOXES=0: u3 declines the shapes 0x81a011b0 and 0x818556f0 (native since PHYS-L) HL_MATH_BODY_SCALAR=1: u3's every operation tested one at a time (the exact path, the check's twin).",
+   "explanation": "HL_MATH_SWEPT_CAST=0: u3 leaves the swept cast (0x817d8c90) to the translation (native since PHYS-L2) HL_MATH_SHAPE_BOXES=0: u3 declines the shapes 0x81a011b0 and 0x818556f0 (native since PHYS-L) HL_MATH_BODY_SCALAR=1: u3's every operation tested one at a time (the exact path, the check's twin).",
+   "comment": "HL_MATH_SWEPT_CAST=0: u3 leaves the swept cast (0x817d8c90) to the translation (native since PHYS-L2) HL_MATH_SHAPE_BOXES=0: u3 declines the shapes 0x81a011b0 and 0x818556f0 (native since PHYS-L) HL_MATH_BODY_SCALAR=1: u3's every operation tested one at a time (the exact path, the check's twin).",
    "documented_in": null,
    "source": "comment at host/hl_math.c",
    "documented": true,
@@ -2494,7 +2494,7 @@
    "files": [
     {
      "path": "host/hl_math.c",
-     "line": 338
+     "line": 339
     }
    ],
    "default": "unset",
@@ -2515,7 +2515,7 @@
    "files": [
     {
      "path": "host/hl_math.c",
-     "line": 341
+     "line": 342
     }
    ],
    "default": "off (unset)",
@@ -2536,7 +2536,7 @@
    "files": [
     {
      "path": "host/hl_math.c",
-     "line": 344
+     "line": 345
     }
    ],
    "default": "unset",
@@ -2557,7 +2557,7 @@
    "files": [
     {
      "path": "host/hl_math.c",
-     "line": 347
+     "line": 348
     }
    ],
    "default": "unset",
@@ -2578,15 +2578,57 @@
    "files": [
     {
      "path": "host/hl_math.c",
-     "line": 356
+     "line": 357
     }
    ],
    "default": "unset",
    "values": "text (`0`, `1` named)",
-   "explanation": "HL_MATH_SHAPE_BOXES=0: u3 declines the shapes 0x81a011b0 and 0x818556f0 (native since PHYS-L) HL_MATH_BODY_SCALAR=1: u3's every operation tested one at a time (the exact path, the check's twin).",
-   "comment": "HL_MATH_SHAPE_BOXES=0: u3 declines the shapes 0x81a011b0 and 0x818556f0 (native since PHYS-L) HL_MATH_BODY_SCALAR=1: u3's every operation tested one at a time (the exact path, the check's twin).",
+   "explanation": "HL_MATH_SWEPT_CAST=0: u3 leaves the swept cast (0x817d8c90) to the translation (native since PHYS-L2) HL_MATH_SHAPE_BOXES=0: u3 declines the shapes 0x81a011b0 and 0x818556f0 (native since PHYS-L) HL_MATH_BODY_SCALAR=1: u3's every operation tested one at a time (the exact path, the check's twin).",
+   "comment": "HL_MATH_SWEPT_CAST=0: u3 leaves the swept cast (0x817d8c90) to the translation (native since PHYS-L2) HL_MATH_SHAPE_BOXES=0: u3 declines the shapes 0x81a011b0 and 0x818556f0 (native since PHYS-L) HL_MATH_BODY_SCALAR=1: u3's every operation tested one at a time (the exact path, the check's twin).",
    "documented_in": null,
    "source": "comment at host/hl_math.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_MATH_SWEPT_CAST",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_math.c",
+     "line": 359
+    }
+   ],
+   "default": "unset",
+   "values": "text (`0`, `1` named)",
+   "explanation": "HL_MATH_SWEPT_CAST=0: u3 leaves the swept cast (0x817d8c90) to the translation (native since PHYS-L2) HL_MATH_SHAPE_BOXES=0: u3 declines the shapes 0x81a011b0 and 0x818556f0 (native since PHYS-L) HL_MATH_BODY_SCALAR=1: u3's every operation tested one at a time (the exact path, the check's twin).",
+   "comment": "HL_MATH_SWEPT_CAST=0: u3 leaves the swept cast (0x817d8c90) to the translation (native since PHYS-L2) HL_MATH_SHAPE_BOXES=0: u3 declines the shapes 0x81a011b0 and 0x818556f0 (native since PHYS-L) HL_MATH_BODY_SCALAR=1: u3's every operation tested one at a time (the exact path, the check's twin).",
+   "documented_in": null,
+   "source": "comment at host/hl_math.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_MATH_SWEPT_DUMP",
+   "area": "native",
+   "group": "Native engine diagnostics",
+   "audience": "diagnostic",
+   "files": [
+    {
+     "path": "native/src/c/hl_math.cpp",
+     "line": 109
+    }
+   ],
+   "default": "unset",
+   "values": "text",
+   "explanation": "(HL_MATH_SWEPT_DUMP=<file>: the six vectors once into a local file, for the fuzz test).",
+   "comment": "(HL_MATH_SWEPT_DUMP=<file>: the six vectors once into a local file, for the fuzz test).",
+   "documented_in": null,
+   "source": "comment at native/src/c/hl_math.cpp",
    "documented": true,
    "set_via": "In `hookshot_env.txt`, or in the environment.",
    "use": null
@@ -2599,7 +2641,7 @@
    "files": [
     {
      "path": "host/hl_math.c",
-     "line": 352
+     "line": 353
     }
    ],
    "default": "unset",
@@ -2620,12 +2662,12 @@
    "files": [
     {
      "path": "host/hl_math.c",
-     "line": 342
+     "line": 343
     }
    ],
    "default": "unset",
    "values": "text",
-   "explanation": "undocumented: host/hl_math.c:342 reads it as a text value: `chosen = getenv(\"HL_MATH_UNITS\");`. No comment in the source says what it changes.",
+   "explanation": "undocumented: host/hl_math.c:343 reads it as a text value: `chosen = getenv(\"HL_MATH_UNITS\");`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",

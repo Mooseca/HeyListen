@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Sacrappy
 // Additional terms under GNU GPL v3 section 7(b): see ADDITIONAL-TERMS.md
 
-// HeyListen native engine: Havok Cloth's capsule contact (docs/native-engine/physics-loops.md section 34), the arithmetic
+// HeyListen native engine: Havok Cloth's capsule contact (docs/native-engine/physics-loops.md section 35), the arithmetic
 // of the collide step's solver leaf 0x81b8c000 for a collidable that is a capsule, operation for operation in the guest's
 // order under the rules of hl/math/Exact.h (hl/math/Vec.h blocks).
 #ifndef HL_MATH_CAPSULE_H

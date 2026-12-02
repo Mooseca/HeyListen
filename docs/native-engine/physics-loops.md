@@ -2377,7 +2377,17 @@ The translated shape boxes cost about 23,200 to 25,300 ticks each here (11,440 t
 
 So the three callees named in the order hold together about 13 % of a native `sil` call (the deactivation check alone about 7.5 %: 851 lifted lines, about 1,100 ticks, 30 to 34 calls a sil call). **The largest translated cost inside sil is not one of them: it is the 0.6 calls a sil call that u3 declines (the swept cast `0x817d8c90` and values outside the rules), 12 to 13 % of a sil call at 92,000 to 107,000 ticks each**, and the deactivation check comes after it. Not done in this stream: the native deactivation check (a second 850-line function whose reading, kernel, fuzz and check is a unit of its own) and the cast; for the frame: sil is carried by u3 (33 % answered plus 12 % declined), the callees of this section are another 13 %, the rest is the stream records and the motion steps.
 
-## 34. The collide step's solver leaf `0x81b8c000` for a capsule (unit `capsule`, stream JOBS4)
+## 34. u3's swept cast (0x817d8c90), the shape-table half, native (stream PHYS-L2)
+
+The declined calls of u3 were mostly the swept cast: a body whose record has flag 0x20000 and whose linear speed squared exceeds the cast threshold gets, besides its box under the body's transform, the shape's box under a second precise transform (the body moved by the motion's angular and linear step), grown by the same margin and joined to the first. `swept_transform` (`Bounds.cpp`) is the lines of 0x817d8c90 up to its test of the body's flag +140 bit 3, as a lane-register port (one Guard operation per guest operation, in the guest's order): the angular step per lane (the state's +64 lanes times the motion's +120 pair times G +336), the sum of its three squares, the polynomial in it from G +1008, +1024, +1040 and +96, the quaternion built from it, normalised (a square root and a four-lane division), multiplied with the conjugate of the body's orientation through five TBL lookups, the rows of the result (the sequence of 0x80168130) and the position (the state's centre of mass narrowed, plus a TBL-permuted lane vector times the pair, minus the rotated local centre of mass), `lo` zero. The six 16-byte index vectors of the TBL lookups are the game's constants: they are read from guest memory at every call (`hl_math.cpp`) and are not in the tree; `HL_MATH_SWEPT_DUMP=<file>` writes them once to a local file, which the fuzz test reads (`HL_SWEPT_TBL=<file>`). The bit-3-set half (the quantised-extent box) stays with the translation (declined as `cast`), as does a body whose shape is none of the five native boxes. In `BodyBox.cpp` the shape dispatch became a lambda used for both transforms; the join is `up = max(up0, box2.max + margin)`, `dn = min(dn0, box2.min - margin)` with up0 / dn0 the box grown by the margin alone (before the motion's padding).
+
+**Tests.** `math_test.cpp` `swept_transform_matches_the_twin`: 400,000 inputs (a third wild: NaN, infinities, subnormals, zeros) against a scalar twin written as named values (not as registers): 0 differences, 265,707 answered; with the real tables (three quarters of the inputs) the rows are orthonormal on 199,986 unit-quaternion inputs but 2 (a very large step), which also confirms the table assignment. `body_box_fast_matches_scalar` now has the cast on half of its inputs: fast and scalar agree.
+
+**Replay check** (`HL_MATH_CHECK=1`, 100 s of play, build pl8, maps confirmed): castle-move Kakariko 26,522 / 30,662 compared, kokiri-idle 15,335 / 15,821, hyrule-walk 55,366 / 64,417, market-spin 76,149 / 90,795 (per thread, last report): **0 mismatches** in every scene; saves: 28 files, 0 differences before and after every run.
+
+**Cost** (Market, `HL_MATH_TIME`, 3 runs a side interleaved, u3's ticks a call over all its calls): translated cast (`HL_MATH_SWEPT_CAST=0`) 5,282 / 5,565 / 4,999 (median 5,282; cast declines 389 to 446 on the last report of a thread, the translated calls 832 to 1,423 a run at 89,000 to 132,000 ticks each); native 5,377 / 4,383 / 4,252 (median 4,383, no cast declines): 0.83, exact. Native by default; `HL_MATH_SWEPT_CAST=0` gives it back to the translation.
+
+## 35. The collide step's solver leaf `0x81b8c000` for a capsule (unit `capsule`, stream JOBS4)
 
 `0x81b8c000` is what collide and solve (`0x81b5a3c0`, 16.4) calls once per collidable that has candidates: x0 the
 collidable's 176-byte record R, x1 the candidate list (16-bit particle indices, ascending: the scan makes them in
@@ -2388,7 +2398,7 @@ about 14,300 ticks a call (game-cpu.md, sixth session). The kind byte takes one 
 been seen** (1.0 million calls a run, none of 1 or 2), and kind 0 is a **capsule**: a segment with a radius. This section
 describes what kind 0 does, as the instructions of the image read; the native form is `hl/math/Capsule.h`.
 
-### 34.1 What it does
+### 35.1 What it does
 
 *The set-up (every kind).* Two of the record's points are put through the collidable's transform (R +0x98: its columns at
 +0x20 and +0x30 and a float at +0x50): with the record's four vectors r20, r30, r40, r50 and the transform's columns
@@ -2418,7 +2428,7 @@ the third and fourth hits are handled as alone. (Found by running the instructio
 the four groups agree; the single path and the first hit alone are as the specification above.) Whether the game's own code
 means this or not, the native form does what the translation does.
 
-### 34.2 The native form
+### 35.2 The native form
 
 `hl::math::capsule_apply` (`engine/native/src/math/Capsule.cpp`), the arithmetic on `Block` operations in the guest's order,
 the groups four candidates across the lanes (the dot products and the squared lengths transposed so one block operation
@@ -2435,7 +2445,7 @@ had the same results; the block it fills on the caller's frame is read by nothin
 runs for the declined calls), then the kernel on the pushed-out candidates. FPSR: IXC is set, as the translation does on any
 inexact operation (the check compares it).
 
-### 34.3 The check, the cost
+### 35.3 The check, the cost
 
 **Check** (`HL_MATH_CHECK=1 HL_MATH_UNITS=capsule`: the native pass runs on the entry state, the candidates' particles and
 previous positions are put back, the translation runs for real, both are compared with the FPSR; build jb4b, the four scenes
@@ -2454,7 +2464,7 @@ Kakariko 407,480, Hyrule Field 397,715, 0 mismatches; its Kokiri run did not sta
 Offline, the instruction stream itself was run on synthetic cases by a small interpreter of the subset (local tools, not in
 the repository) against the native kernel: 3,000 cases of 1 to 70 candidates (the groups of 16 and the rest, nonuniform
 clamp and bias, fourth lanes NaN or not, particles on the segment's ends), 38,000 hits, 0 differences; the hit masks of the
-four groups were enumerated (34.1).
+four groups were enumerated (35.1).
 
 **Candidates a call** (HL_MATH_TIME, Market, translated, 1.01 M calls, mean 11.5): n 1 to 3: 319,801 calls; 4 to 7: 250,690;
 8 to 11: 142,941; 12 to 15: 80,270 (**78 % of the calls have n < 16**); 16 to 31: 127,764; 32 to 47: 49,183; 48 to 63: 25,042; 64
