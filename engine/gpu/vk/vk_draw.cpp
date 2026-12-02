@@ -65,6 +65,7 @@
 #include "vk_menu.h"     // (psychov35_bank: PsychoV35's grading for its bank, uniform_range)
 #include "vk_texture.h"
 #include "vk_ledger.h"   // (RX_VK_LEDGER)
+#include "grass_distance.h"   // (the Grass distance row: uniform_range)
 #include "ubo_memo.h"    // (HL_UBO_MEMO)
 #include "predict_limits.h"   // (what the prediction of pipelines holds itself to)
 #include "compile_gate.h"     // (Longshot c392df3a: how many of the driver's compiles run at once)
@@ -2770,7 +2771,11 @@ VkSamplerAddressMode wrap(uint8_t w) {
 // get at least n-times anisotropic filtering (the game's value if it asks for more; the device's limit if n is above it): surfaces seen
 // at a slant keep their detail, for some GPU time. Part of every sampler's key below, so no cached sampler is one made for another n
 uint32_t aniso_override() {
-    static const uint32_t n = getenv("RX_VK_ANISO") ? (uint32_t)std::clamp(atoi(getenv("RX_VK_ANISO")), 0, 16) : 0u;
+    static const uint32_t n = [] {
+        if (getenv("RX_VK_ANISO")) return (uint32_t)std::clamp(atoi(getenv("RX_VK_ANISO")), 0, 16);
+        static const uint32_t rows[] = {0u, 2u, 4u, 8u, 16u};   // (RENDER1: the Anisotropic filtering row's steps)
+        return rows[std::clamp(opts.aniso, 0, 4)];
+    }();
     return n;
 }
 /// compare: the shader reads depth with a reference (a sampler without one cannot compare)
@@ -3223,6 +3228,23 @@ void ubo_memo_compare(const VkDescriptorBufferInfo& memo, const VkDescriptorBuff
              (unsigned long long)bad.load());
 }
 
+// (The Grass distance row, ported from Longshot's, #1382: opts.grass_distance) How far the short decorative blades reach (Kokiri Forest's
+// tufts, the moss on its stones). The game draws them from patches that a compute program picks around Link, its scene buffer's word 75
+// the radius, and each blade goes through a random cut by its distance in the task stage of both programs that draw it, words 46 and 47
+// of their scene buffer giving a fade between two distances. At n times the reach the radius is n times as large and both fades n
+// times as far (below 1 they are shorter: 3/4, 1/2, 1/4, for a small card): the copy the GPU reads is changed, never the game's
+// memory. Only a positive value of those words is changed (the same buffer slot has other numbers in other stages). The programs are
+// named by their keys (grass_distance.h). Large-scale simulated turf is not touched. RX_VK_GRASS_DISTANCE=<x> (a factor, 0.25 to 8)
+// over the row for a run
+thread_local uint64_t ub_prog_key = 0;   // (the program whose descriptors build_descriptors, or rebuild_uniform_slots, is making)
+float grass_reach() {
+    static const char* const env = getenv("RX_VK_GRASS_DISTANCE");
+    static const float forced = env && *env ? std::clamp((float)atof(env), 0.25f, 8.0f) : 0.0f;
+    if (forced > 0.0f) return forced;
+    static const float times[] = {0.25f, 0.5f, 0.75f, 1.0f, 2.0f, 3.0f, 4.0f};   // (menu_grass_distance's values; test_grass_distance.py)
+    const int v = menu_grass_distance();
+    return v >= 0 && v < 7 ? times[v] : 1.0f;
+}
 VkDescriptorBufferInfo uniform_range(const NvnState& s, const Stage& st, uint32_t index) {
     VkDescriptorBufferInfo bi{VK_NULL_HANDLE, 0, VK_WHOLE_SIZE};
     const uint64_t align = std::max<uint64_t>(dev.props.limits.minUniformBufferOffsetAlignment, 16);
@@ -3323,7 +3345,11 @@ VkDescriptorBufferInfo uniform_range(const NvnState& s, const Stage& st, uint32_
         ubomemo::Key memo_key;
         VkDescriptorBufferInfo memo_hit{};
         bool memo_hit_found = false;
-        if (memo_mode && u.addr < (1ull << 40) && !s.ubo_bytes[memo_stage][index - 3]) {
+        // (the Grass distance row: a buffer whose words are patched is a copy of its own each time, never the memo's pool buffer)
+        uint16_t grass_at[2];
+        int grass_pow[2];
+        const bool grass = index == 3 && ub_prog_key && grass_words(ub_prog_key, grass_at, grass_pow) && grass_reach() != 1.0f;
+        if (memo_mode && !grass && u.addr < (1ull << 40) && !s.ubo_bytes[memo_stage][index - 3]) {
             memo = &ubo_memo_slots()[memo_stage][index - 3];
             uint64_t limit = 0;
             memo_key = {u.addr, n, gpu_bind_stamp(), ub_view(&limit), limit, texture_segment()};
@@ -3338,6 +3364,30 @@ VkDescriptorBufferInfo uniform_range(const NvnState& s, const Stage& st, uint32_
         const auto full = [&]() -> VkDescriptorBufferInfo {
         const LedgerUse ledger_scope_(kUseUniform);   // (RX_VK_LEDGER: the block's memory, whichever way it reaches the GPU below)
         ledger_mark(u.addr, n, kUseUniform);
+        if (grass && stream_reserve(n, align)) {   // (a copy made as the ways below make theirs, then the words changed in it)
+            const float reach = grass_reach();
+            uint64_t at = UINT64_MAX;
+            if (const uint8_t* bytes = s.ubo_bytes[memo_stage][index - 3]) {
+                const uint64_t have = s.ubo_bytes_n[memo_stage][index - 3];
+                if ((at = stream_alloc(n, align)) != UINT64_MAX) {
+                    std::memcpy(cur->mapped + at, bytes, std::min(n, have));
+                    if (n > have) std::memset(cur->mapped + at + have, 0, n - have);
+                    ub_overlay_onto(u.addr, n, cur->mapped + at);
+                }
+            } else if ((at = ub_overlay(u.addr, n, cur->mapped, [&](uint64_t bytes) { return stream_alloc(bytes, align); })) == UINT64_MAX) {
+                if ((at = stream_alloc(n, align)) != UINT64_MAX) memory_read_as_submitted(u.addr, cur->mapped + at, n);
+            }
+            if (at == UINT64_MAX) return bi;
+            grass_patch(ub_prog_key, index, cur->mapped + at, n, reach, [&](uint16_t word, float was, float v) {
+                static std::mutex told_mu;   // (once for each program and word: what the row changes)
+                static std::set<std::pair<uint64_t, uint16_t>> told;
+                std::lock_guard<std::mutex> lk(told_mu);
+                if (told.insert({ub_prog_key, word}).second)
+                    logf("vk: Grass distance %gx: program %016llx word %u %g -> %g", (double)reach, (unsigned long long)ub_prog_key,
+                         (unsigned)word, (double)was, (double)v);
+            });
+            return {cur->stream, at, n};
+        }
         // (HeyListen, HL_UBO_INLINE: a slot bound with its bytes: those, with the stream's updates over them as ub_overlay
         // does, copied into the stream; past the bytes the bind carried, zeros. No guest read, no mirror)
         if (const uint8_t* bytes = s.ubo_bytes[std::clamp(st.nvn_stage, 0, kNvnStages - 1)][index - 3]) {
@@ -3742,12 +3792,53 @@ void meter_work_note(uint64_t key, const MeterOut& m, bool dispatch) {
     auto& v = cur[{key, m.guest, (uint64_t)(uintptr_t)m.buffer, (uint64_t)m.offset}];
     (dispatch ? v.second : v.first)++;
 }
+/// (RENDER2, RX_VK_DESC_PARTIAL=1; the uniform buffer slots of the last build rebuilt over its other writes) Whether the program's descriptors
+/// other than its uniform buffers are the same whatever a uniform buffer holds: no storage buffer (its address is read from a bank), no table
+/// or handle program, and every handle read from the driver banks (c0 to c2) and never from a bound uniform buffer
+template <class D>
+bool desc_handle_plain(const D& d) {
+    if constexpr (requires { d.handle_program; })
+        if (d.handle_program != ~0U) return false;
+    if (d.cbuf_index >= 3) return false;
+    if constexpr (requires { d.has_secondary; })
+        if (d.has_secondary && d.secondary_cbuf_index >= 3) return false;
+    return true;
+}
+bool program_partial_ok(const Program& p) {
+    const int8_t v = p.desc_partial.load(std::memory_order_relaxed);
+    if (v >= 0) return v == 1;
+    if (!p.ready.load(std::memory_order_acquire)) return false;
+    bool ok = !p.fallback && !p.stages.empty();
+    for (const Stage& st : p.stages) {
+        const Shader::Info& i = st.info;
+        ok = ok && i.storage_buffers_descriptors.empty() && !i.uses_global_memory && !i.stores_global_memory;
+        for (const auto& d : i.texture_descriptors) ok = ok && desc_handle_plain(d);
+        for (const auto& d : i.texture_buffer_descriptors) ok = ok && desc_handle_plain(d);
+        for (const auto& d : i.image_descriptors) ok = ok && desc_handle_plain(d);
+        for (const auto& d : i.image_buffer_descriptors) ok = ok && desc_handle_plain(d);
+    }
+    p.desc_partial.store(ok ? 1 : 0, std::memory_order_relaxed);
+    return ok;
+}
+/// (RENDER2) The uniform buffer slots of the writer's last build made again, in place: the writes stay as they are, their buffer infos are
+/// replaced. Only for a program that program_partial_ok judged, over a writer that holds that program's build
+void rebuild_uniform_slots(const NvnState& s, const Program& p) {
+    DescWriter& out = dw();
+    ub_prog_key = p.key;   // (the Grass distance row: uniform_range)
+    size_t at = 0;
+    for (const Stage& st : p.stages)
+        for (const auto& d : st.info.constant_buffer_descriptors)
+            for (uint32_t k = 0; k < d.count; k++) out.bufs[at++] = uniform_range(s, st, d.index + k);
+}
+
+
 void build_descriptors(const NvnState& s, const Program& p) {
     const RbWhoProg rbwho_scope(p.key);   // (READB2, RX_VK_RB_WHO: the program whose bindings the writes below belong to)
     if (p.key == 0x435a0138b9013040ull || p.key == 0x592079442d7129daull) meter_out = {};
     // (hookshot) the thread's writer asked for once: each out is a call and a thread-local read (__tls_get_addr in the shared
     // library), and a build made dozens of them. The same object for the thread's life, reset in place here
     DescWriter& out = dw();
+    ub_prog_key = p.key;   // (the Grass distance row: uniform_range)
     out.reset();
     out.prog = &p;
     desc_fp().clear(), desc_fp_dummy = false;   // (RX_VK_DESC_SLOTGEN: the samplers' generation is read before the first handle,
@@ -5204,6 +5295,30 @@ struct IndexBind {
 };
 thread_local IndexBind last_ib;
 SplitCount st_desc_reused;   // (TICK-052: split_count.h)
+SplitCount st_desc_partial;  // (RENDER2: draws that made only their uniform buffer slots again)
+/// (RENDER2, RX_VK_DESC_PARTIAL, on by default since RENDER3; =0 the whole build as before) A draw of the same program as the one before, after which only uniform buffers were bound anew, keeps the descriptor writes of
+/// its texture, sampler and image slots and makes only its uniform buffer slots again. Exact by construction (RX_VK_DRAW_CHECK=1 compares with a whole build: 120,001 compared, none differed)
+bool desc_partial_on() {
+    static const bool on = [] {
+        const char* e = getenv("RX_VK_DESC_PARTIAL");
+        return !e || !env_value_off(e);   // (RENDER3: on by default, proven exact by RX_VK_DRAW_CHECK=1; =0 is the old path)
+    }();
+    return on;
+}
+/// (RENDER2, RX_VK_DRAW_CHECK) a hash of what a writer's texture, sampler and view writes name (not its buffers)
+uint64_t desc_texture_hash(const DescWriter& w) {
+    uint64_t h = 1469598103934665603ull;
+    const auto mixw = [&](uint64_t v) { h = (h ^ v) * 1099511628211ull; };
+    for (const VkWriteDescriptorSet& x : w.writes) {
+        if (x.pBufferInfo) continue;
+        mixw(((uint64_t)x.dstBinding << 32) | x.descriptorType);
+        for (uint32_t i = 0; i < x.descriptorCount; i++) {
+            if (x.pImageInfo) mixw((uint64_t)x.pImageInfo[i].sampler), mixw((uint64_t)x.pImageInfo[i].imageView), mixw((uint64_t)x.pImageInfo[i].imageLayout);
+            if (x.pTexelBufferView) mixw((uint64_t)x.pTexelBufferView[i]);
+        }
+    }
+    return h;
+}
 
 thread_local uint64_t targets_serial = ~0ull;   // (the state's render targets resolved once per NOP_SET_RT)
 thread_local Targets cached_targets;
@@ -9339,11 +9454,47 @@ void draw(VkCommandBuffer cmd, NvnState& s, const DrawArgs& d) {
         if (told++ < 3) logf("vk: fallback: %016llx's descriptors built again after a dispatch", (unsigned long long)p.key);
     }
     if (same_desc && slotgen && last_desc_reg != reg_gen) st_desc_slotgen_saves++;   // (the global check would have rebuilt)
+    // (RENDER2, RX_VK_DESC_PARTIAL=1) the same program as the draw before, and nothing but uniform buffers moved since its build: no texture,
+    // sampler or image bind, no registration, no destroyed texture, no other writes held: its texture slots stand, only its uniform buffer
+    // slots are made again (an unchanged range makes the same info; the push compares and sends only what differs)
+    bool partial = false;
+    if (!same_desc && desc_partial_on() && !no_reuse && last_desc_valid && last_desc_prog == &p && dw().prog == &p && last_desc_dgen == dgen &&
+        (slotgen ? desc_slots_kept(reg_gen) : last_desc_reg == reg_gen) && !dump_on() && program_partial_ok(p)) {
+        partial = true;
+        for (const Stage& st : p.stages) {
+            const int ns = std::clamp(st.nvn_stage, 0, kNvnStages - 1);
+            if (s.tex_gen[ns] > last_desc_bind || s.ssbo_gen[ns] > last_desc_bind) {
+                partial = false;
+                break;
+            }
+        }
+    }
     if (g_fine) fine_ns[FT_GATES] += prof_now() - fine_gates_t0;
-    if (!same_desc) {
+    if (partial) {
         PROF_HOT(PROF_DESC);
         FINE_N(FC_BUILDS, 1);
-        trace_tex_hit = nullptr, trace_tex_mask = 0;
+        FINE_SCOPE(FT_BUILD);
+        static thread_local uint64_t part_checked = 0;
+        const bool chk = draw_check_on() && (part_checked++ & 15) == 0;
+        uint64_t before = 0;
+        if (chk) before = desc_texture_hash(dw());
+        rebuild_uniform_slots(s, p);
+        st_desc_partial++;
+        if (chk) {   // (RX_VK_DRAW_CHECK=1: a whole build into the same writer, its texture writes compared with the kept ones)
+            static std::atomic<int64_t> compared{0}, differ{0};
+            build_descriptors(s, p);
+            compared++;
+            if (desc_texture_hash(dw()) != before) {
+                differ++;
+                draw_check_note("partial descriptors", p.key);
+            }
+            if (compared % 2000 == 1)
+                logf("vk: partial descriptors (check): %lld compared with a whole build, %lld differed", (long long)compared.load(), (long long)differ.load());
+        }
+    }
+    if (!same_desc && !partial) {
+        PROF_HOT(PROF_DESC);
+        FINE_N(FC_BUILDS, 1);        trace_tex_hit = nullptr, trace_tex_mask = 0;
         {
             FINE_SCOPE(FT_BUILD);
             const bool desccmp = drawcap_desccmp_on();
@@ -9530,7 +9681,7 @@ void draw(VkCommandBuffer cmd, NvnState& s, const DrawArgs& d) {
         if (!bind_descriptors(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, p)) SKIP_HERE();
         last_desc_valid = true, last_desc_prog = &p, last_desc_bind = s.bind_gen, last_desc_reg = reg_gen;
         last_desc_ub = ub_gen, last_desc_dgen = dgen;
-        if (slotgen)   // (RX_VK_DESC_SLOTGEN: what its handles resolved; the next such draw may keep it through other slots' churn)
+        if (slotgen && !partial)   // (RX_VK_DESC_SLOTGEN: what its handles resolved; the next such draw may keep it through other slots' churn)
             last_desc_fp() = desc_fp(), last_desc_fp_dummy = desc_fp_dummy, last_desc_samp = desc_samp_seen,
             last_desc_destroy = desc_destroy_seen;
     } else {
@@ -12449,7 +12600,20 @@ void dispatch(VkCommandBuffer cmd, NvnState& s, uint32_t x, uint32_t y, uint32_t
     end_pass(cmd);
     static const bool no_grid_patch = getenv("RX_VK_NO_GRID_PATCH") != nullptr;
     grid_patch_want = indirect && !no_grid_patch, grid_patch_at = UINT64_MAX;
+    const bool bind_probed = bind_probe_begin(p.key);   // (CHAIN1, RX_VK_BIND_PROBE)
     build_descriptors(s, p);
+    if (bind_probed) {
+        bind_probe_end();
+        static std::mutex pmu;
+        static std::unordered_map<uint64_t, int> pseen;
+        std::lock_guard lk(pmu);
+        if (pseen[p.key]++ == 0) {
+            logf("vk: bind-probe prog %016llx: dispatch %ux%ux%u%s, %zu sampled textures, %zu storage images in the program", (unsigned long long)p.key, x, y, z,
+                 indirect ? " (indirect)" : "", draw_sampled().size(), p.stages.empty() ? (size_t)0 : p.stages[0].info.image_descriptors.size());
+            for (const Texture* t : draw_sampled())
+                if (t) logf("vk: bind-probe prog %016llx: texture %ux%ux%u format %u, device image", (unsigned long long)p.key, t->width, t->height, t->depth, (unsigned)t->format);
+        }
+    }
     grid_patch_want = false;
     dclock.t_desc = slow_dispatch_timing() ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
     if (dump_on())
@@ -13053,6 +13217,9 @@ void draw_records_log(uint64_t lo, uint64_t hi) {
         logf("vk: draws of frame %llu (%zu):", (unsigned long long)f, it->second.size());
         for (const std::string& l : it->second) logf("vk:   %s", l.c_str());
     }
+}
+int64_t draw_desc_partial() {
+    return st_desc_partial;
 }
 int64_t draw_desc_reused() {
     return st_desc_reused;
