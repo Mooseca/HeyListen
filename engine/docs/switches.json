@@ -2,7 +2,7 @@
  "schema": 1,
  "generated_by": "engine/scripts/list_switches.py",
  "scope": "C, C++ and headers under engine/ (engine/tests and vendored trees other than a64-kit excluded) and the Python the builder, the lifter and the scripts run: getenv, std::getenv, _wgetenv, the code's own env helpers and table-driven reads, and os.environ.",
- "count": 1669,
+ "count": 1671,
  "switches": [
   {
    "name": "A64_",
@@ -4959,12 +4959,12 @@
    "files": [
     {
      "path": "nx2/build.py",
-     "line": 1047
+     "line": 1053
     }
    ],
    "default": "off (unset)",
    "values": "on or off (0, false, off, no and empty are off)",
-   "explanation": "undocumented: nx2/build.py:1047 reads it as an on/off switch: `GATE = None if os.environ.get(\"HOOKSHOT_MEM_GATE\") == \"0\" else MemoryGate()`. No comment in the source says what it changes.",
+   "explanation": "undocumented: nx2/build.py:1053 reads it as an on/off switch: `GATE = None if os.environ.get(\"HOOKSHOT_MEM_GATE\") == \"0\" else MemoryGate()`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -5321,12 +5321,12 @@
    "files": [
     {
      "path": "nx2/build.py",
-     "line": 1126
+     "line": 1132
     }
    ],
    "default": "",
    "values": "text",
-   "explanation": "undocumented: nx2/build.py:1126 reads it as a text value: `sdl = os.environ.get(\"HOOKSHOT_SDL2\", \"\") # (libSDL2-2.0.so.0 beside it, when the AppImage brings one)`. No comment in the source says what it changes.",
+   "explanation": "undocumented: nx2/build.py:1132 reads it as a text value: `sdl = os.environ.get(\"HOOKSHOT_SDL2\", \"\") # (libSDL2-2.0.so.0 beside it, when the AppImage brings one)`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -5471,7 +5471,7 @@
    "files": [
     {
      "path": "nx2/build.py",
-     "line": 1049
+     "line": 1055
     },
     {
      "path": "nx2/make_game.py",
@@ -5480,7 +5480,7 @@
    ],
    "default": "unset",
    "values": "text",
-   "explanation": "undocumented: nx2/build.py:1049 reads it as a text value: `counted, expected, pending = os.environ.get(\"HOOKSHOT_TIMES\"), {}, []`. No comment in the source says what it changes.",
+   "explanation": "undocumented: nx2/build.py:1055 reads it as a text value: `counted, expected, pending = os.environ.get(\"HOOKSHOT_TIMES\"), {}, []`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -5595,7 +5595,7 @@
    "files": [
     {
      "path": "nx2/build.py",
-     "line": 918
+     "line": 924
     },
     {
      "path": "nx2/make_game.py",
@@ -5608,7 +5608,7 @@
    ],
    "default": "",
    "values": "text",
-   "explanation": "undocumented: nx2/build.py:918 reads it as a text value: `vk_prebuilt = os.environ.get(\"HOOKSHOT_VK_PREBUILT\", \"\")`. No comment in the source says what it changes.",
+   "explanation": "undocumented: nx2/build.py:924 reads it as a text value: `vk_prebuilt = os.environ.get(\"HOOKSHOT_VK_PREBUILT\", \"\")`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -13962,6 +13962,27 @@
    "use": null
   },
   {
+   "name": "RX_HOT_CAPTURE",
+   "area": "build",
+   "group": "Build behaviour and paths",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "nx2/build.py",
+     "line": 825
+    }
+   ],
+   "default": "100000",
+   "values": "a whole number",
+   "explanation": "undocumented: nx2/build.py:825 reads it as a number: `_cap = \"-capture-tracking-max-uses-to-explore=\" + os.environ.get(\"RX_HOT_CAPTURE\", \"100000\").strip()`. No comment in the source says what it changes.",
+   "comment": null,
+   "documented_in": null,
+   "source": "undocumented",
+   "documented": false,
+   "set_via": "In the build's environment (the builder or the command line), before the build runs.",
+   "use": null
+  },
+  {
    "name": "RX_HOT_FLAGS",
    "area": "build",
    "group": "Build behaviour and paths",
@@ -13996,6 +14017,27 @@
    "default": "O2",
    "values": "text (`1` named)",
    "explanation": "undocumented: nx2/build.py:817 reads it as a text value: `hot_fl = [(\"-\" + os.environ.get(\"RX_HOT_OPT\", \"O2\")) if f == \"-\" + a.opt else f for f in fl]`. No comment in the source says what it changes.",
+   "comment": null,
+   "documented_in": null,
+   "source": "undocumented",
+   "documented": false,
+   "set_via": "In the build's environment (the builder or the command line), before the build runs.",
+   "use": null
+  },
+  {
+   "name": "RX_HOT_ORDER",
+   "area": "build",
+   "group": "Build behaviour and paths",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "nx2/build.py",
+     "line": 162
+    }
+   ],
+   "default": "unset",
+   "values": "text",
+   "explanation": "undocumented: nx2/build.py:162 reads it as a path: `p = os.environ.get(\"RX_HOT_ORDER\") or os.path.join(kit.WORK, \"hot_order.txt\") # (GAMECPU1: RX_HOT_ORDER=<file>: anoth...`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -16169,11 +16211,11 @@
    "files": [
     {
      "path": "nx2/build.py",
-     "line": 945
+     "line": 951
     },
     {
      "path": "nx2/build.py",
-     "line": 1138
+     "line": 1144
     }
    ],
    "default": "off (unset)",
@@ -28575,7 +28617,7 @@
     },
     {
      "path": "nx2/build.py",
-     "line": 1033
+     "line": 1039
     }
    ],
    "default": "off (unset)",
