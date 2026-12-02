@@ -19,10 +19,24 @@ namespace hl::bridge {
 
 class JobLen {
 public:
-    static bool on() {
-        static const bool v = [] {
+    /// HL_JOB_LPT: bit 0 the dependents a finished job readies are pushed longest first, bit 1 a job pushed whose runs have
+    /// been long (HL_JOB_LPT_US, default 250 us) goes into its level's A ring, taken before the jobs waiting in the B ring.
+    static unsigned mode() {
+        static const unsigned v = [] {
             const char* e = std::getenv("HL_JOB_LPT");
-            return e && std::atoi(e) != 0;
+            return e ? (unsigned)std::atoi(e) & 3u : 0u;
+        }();
+        return v;
+    }
+    static bool on() { return mode() != 0; }
+    static bool sort_dependents() { return (mode() & 1u) != 0; }
+    static bool promote() { return (mode() & 2u) != 0; }
+    /// The length (ns) from which a pushed job is promoted.
+    static uint32_t promote_ns() {
+        static const uint32_t v = [] {
+            const char* e = std::getenv("HL_JOB_LPT_US");
+            const int us = e ? std::atoi(e) : 250;
+            return (uint32_t)(us > 0 ? us : 250) * 1000u;
         }();
         return v;
     }

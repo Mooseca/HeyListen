@@ -289,6 +289,17 @@ void Dispatcher::push(GuestThread as, GuestAddr s_at, GuestAddr job) {
     int index = 3;   // (level 1 B)
     if (ld(&s->levels[2].b.cells) && (uint16_t)ld(&j->level) == 0) index = 5;
     else if (ld(&s->levels[0].b.cells) && ld(&j->level) == -2) index = 1;
+    const GuestAddr object = ld(&j->object) & ~(GuestAddr)1;
+    runtime_.job_mark(object, 0, s_at, 2);   // (the job trace: made ready now)
+    if (JobLen::promote() && (ld(&j->runners) & 0x7f) == 1 && ld(&j->lane) == kAnyLane && JobLen::predict(object) >= JobLen::promote_ns()) {
+        // (HL_JOB_LPT bit 1: a long job, one runner, any executor: its level's A ring, which every context looks at before the B ring.
+        // The take from an A ring runs a one-runner job as the B ring's take does; the lane test it skips is the one just made.)
+        if (ring_push(as, ring_at(s_at, index - 1), job)) {
+            stats_.readied.fetch_add(1, std::memory_order_relaxed);
+            stats_.promoted.fetch_add(1, std::memory_order_relaxed);
+            return;
+        }
+    }
     if (ring_push(as, ring_at(s_at, index), job)) stats_.readied.fetch_add(1, std::memory_order_relaxed);
     else stats_.full.fetch_add(1, std::memory_order_relaxed);
 }
@@ -340,7 +351,7 @@ void Dispatcher::finish(GuestThread as, GuestAddr s_at, GuestAddr job) {
     // Complete (0x8004ac28): each dependent waits for one job fewer; those that wait for none are pushed.
     stats_.completes.fetch_add(1, std::memory_order_relaxed);
     const GuestAddr list = job + offsetof(guest::Job, dep_node);
-    if (JobLen::on()) {   // (HL_JOB_LPT: the dependents made ready now are pushed longest first)
+    if (JobLen::sort_dependents()) {   // (HL_JOB_LPT: the dependents made ready now are pushed longest first)
         GuestAddr ready[64];
         uint32_t len[64];
         unsigned n = 0;
@@ -431,12 +442,12 @@ int Dispatcher::report(char* out, size_t cap) const {
                           "dispatch %s: stages %llu (translated %llu; through the gate %llu, let through %llu); pops A %llu B %llu, "
                           "handed %llu, runs %llu (from pops %llu), finishes %llu, completes %llu, readied %llu (hook %llu), "
                           "forwards %llu, drops %llu, requeues %llu, full %llu; sleeps %llu, polls %llu, wakes %llu, address "
-                          "waits %llu, stage ends %llu",
+                          "waits %llu, stage ends %llu, promoted %llu",
                           options_.native ? "native" : "translated", v(s.stages), v(s.translated), v(s.gated), v(s.bypassed),
                           v(s.pops_a), v(s.pops_b),
                           v(s.handed), v(s.runs), v(s.runs_from_pops), v(s.finishes), v(s.completes), v(s.readied),
                           v(s.hook_pushes), v(s.forwards), v(s.drops), v(s.requeues), v(s.full), v(s.sleeps), v(s.polls),
-                          v(s.wakes), v(s.waits), v(s.stage_ends));
+                          v(s.wakes), v(s.waits), v(s.stage_ends), v(s.promoted));
     if (n < 0) return 0;
     if ((size_t)n >= cap) return (int)cap - 1;
     if (!options_.check) return n;

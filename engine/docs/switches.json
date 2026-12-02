@@ -2,7 +2,7 @@
  "schema": 1,
  "generated_by": "engine/scripts/list_switches.py",
  "scope": "C, C++ and headers under engine/ (engine/tests and vendored trees other than a64-kit excluded) and the Python the builder, the lifter and the scripts run: getenv, std::getenv, _wgetenv, the code's own env helpers and table-driven reads, and os.environ.",
- "count": 1691,
+ "count": 1692,
  "switches": [
   {
    "name": "A64_",
@@ -2259,13 +2259,34 @@
    "files": [
     {
      "path": "native/src/bridge/JobLen.h",
-     "line": 24
+     "line": 26
     }
    ],
    "default": "unset",
    "values": "text",
-   "explanation": "HeyListen native engine: how long each job object took the last times it ran (CHAIN1, HL_JOB_LPT). A frame's jobs are the same objects every frame, and their lengths are stable (the player's actor job 1.4 ms next to 250 us ones; four cloth worlds of 1 to 2 ms next to jobs of 10 us). When a finished job makes several dependents ready at once, the order they are pushed in is the order they are taken in: running the longest first (the classic list-scheduling rule) lets them end together instead of leaving the longest alone at the end. Nothing is read from the game here: a table keyed by the job's object address, filled by the native dispatch loop's own clock.",
-   "comment": "HeyListen native engine: how long each job object took the last times it ran (CHAIN1, HL_JOB_LPT). A frame's jobs are the same objects every frame, and their lengths are stable (the player's actor job 1.4 ms next to 250 us ones; four cloth worlds of 1 to 2 ms next to jobs of 10 us). When a finished job makes several dependents ready at once, the order they are pushed in is the order they are taken in: running the longest first (the classic list-scheduling rule) lets them end together instead of leaving the longest alone at the end. Nothing is read from the game here: a table keyed by the job's object address, filled by the native dispatch loop's own clock.",
+   "explanation": "HL_JOB_LPT: bit 0 the dependents a finished job readies are pushed longest first, bit 1 a job pushed whose runs have been long (HL_JOB_LPT_US, default 250 us) goes into its level's A ring, taken before the jobs waiting in the B ring.",
+   "comment": "HL_JOB_LPT: bit 0 the dependents a finished job readies are pushed longest first, bit 1 a job pushed whose runs have been long (HL_JOB_LPT_US, default 250 us) goes into its level's A ring, taken before the jobs waiting in the B ring.",
+   "documented_in": null,
+   "source": "comment at native/src/bridge/JobLen.h",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_JOB_LPT_US",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "native/src/bridge/JobLen.h",
+     "line": 37
+    }
+   ],
+   "default": "unset",
+   "values": "text",
+   "explanation": "HL_JOB_LPT: bit 0 the dependents a finished job readies are pushed longest first, bit 1 a job pushed whose runs have been long (HL_JOB_LPT_US, default 250 us) goes into its level's A ring, taken before the jobs waiting in the B ring.",
+   "comment": "HL_JOB_LPT: bit 0 the dependents a finished job readies are pushed longest first, bit 1 a job pushed whose runs have been long (HL_JOB_LPT_US, default 250 us) goes into its level's A ring, taken before the jobs waiting in the B ring.",
    "documented_in": null,
    "source": "comment at native/src/bridge/JobLen.h",
    "documented": true,
