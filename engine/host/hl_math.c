@@ -262,7 +262,7 @@ static _Thread_local int bypass;   /* the check is running the translated functi
    under the gate and counts in "translated". Counts and mean ticks every 10 s with the other counters. One run with the
    units native and one with HL_MATH_UNITS naming none of them give the two sides on the same calls. */
 static int time_on;
-static int deact_mode = 1;    /* HL_MATH_DEACT=0: sil calls the deactivation check 0x81830268 translated; 2: its named-scalar twin answers (native since PHYS-L3) */
+static int deact_mode = 0;    /* HL_MATH_DEACT=1: sil answers the deactivation check 0x81830268 natively (exact, checked, but not cheaper than the translation on the laptop: off by default); 2: its named-scalar twin answers (PHYS-L3) */
 static int swept_cast = 1;    /* HL_MATH_SWEPT_CAST=0: u3 leaves the swept cast (0x817d8c90) to the translation (native since PHYS-L2) */
 static int shape_boxes = 1;   /* HL_MATH_SHAPE_BOXES=0: u3 declines the shapes 0x81a011b0 and 0x818556f0 (native since PHYS-L) */
 static int body_scalar;   /* HL_MATH_BODY_SCALAR=1: u3's every operation tested one at a time (the exact path, the check's twin) */
@@ -350,8 +350,8 @@ __attribute__((constructor)) static void hl_math_switches(void) {
         body_scalar = bs && atoi(bs) == 1;
         const char *sb = getenv("HL_MATH_SHAPE_BOXES");   /* (0: u3 leaves the two shapes that end in 0x80825860 to the translation) */
         shape_boxes = !(sb && atoi(sb) == 0);
-        const char *dm = getenv("HL_MATH_DEACT");   /* (0: the deactivation check stays with the translation; 2: the scalar twin) */
-        deact_mode = dm ? atoi(dm) : 1;
+        const char *dm = getenv("HL_MATH_DEACT");   /* (1: native; 2: the scalar twin; default 0: the translation) */
+        deact_mode = dm ? atoi(dm) : 0;
         const char *sw = getenv("HL_MATH_SWEPT_CAST");   /* (0: the swept cast stays with the translation) */
         swept_cast = !(sw && atoi(sw) == 0);
         hl_math_set_body_scalar(body_scalar);
