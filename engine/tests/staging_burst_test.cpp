@@ -58,6 +58,13 @@ struct MemKindScope { explicit MemKindScope(MemKind) {} };
 std::atomic<uint64_t> st_arena_makes{0};
 std::atomic<int64_t> st_arena_make_ns{0};
 
+// (staging()'s RX_VK_STAGING_HOST placement: no small device-local host-visible heap here, so every arena is made as before)
+uint64_t bar_heap_size() { return 0; }
+bool bar_heap_fits(uint64_t) { return true; }
+bool create_buffer_host(uint64_t n, VkBufferUsageFlags u, VkBuffer& b, VmaAllocation& a, void** map) { return create_buffer(n, u, true, b, a, map); }
+// (texture_frame's: the small heap is not over its budget; the give-back loop reads it)
+bool bar_over = false;
+
 /* ACTUAL */
 
 constexpr uint64_t MB = 1ull << 20;
