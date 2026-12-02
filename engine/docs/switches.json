@@ -2452,7 +2452,7 @@
    "files": [
     {
      "path": "host/hl_math.c",
-     "line": 340
+     "line": 343
     }
    ],
    "default": "unset",
@@ -2473,7 +2473,7 @@
    "files": [
     {
      "path": "host/hl_math.c",
-     "line": 356
+     "line": 359
     }
    ],
    "default": "unset",
@@ -2494,7 +2494,7 @@
    "files": [
     {
      "path": "host/hl_math.c",
-     "line": 340
+     "line": 343
     }
    ],
    "default": "unset",
@@ -2515,7 +2515,7 @@
    "files": [
     {
      "path": "host/hl_math.c",
-     "line": 360
+     "line": 363
     }
    ],
    "default": "unset",
@@ -2536,7 +2536,7 @@
    "files": [
     {
      "path": "host/hl_math.c",
-     "line": 343
+     "line": 346
     }
    ],
    "default": "off (unset)",
@@ -2557,7 +2557,7 @@
    "files": [
     {
      "path": "host/hl_math.c",
-     "line": 346
+     "line": 349
     }
    ],
    "default": "unset",
@@ -2578,7 +2578,7 @@
    "files": [
     {
      "path": "host/hl_math.c",
-     "line": 349
+     "line": 352
     }
    ],
    "default": "unset",
@@ -2599,7 +2599,7 @@
    "files": [
     {
      "path": "host/hl_math.c",
-     "line": 358
+     "line": 361
     }
    ],
    "default": "unset",
@@ -2620,7 +2620,7 @@
    "files": [
     {
      "path": "host/hl_math.c",
-     "line": 362
+     "line": 365
     }
    ],
    "default": "unset",
@@ -2641,7 +2641,7 @@
    "files": [
     {
      "path": "native/src/c/hl_math.cpp",
-     "line": 159
+     "line": 160
     }
    ],
    "default": "unset",
@@ -2662,7 +2662,7 @@
    "files": [
     {
      "path": "host/hl_math.c",
-     "line": 354
+     "line": 357
     }
    ],
    "default": "unset",
@@ -2683,12 +2683,12 @@
    "files": [
     {
      "path": "host/hl_math.c",
-     "line": 344
+     "line": 347
     }
    ],
    "default": "unset",
    "values": "text",
-   "explanation": "undocumented: host/hl_math.c:344 reads it as a text value: `chosen = getenv(\"HL_MATH_UNITS\");`. No comment in the source says what it changes.",
+   "explanation": "undocumented: host/hl_math.c:347 reads it as a text value: `chosen = getenv(\"HL_MATH_UNITS\");`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
