@@ -1680,49 +1680,115 @@ void compute_note(uint64_t key) {
 // (hookshot_pipeline_states_shipped.bin, nx2/make_game.py: work/pipeline_states.bin), builds them before the game and not in
 // play. Only hashes, formats and state: the stages themselves come from the player's own game (hookshot_shaders.bin) ----
 constexpr char kStateMagic[8] = {'H', 'K', 'S', 'T', 'A', 'T', 'E', '1'};
-struct StateRec {
-    uint64_t code[4];        // the stages' code keys: vertex (mesh), fragment, task, the header-only stage (0: none)
-    uint64_t variant;        // the program's (its answers about the textures)
-    uint32_t mesh, topo, n, samples, depth_format, has_depth;
-    uint32_t color_format[8];
-    uint8_t color_types[8];  // (Shader::AttributeType of each target: what the fragment outputs are translated for)
-    uint64_t blend[8];       // (nvn_blend_st)
-    uint32_t vattr[16], nvattr;   // (nvn_va_st: the vertex attributes' formats)
-    uint32_t stride[16], divisor[16];
+constexpr char kStateMagic2[8] = {'H', 'K', 'S', 'T', 'A', 'T', 'E', '2'};
+// What both versions of a record start with (388 bytes: nx2/pipeline_states.py has the layout)
+#define HK_STATE_CORE                                                                                                    \
+    uint64_t code[4];        /* the stages' code keys: vertex (mesh), fragment, task, the header-only stage (0: none) */  \
+    uint64_t variant;        /* the program's (its answers about the textures) */                                        \
+    uint32_t mesh, topo, n, samples, depth_format, has_depth;                                                            \
+    uint32_t color_format[8];                                                                                            \
+    uint8_t color_types[8];  /* (Shader::AttributeType of each target: what the fragment outputs are translated for) */  \
+    uint64_t blend[8];       /* (nvn_blend_st) */                                                                        \
+    uint32_t vattr[16], nvattr; /* (nvn_va_st: the vertex attributes' formats) */                                        \
+    uint32_t stride[16], divisor[16];                                                                                    \
     uint32_t blend_en, chmask, poly_mode, depth_clamp, a2c, pad;
-    // the program variant's texture answers: by descriptor (Program::answers: stage << 28 | descriptor << 12 | image << 8 | type), and
-    // as the translation asked them (Program::questions); a variant with more is noted without them, and made in play
+/// Version 1 (file "HKSTATE1", 528 bytes): the variant's texture answers by descriptor (Program::answers: stage << 28 | descriptor << 12
+/// | image << 8 | type), 24 at most, and as the translation asked them (Program::questions), 32 at most; a variant with more is noted
+/// without them. Read for as long as lists of this version are about; never written
+struct StateRecV1 {
+    HK_STATE_CORE
     uint32_t nanswers, nquestions;
     uint32_t answers[24];
     uint8_t questions[32];
 };
-static_assert(sizeof(StateRec) == 528 && std::is_trivially_copyable_v<StateRec>, "the state list's record is a file format");
+/// Version 2 (file "HKSTATE2", 696 bytes): the same 388 bytes, then the answers' TYPES in the order the translation lists them
+/// (Program::answers: the descriptor of each follows from the translation, which the start makes again), 128 at most, and the questions,
+/// 96 at most
+struct StateRecV2 {
+    HK_STATE_CORE
+    uint32_t nanswers, nquestions;
+    uint32_t reserved;       // (1: a version 1 record carried over: its answers, as many as it kept, are the first of the variant's)
+    uint32_t nptr;
+    uint32_t ptr[16];        // (Program::ptr_words: the constant buffer words the translation found to be pointers)
+    uint8_t answers[128];
+    uint8_t questions[96];
+    uint8_t tail_pad[4];
+};
+static_assert(sizeof(StateRecV1) == 528 && offsetof(StateRecV1, nanswers) == 388 && std::is_trivially_copyable_v<StateRecV1>, "a file format");
+static_assert(sizeof(StateRecV2) == 696 && offsetof(StateRecV2, nanswers) == 388 && std::is_trivially_copyable_v<StateRecV2>, "a file format");
+/// A record in memory, of either version
+struct StateRec {
+    HK_STATE_CORE
+    uint32_t nanswers, nquestions;
+    uint32_t answers[24];    // (version 1: by descriptor)
+    uint8_t questions[96];
+    uint8_t order[128];      // (version 2: the types in the translation's order)
+    uint32_t v2;
+    uint32_t nptr, ptr[16];  // (version 2: the pointer words)
+};
+static_assert(offsetof(StateRec, nanswers) == 388 && std::is_trivially_copyable_v<StateRec>, "the records' common part");
+constexpr size_t kStateCore = 388;
 std::string state_list_path(const char* name) {
     char exe[MAX_PATH];
     const DWORD n = game_module_path(exe, MAX_PATH);
     std::string dir(exe, n);
     return dir.substr(0, dir.find_last_of("\\/") + 1) + name;
 }
+/// (of the common part only: a record is the same pipeline whatever version it is kept in; the answers follow from the variant)
 uint64_t state_hash(const StateRec& r) {
     uint64_t h = 0xCBF29CE484222325ull;
     const uint8_t* b = (const uint8_t*)&r;
-    for (size_t i = 0; i < sizeof r; i++) h = (h ^ b[i]) * 1099511628211ull;
+    for (size_t i = 0; i < kStateCore; i++) h = (h ^ b[i]) * 1099511628211ull;
     return h;
 }
-/// The records of a state list (none when it is not one)
-std::vector<StateRec> state_list_read(const std::string& path) {
+StateRecV2 state_v2_of(const StateRec& r) {
+    StateRecV2 o{};
+    std::memcpy(&o, &r, kStateCore);
+    o.nanswers = r.nanswers, o.nquestions = r.nquestions, o.reserved = r.v2 ? 0 : 1;   // (1: carried from version 1)
+    o.nptr = r.nptr;
+    std::memcpy(o.ptr, r.ptr, sizeof o.ptr);
+    if (r.v2) std::memcpy(o.answers, r.order, r.nanswers);
+    else
+        for (uint32_t k = 0; k < r.nanswers && k < 128; k++) o.answers[k] = (uint8_t)(r.answers[k] & 0xFF);   // (kept in the translation's order)
+    std::memcpy(o.questions, r.questions, r.nquestions);
+    return o;
+}
+/// The records of a state list, of either version (none when it is not one). *version: 1 or 2 (0: not a list)
+std::vector<StateRec> state_list_read(const std::string& path, int* version = nullptr) {
     std::vector<StateRec> out;
+    if (version) *version = 0;
     FILE* f = fopen(path.c_str(), "rb");
     if (!f) return out;
     char magic[8];
     uint32_t size = 0;
-    if (fread(magic, 8, 1, f) == 1 && !memcmp(magic, kStateMagic, 8) && fread(&size, 4, 1, f) == 1 && size == sizeof(StateRec)) {
-        StateRec r;
-        while (fread(&r, sizeof r, 1, f) == 1) {
-            if (r.nanswers > std::size(r.answers) || r.nquestions > std::size(r.questions) || r.nvattr > 16 ||
-                !targets_ok(r.n, r.samples, r.topo) || !formats_ok(r.n, r.color_format, r.has_depth, r.depth_format))
-                continue;   // (hookshot: a pipeline is made from the rest: its counts must be ones it can have)
-            out.push_back(r);
+    const auto sane = [](const StateRec& r) {
+        return r.nvattr <= 16 && targets_ok(r.n, r.samples, r.topo) && formats_ok(r.n, r.color_format, r.has_depth, r.depth_format);
+    };   // (hookshot: a pipeline is made from the rest: its counts must be ones it can have)
+    if (fread(magic, 8, 1, f) == 1 && fread(&size, 4, 1, f) == 1) {
+        if (!memcmp(magic, kStateMagic, 8) && size == sizeof(StateRecV1)) {
+            if (version) *version = 1;
+            StateRecV1 b;
+            while (fread(&b, sizeof b, 1, f) == 1) {
+                StateRec r{};
+                std::memcpy(&r, &b, kStateCore);
+                r.nanswers = b.nanswers, r.nquestions = b.nquestions;
+                if (r.nanswers > std::size(b.answers) || r.nquestions > std::size(b.questions) || !sane(r)) continue;
+                std::memcpy(r.answers, b.answers, sizeof b.answers), std::memcpy(r.questions, b.questions, sizeof b.questions);
+                out.push_back(r);
+            }
+        } else if (!memcmp(magic, kStateMagic2, 8) && size == sizeof(StateRecV2)) {
+            if (version) *version = 2;
+            StateRecV2 b;
+            while (fread(&b, sizeof b, 1, f) == 1) {
+                StateRec r{};
+                std::memcpy(&r, &b, kStateCore);
+                r.nanswers = b.nanswers, r.nquestions = b.nquestions, r.v2 = 1, r.nptr = b.nptr;
+                if (r.nanswers > std::size(b.answers) || r.nquestions > std::size(b.questions) || b.reserved > 1 || b.nptr > std::size(b.ptr) || !sane(r))
+                    continue;
+                std::memcpy(r.ptr, b.ptr, sizeof b.ptr);
+                std::memcpy(r.order, b.answers, sizeof b.answers), std::memcpy(r.questions, b.questions, sizeof b.questions);
+                out.push_back(r);
+            }
         }
     }
     fclose(f);
@@ -1735,21 +1801,29 @@ std::unordered_set<uint64_t> state_seen;
 /// play: the first new pipeline in play read and hashed the whole list on the thread replaying, 8-18 ms
 void state_open_locked() {
     const std::string path = state_list_path("hookshot_pipeline_states.bin");
-    const std::vector<StateRec> had = state_list_read(path);
+    int version = 0;
+    const std::vector<StateRec> had = state_list_read(path, &version);
     for (const StateRec& o : had) state_seen.insert(state_hash(o));
     FILE* probe = fopen(path.c_str(), "rb");
-    const bool keep = probe && !had.empty();
+    bool keep = probe && !had.empty();
     if (probe) fclose(probe);
+    if (keep && version == 1) keep = false;   // (a version 1 list of the game's own is written again as version 2, below)
     state_file = fopen(path.c_str(), keep ? "ab" : "wb");
     if (state_file && !keep) {
-        const uint32_t size = sizeof(StateRec);
-        fwrite(kStateMagic, 8, 1, state_file), fwrite(&size, 4, 1, state_file);
+        const uint32_t size = sizeof(StateRecV2);
+        fwrite(kStateMagic2, 8, 1, state_file), fwrite(&size, 4, 1, state_file);
+        for (const StateRec& o : had) {
+            const StateRecV2 v = state_v2_of(o);
+            fwrite(&v, sizeof v, 1, state_file);
+        }
+        fflush(state_file);
     }
 }
 void state_record(const Program& p, const NvnState& s, const Targets& at, VkPrimitiveTopology topo, const uint8_t color_types[8]) {
     static const bool off = getenv("RX_VK_NO_STATE_LIST") != nullptr;
     if (off) return;
     StateRec r{};
+    r.v2 = 1;
     std::memcpy(r.code, p.codes, sizeof r.code);   // (kept with the program: the stages' lock is not taken on the draw's path)
     if (!r.code[0] || p.compute) return;
     r.variant = p.variant;
@@ -1761,18 +1835,32 @@ void state_record(const Program& p, const NvnState& s, const Targets& at, VkPrim
     for (int i = 0; i < 8; i++) std::memcpy(&r.blend[i], &s.blend[i], 8);
     r.blend_en = (uint32_t)s.color.blend_en, r.chmask = s.chmask.mask, r.poly_mode = (uint32_t)s.poly.mode;
     r.depth_clamp = s.depth_clamp ? 1 : 0, r.a2c = s.ms.a2c ? 1 : 0;
-    if (p.answers.size() <= 24 && p.questions.size() <= 32) {
-        r.nanswers = (uint32_t)p.answers.size(), r.nquestions = (uint32_t)p.questions.size();
-        for (size_t i = 0; i < p.answers.size(); i++) {
-            const Program::Answer& a = p.answers[i];
-            r.answers[i] = (uint32_t)(a.stage & 0xF) << 28 | (uint32_t)(a.desc & 0xFFFF) << 12 | (a.image ? 1u : 0u) << 8 | a.type;
-        }
+    {   // (RX_VK_STATE_LIST_DIAG: the largest each part of a variant has been, so that the record's room can be checked against play)
+        static std::atomic<size_t> max_a{0}, max_q{0}, max_p{0};
+        static const bool diag = getenv("RX_VK_STATE_LIST_DIAG") && getenv("RX_VK_STATE_LIST_DIAG")[0] == '1';
+        const auto top = [](std::atomic<size_t>& m, size_t v) {
+            size_t o = m.load();
+            while (v > o && !m.compare_exchange_weak(o, v)) {}
+            return v > o;
+        };
+        const bool a = top(max_a, p.answers.size()), q = top(max_q, p.questions.size()), w = top(max_p, p.ptr_words.size());
+        if (diag && (a || q || w))
+            logf("vk: state record: a variant with %zu answers, %zu questions, %zu pointer words (the record holds 128, 96, 16)", p.answers.size(),
+                 p.questions.size(), p.ptr_words.size());
+    }
+    if (p.answers.size() <= 128 && p.questions.size() <= 96 && p.ptr_words.size() <= 16) {
+        r.nanswers = (uint32_t)p.answers.size(), r.nquestions = (uint32_t)p.questions.size(), r.nptr = (uint32_t)p.ptr_words.size();
+        for (size_t i = 0; i < p.ptr_words.size(); i++) r.ptr[i] = p.ptr_words[i];
+        for (size_t i = 0; i < p.answers.size(); i++) r.order[i] = p.answers[i].type;
         std::memcpy(r.questions, p.questions.data(), p.questions.size());
     }
     const uint64_t h = state_hash(r);
     std::lock_guard lk(state_mu);
     if (!state_file) state_open_locked();
-    if (state_file && state_seen.insert(h).second) fwrite(&r, sizeof r, 1, state_file), fflush(state_file);
+    if (state_file && state_seen.insert(h).second) {
+        const StateRecV2 v = state_v2_of(r);
+        fwrite(&v, sizeof v, 1, state_file), fflush(state_file);
+    }
 }
 /// (HL_SHIPPED_STATES) The shipped list's contents by a hash, and the hash state_list_prepare last went through, in
 /// hookshot_pipeline_states_shipped.done: a list that came after the shaders were prepared (a list shipped later, or a folder
@@ -1839,6 +1927,15 @@ void state_list_prepare(void (*progress)(size_t done, size_t total), bool backgr
         if (fresh) want.push_back({&r});
         rec_program[i] = it->second;
     }
+    // (RX_VK_STATE_LIST_DIAG=1, a developer's: why a record's program or variant is not made, as log lines "state diag: ...")
+    static const bool diag = getenv("RX_VK_STATE_LIST_DIAG") && getenv("RX_VK_STATE_LIST_DIAG")[0] == '1';
+    std::vector<uint32_t> program_recs(want.size());
+    for (const size_t k : rec_program) program_recs[k]++;
+    std::mutex diag_mu;
+    std::unordered_map<uint64_t, std::string> diag_why;   // (a variant by mix(key, variant): what the translation said of it)
+    std::unordered_set<uint64_t> rederived;   // (the variants noted by the questions of a record whose answers belong to another translation)
+    std::unordered_set<uint64_t> diag_other_mode;   // (the variants whose answers fit the other kind of GPU's translation: handle tables)
+    std::unordered_map<uint64_t, uint64_t> variant_alias;   // (a record's variant by mix(key, variant): the hash it was made under here, when that is another)
     std::atomic<size_t> next{0}, made{0}, missing{0};
     const auto worker = [&] {
         ub_thread_off();   // (a background thread: see ub_thread_off; the pipeline state list's builds raced the replay's updates)
@@ -1851,7 +1948,24 @@ void state_list_prepare(void (*progress)(size_t done, size_t total), bool backgr
             std::unique_ptr<Program> p;
             // (a mesh program on a GPU without mesh shaders is not made; one with a header-only stage is made in play)
             if (!r.code[3] && (!r.mesh || dev.mesh_shader)) p = seed_program_of(r.code, r.mesh != 0, r.vattr, r.color_types, &want[i].key);
-            if (!want[i].key) missing++;
+            if (!want[i].key) {
+                missing++;
+                if (diag) {
+                    const char* why = r.code[3] ? "a header-only stage (code[3])" : (r.mesh && !dev.mesh_shader) ? "mesh program on a GPU without mesh shaders" : "";
+                    char st[96];
+                    int at = 0;
+                    for (int k = 0; k < 3 && !*why; k++) {
+                        if (!r.code[k]) continue;
+                        const int have = seed_stage_of(r.code[k]), need = k == 0 ? (r.mesh ? 7 : 0) : k == 1 ? 1 : 6;
+                        if (have == need) continue;
+                        at += snprintf(st + at, sizeof st - at, "%s%s %s", at ? ", " : "", k == 0 ? (r.mesh ? "mesh" : "vertex") : k == 1 ? "fragment" : "task",
+                                       have < 0 ? "absent" : "present as another stage type");
+                    }
+                    logf("vk: state diag: program missing: code %016llx %016llx %016llx %016llx mesh %u, %u records, why: %s", (unsigned long long)r.code[0],
+                         (unsigned long long)r.code[1], (unsigned long long)r.code[2], (unsigned long long)r.code[3], r.mesh, program_recs[i],
+                         *why ? why : at ? st : "no stage missing (a key of 0?)");
+                }
+            }
             if (p) {
                 if (!p->failed) made++;
                 for (Stage& st : p->stages)
@@ -1883,7 +1997,7 @@ void state_list_prepare(void (*progress)(size_t done, size_t total), bool backgr
                 variant_of.push_back(i);
         }
     }
-    std::atomic<size_t> variants_made{0};
+    std::atomic<size_t> variants_made{0}, variants_rederived{0};
     next = 0;
     const auto variant_worker = [&] {
         SetThreadPriority(GetCurrentThread(), background ? THREAD_PRIORITY_IDLE : THREAD_PRIORITY_BELOW_NORMAL);
@@ -1893,13 +2007,74 @@ void state_list_prepare(void (*progress)(size_t done, size_t total), bool backgr
             if (i >= variant_of.size()) return;
             const StateRec& r = recs[variant_of[i]];
             std::vector<uint8_t> questions(r.questions, r.questions + r.nquestions);
-            std::vector<Program::Answer> answers(r.nanswers);
-            for (uint32_t k = 0; k < r.nanswers; k++)
+            std::vector<Program::Answer> answers(r.v2 ? 0 : r.nanswers);
+            // (the answers' types in the order the translation lists them, a version 1 record's too: its answers are in that order, and the
+            // descriptors they name were those of the GPU it was recorded on, whose stages may be laid out otherwise (a mesh program's
+            // fallback has more); the translation here takes its own descriptors, and counts as made only when its variant is the record's)
+            std::vector<uint8_t> order(r.order, r.order + (r.v2 ? r.nanswers : 0));
+            if (!r.v2)
+                for (uint32_t k = 0; k < r.nanswers; k++) order.push_back((uint8_t)(r.answers[k] & 0xFF));
+            std::vector<uint32_t> ptrs(r.ptr, r.ptr + (r.v2 ? r.nptr : 0));
+            for (uint32_t k = 0; k < answers.size(); k++)
                 answers[k] = {(uint16_t)(r.answers[k] >> 28), (uint16_t)(r.answers[k] >> 12 & 0xFFFF), (uint8_t)(r.answers[k] & 0xFF),
                               (r.answers[k] >> 8 & 1) != 0};
-            if (const Program* p = seed_variant_of(r.code, r.mesh != 0, r.vattr, r.color_types, questions, answers)) {
-                if (p->variant == r.variant) variants_made++;
-                if (!background) ensure_layout(const_cast<Program&>(*p));
+            // (the answers by their order, whatever the record's version: the translation here has its own descriptors, and the variant counts
+            // as made only when it has as many answers as the record; it is made under its own hash, which the notes below find by the
+            // record's. A version 1 record's answers by descriptor were taken for made when the descriptors they name existed, though the
+            // translation had other ones: a variant that play then found by its hash and used)
+            const Program* p = seed_variant_of(r.code, r.mesh != 0, r.vattr, r.color_types, questions, answers, &order, r.v2 ? &ptrs : nullptr);
+            const bool fit = p && seed_variant_fit();
+            if (fit) {
+                variants_made++;
+                if (p->variant != r.variant) {
+                    std::lock_guard lk(diag_mu);
+                    variant_alias[mix(want[rec_program[variant_of[i]]].key, r.variant)] = p->variant;
+                }
+            }
+            // (answers that are not the translation's: a record made before handle tables, whose translation had other texture descriptors
+            // (RX_VK_STATE_LIST_DIAG says so of 2,354 of the shipped list's 2,356). The questions it was translated with, though, were all
+            // asked again, and the textures' types follow from them: the variant the translation has is the one a draw with those textures
+            // makes here, and it is noted for the record)
+            else if (p && r.nquestions) {
+                const char* d2 = "";
+                size_t used = 0;
+                seed_variant_why(&d2, &used);
+                if (used == r.nquestions) {
+                    variants_rederived++;
+                    std::lock_guard lk(diag_mu);
+                    variant_alias[mix(want[rec_program[variant_of[i]]].key, r.variant)] = p->variant;
+                    rederived.insert(mix(want[rec_program[variant_of[i]]].key, r.variant));
+                }
+            }
+            if (p && !background) ensure_layout(const_cast<Program&>(*p));
+            if (diag && !background && !fit) {
+                // (whether the other kind of GPU's translation, with handle tables where this one has none or the reverse, has the record's answers)
+                const size_t other = seed_variant_other_mode(r.code, r.mesh != 0, r.vattr, r.color_types, questions, order, r.v2 ? &ptrs : nullptr);
+                if (other != ~size_t{0}) {
+                    std::lock_guard lk(diag_mu);
+                    diag_other_mode.insert(mix(want[rec_program[variant_of[i]]].key, r.variant));
+                }
+                const char* desc = "";
+                size_t qused = 0;
+                std::string why = seed_variant_why(&desc, &qused);
+                char first[160]{};
+                if (p && !r.v2) {   // the first answer the translation does not have a slot for
+                    for (uint32_t k = 0; k < r.nanswers; k++) {
+                        const uint32_t st = r.answers[k] >> 28, d = r.answers[k] >> 12 & 0xFFFF, img = r.answers[k] >> 8 & 1;
+                        const size_t have = st < p->stages.size() ? (img ? p->stages[st].info.image_descriptors.size() : p->stages[st].info.texture_descriptors.size()) : 0;
+                        if (st >= p->stages.size() || d >= have) {
+                            snprintf(first, sizeof first, "answer %u of %u: stage %u %s %u, the stage has %zu", k, r.nanswers, st, img ? "image" : "texture", d,
+                                     st < p->stages.size() ? have : (size_t)0);
+                            break;
+                        }
+                    }
+                }
+                char line[600];
+                snprintf(line, sizeof line, "key %016llx want %016llx got %016llx: %s; %u answers %u questions (translation took %zu), translation has %zu answers, %u pointer words in the record, descriptors (tex/img by stage) %s%s%s",
+                         (unsigned long long)want[rec_program[variant_of[i]]].key, (unsigned long long)r.variant, p ? (unsigned long long)p->variant : 0ull,
+                         why.c_str(), r.nanswers, r.nquestions, qused, p ? p->answers.size() : (size_t)0, r.v2 ? r.nptr : 0u, desc, first[0] ? "; first: " : "", first);
+                std::lock_guard lk(diag_mu);
+                diag_why[mix(want[rec_program[variant_of[i]]].key, r.variant)] = line;
             }
         }
     };
@@ -1912,17 +2087,47 @@ void state_list_prepare(void (*progress)(size_t done, size_t total), bool backgr
              std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count(), workers);
         return;
     }
-    size_t noted_n = 0, no_variant = 0;
+    size_t noted_n = 0, no_variant = 0, d_trunc = 0, d_noans = 0, d_tried = 0, d_other = 0;
+    // (why a record was not noted, always counted: the log line after the list's says how many records each reason left out)
+    size_t r_header = 0, r_mesh_hw = 0, r_absent = 0, r_trunc = 0, r_unfit = 0, r_variant0 = 0, r_other_mode = 0, r_rederived = 0;
+    std::unordered_set<uint64_t> distinct;   // (the pipelines the noted records come to: several records can be one pipeline)
+    std::unordered_set<uint64_t> diag_told;
     auto s = std::make_unique<NvnState>();
     for (size_t i = 0; i < recs.size(); i++) {
         const StateRec& r = recs[i];
         const uint64_t key = want[rec_program[i]].key;
-        if (!key) continue;
-        const Program* p = program_find(key, r.variant);
-        if (!p) {
-            no_variant++;
+        if (!key) {
+            (r.code[3] ? r_header : (r.mesh && !dev.mesh_shader) ? r_mesh_hw : r_absent)++;
             continue;
         }
+        const auto alias = variant_alias.find(mix(key, r.variant));
+        const Program* p = program_find(key, alias != variant_alias.end() ? alias->second : r.variant);
+        if (!p) {
+            no_variant++;
+            if (!r.nanswers && !r.nquestions && r.variant) r_trunc++;
+            else if (!r.variant) r_variant0++;
+            else {
+                r_unfit++;
+                if (diag && diag_other_mode.count(mix(key, r.variant))) r_other_mode++;
+            }
+            if (diag) {
+                // (a record that kept no answers: more than 24 answers or 32 questions at the time: state_record keeps neither)
+                if (!r.nanswers && !r.nquestions && r.variant) d_trunc++;
+                else if (!r.nanswers && !r.nquestions) d_noans++;
+                else if (diag_why.count(mix(key, r.variant))) d_tried++;
+                else d_other++;
+                if (diag_told.insert(mix(key, r.variant)).second) {
+                    const auto w = diag_why.find(mix(key, r.variant));
+                    logf("vk: state diag: variant not made: %s%s", (!r.nanswers && !r.nquestions) ? "no answers kept (record truncated or none): " : "",
+                         w != diag_why.end() ? w->second.c_str() : "not tried (seed_variant_of was not asked: see the counts)");
+                    if (!r.nanswers && !r.nquestions && r.variant)
+                        logf("vk: state diag: truncated: key %016llx variant %016llx codes %016llx %016llx", (unsigned long long)key, (unsigned long long)r.variant,
+                             (unsigned long long)r.code[0], (unsigned long long)r.code[1]);
+                }
+            }
+            continue;
+        }
+        if (alias != variant_alias.end() && rederived.count(mix(key, r.variant))) r_rederived++;
         *s = NvnState{};
         for (int k = 0; k < 16; k++) s->vattr[k] = r.vattr[k], s->vstream[k].stride = r.stride[k], s->vstream[k].divisor = r.divisor[k];
         s->nvattr = (int)r.nvattr;
@@ -1934,12 +2139,25 @@ void state_list_prepare(void (*progress)(size_t done, size_t total), bool backgr
         at.depth = r.has_depth ? (Texture*)1 : nullptr;   // (never read through: whether there is one)
         for (int k = 0; k < 8; k++) at.color_format[k] = (VkFormat)r.color_format[k];
         if (!p->layout) ensure_layout(const_cast<Program&>(*p));
-        pipeline_note(pipeline_key(*p, *s, at, (VkPrimitiveTopology)r.topo), *p, *s, at, (VkPrimitiveTopology)r.topo);
+        const uint64_t pkey = pipeline_key(*p, *s, at, (VkPrimitiveTopology)r.topo);
+        pipeline_note(pkey, *p, *s, at, (VkPrimitiveTopology)r.topo);
+        distinct.insert(pkey);
         noted_n++;
     }
+    if (diag)
+        logf("vk: state diag: of the %zu records whose answers do not fit, %zu fit the translation of a GPU with handle tables %s (this device: %s)", r_unfit,
+             r_other_mode, handle_tables_here() ? "off" : "on", handle_tables_here() ? "on" : "off");
+    if (diag)
+        logf("vk: state diag: %zu records without their variant: %zu kept no answers (truncated), %zu with variant 0 and none, %zu asked of the seed, %zu not asked",
+             no_variant, d_trunc, d_noans, d_tried, d_other);
+    logf("vk: state list: %zu records not noted: %zu in a header-only stage's program, %zu mesh programs on a GPU without mesh shaders, %zu with a stage not in "
+         "the seed or one that does not translate, %zu whose variant kept no answers (more than the record has room for, or a version 1 record cut), "
+         "%zu whose recorded answers do not fit the translation here; %zu records are %zu distinct pipelines (%zu of them noted from the questions of a "
+         "record whose answers belong to another translation)", recs.size() - noted_n, r_header, r_mesh_hw,
+         r_absent, r_trunc, r_unfit + r_variant0, noted_n, distinct.size(), r_rederived);
     logf("vk: state list: %zu pipelines (%zu shipped), %zu programs (%zu translated now, %zu with stages not in the seed), %zu variants "
-         "by their textures (%zu made), %zu noted, %zu whose program variant was not made, in %.1f s", recs.size(), shipped,
-         want.size(), made.load(), missing.load(), variant_of.size(), variants_made.load(), noted_n, no_variant,
+         "by their textures (%zu made, %zu from their questions), %zu noted, %zu whose program variant was not made, in %.1f s", recs.size(), shipped,
+         want.size(), made.load(), missing.load(), variant_of.size(), variants_made.load(), variants_rederived.load(), noted_n, no_variant,
          std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count());
 }
 
