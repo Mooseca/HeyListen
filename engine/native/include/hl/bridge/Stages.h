@@ -164,6 +164,8 @@ private:
     uint32_t core(GuestThread as);
     GuestAddr worker_at(GuestAddr set, int32_t index) const;
     void append(const ListAt& list, GuestAddr context);
+    /// HL_PHASE_OVERLAP (off by default; JOBS6): rewires the stage graph of scheduler `s` before its workers are started.
+    void overlap_graph(GuestAddr s);
     void write_registration(GuestThread as, GuestAddr set, bool module);
     void send_messages(GuestThread as, GuestAddr set);
     void end_last_stage(GuestAddr manager);

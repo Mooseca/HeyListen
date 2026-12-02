@@ -246,8 +246,10 @@ enum {
     JT_Q_WAIT_B, JT_Q_WAIT_E, JT_Q_SIGNAL,                     /* message queue / semaphore (a object) */
     JT_K_WAIT_B, JT_K_WAIT_E, JT_K_WAKE,                       /* kernel wait (a address, b lr) / wake (a the HosThread woken) */
     JT_MARK,                                                    /* free use (a, b) */
-    JT_JOB_B, JT_JOB_E                                          /* (TICK-042) a job run by the dispatcher f_8004ab40 (a the job
+    JT_JOB_B, JT_JOB_E,                                         /* (TICK-042) a job run by the dispatcher f_8004ab40 (a the job
                                                                    object x0, b target | call site << 32), with a diagnostic lift */
+    JT_EDGE                                                     /* (JOBS6) a job completed and made one dependent's count go down: a the
+                                                                   finished job's object, b the dependent's object (the native dispatcher) */
 };
 /* (TICK-042) the job marks: called around f_8004ab40's indirect calls in a diagnostic build only (the patched lifted C); one
    load and a branch outside the trace window */

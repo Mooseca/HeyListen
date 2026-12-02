@@ -235,6 +235,7 @@ static void cb_job_mark(void *user, uint64_t obj, uint64_t fn, uint64_t schedule
     (void)user;
     if (__builtin_expect(hos_jt_on, 0)) {
         if (begin == 2) HOS_JT(JT_MARK, 40, obj);   /* (a job made ready: its object) */
+        else if (begin == 3) HOS_JT(JT_EDGE, obj, fn);   /* (JOBS6: a finished job's object, its dependent's object) */
         else hos_jt_job(obj, fn, scheduler, begin);
     }
 }

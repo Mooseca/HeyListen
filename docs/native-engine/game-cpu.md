@@ -543,3 +543,62 @@ equests.md`: one build, the unit off against on, interleaved).
 - The fixed cost of the capsule leaf (about 1,200 ticks a call, a third of an average call): the gate's two probes and the timers' counters under `HL_MATH_TIME` are part of it; the helper `0x81b50724` is now native inside the driver.
 - `0x8003dac0`: an instruction-level profile first.
 - Request `E:\OOT\scratch-jobs\requests\04.md` is for the PC 3050 (one build, the unit off against on).
+
+# Eighth session (JOBS6, 3 December 2026): the stage's structure, and a switch that overlaps two phases
+
+Order: find what makes the barriers of the main thread's stage wait (lr 0x80706d40), which phases could run together, and a switch for it. Builds ph1a (edge marks in the job trace), ph1b to ph1e (the switch `HL_PHASE_OVERLAP`). Market (`market-mid`, `market-spin`, `Market_Child` confirmed), this PC, 100 s runs, 3-second job traces at 95 s, every run through a slot lease, keyboard-deaf. No game code is quoted; guest addresses are named and the structure is described.
+
+## 1. Who makes the barriers (measured: 87 frames of edges, build ph1a; and the structures)
+
+- The wait at 0x80706d40 is the module system's job group of the frame function (`0x80706be0`): graph made by `0x80070ea0` from the 54-job description, waited for by `0x80070b20`. One of its jobs runs the actors' stage job `0x83aff1f0` on a module worker; that job makes and runs a second graph (the actors' graph) on the six executors with the stage functions of jobs-boundary.md.
+- **The game writes the barriers into the graph itself as sync jobs ("fences", job function `0x83ad04e0`, one job object each, 0x50 bytes apart).** A phase is the set of jobs between two fences: every job of the phase depends on the fence before it, the fence after it depends on every job of the phase, and each fence depends on the fence before it. The stage's order is a total chain of fences with a fan-out of work between each pair. Measured with the new edge records (`JT_EDGE`: the native dispatcher records a finished job's object and each dependent's object): the frame graph has 24 fences (one scheduler's record array, the same 24 records every time, 346 jobs in play); the edges are fence to fence, fence to phase job, phase job to fence, and a few job to job edges inside a phase (a piece readying a later piece).
+- **There is no "may run with the previous stage" field.** A job record holds an object, a level, a kind, a lane, an identifier, a hook, a list of dependents, a runner word and a waiting count; a dependent node holds a job and a next. Nothing says a stage may overlap another (read from the structures, checked on the live records by `HL_PHASE_LOG`).
+
+## 2. The stage table (frame graph; fences in address order = time order; counts a frame, Market)
+
+| fences | phase (jobs between) | jobs | what |
+|---|---|---|---|
+| 1 | 0x800aff80 | 1 | a small helper job between most fence pairs |
+| 2 to 3 | actors 0x800b3ce0 | 18, then 7 | two waves; the player's job is in the first |
+| 5 to 6 | 0x8074bfc0, 0x82bcf340, 0x805b8be0, 0x80140700 | 6 each | per-lane list runners, short |
+| 7 to 8 | cloth 0x80166100 (19), 0x82bcfae0 (6), 0x806a4140; the second physics graph's pieces (0x8004fe90, 0x80048090) run in the same stretch | 56 dependents of fence 7 | the cloth and Havok stretch, about 1.9 to 2 ms here |
+| 10 to 12 | late actors 0x83af59c0 | 35, then 8 | 2.3 ms of work, 0.43 to 0.5 ms alone here |
+| 13 to 14 | 0x80038b40, 0x82bd0090, 0x80117320 | 6 each | per-lane list runners |
+| 18 to 20 | tail 0x83af6150 | 11, then 8 | |
+| 23 | end | | |
+
+Around it: the frame starts with a graph holding 0x802ca820 (127 tiny jobs) and the physics graph type A (0x80048090 / 0x8004fe90); a 9-fence graph holds 0x800b73d0 (36, then 7). The physics graphs chain through the 0x80048090 driver jobs on their own scheduler (edge counts in 3 s: 0x80048090 to itself 15,907, 0x8004fe90 to 0x80048090 5,070, 0x80048090 to 0x8004fe90 870), which agrees with the 3050's finding that the driver jobs post the first pieces. **The cloth jobs 0x80166100 are inside the 24-fence graph's 7 to 8 stretch, together with the second physics graph's pieces: they are not a phase of their own** (their spans interleave in the timelines).
+
+## 3. The dependency table (what the game declares, and what the switch showed)
+
+The game declares a total order. What is independent in fact is written nowhere, and I have no read / write set tool (see section 6).
+
+| pair | what the switch does | result | verdict |
+|---|---|---|---|
+| late actors 0x83af59c0 (fence 10's 87 dependents) with the cloth and Havok stretch: `7>10` | those jobs start with the stretch instead of after it | 100 s of play in every run (7 runs), no crash, no hang; the late jobs start about 2.2 ms after the frame's start instead of 3.5 | not shown dependent, **not proven independent** |
+| actors' second wave 0x800b3ce0 (7) with its first (18): `2>3` | wave 2 starts with wave 1 | **crash within 0.1 s of play**: a read through a null pointer (+0x270) in 0x8039b570 on an executor, 2 runs of 2 (alone and with `7>10`): wave 2 uses an object wave 1 makes | **depends** |
+| `16>19` (tail) | | ran 100 s, not examined | unknown |
+
+The other pairs (actors with the physics graph before them, cloth with the actors, the tail with the late actors, the helpers with anything) were not tried: unknown.
+
+## 4. The switch `HL_PHASE_OVERLAP=a>b[,c>d]` (off by default; `HL_PHASE_LOG=1` prints the frame graph's fences)
+
+In `Stages::register_workers` (native, before any worker of the stage is started), on graphs of exactly 24 fences: the jobs that depend on fence `b` (fences excepted) depend on fence `a` instead (their dependency node is unlinked from `b`'s list and appended to `a`'s). The fence chain, the waiting counts and the end job are untouched, so the stage still ends only when every job has run; only the start of the phase after `b` is earlier. It changes only the graph the game made. It is not a proof of anything: whether a pair is independent depends on the game's data, and this test shows only that the game did not fail.
+
+## 5. Effect in the traces (build ph1e, Market, A B interleaved, `7>10`; wait at lr 0x80706d40, a frame counted by the fence 0x287480 job)
+
+| run | stage wait, ms a frame | frames | cloth's first job to the tail's last end, ms |
+|---|---:|---:|---:|
+| A3 control | 4.44 | 283 | 2.05 |
+| A4 control | 5.52 | 178 | 2.56 |
+| B2 overlap | 4.77 | 160 | 1.63 |
+| B3 overlap | 5.65 | 159 | 1.97 |
+| B4 overlap | 4.56 | 288 | 1.65 |
+
+(Traces of A1 and A2 were truncated or short; A2: 49 frames, 5.82.) The segment is 0.4 to 0.6 ms shorter in the overlap runs than in the nearest control, but the stage wait is **inside this PC's noise** (other agents' work ran beside: the runs' fps 47 to 114, the frame 9.5 to 18.5 ms; an earlier pair of runs read 4.0 / 4.5 against 7 to 8.5 only because the controls ran loaded). The gain is small by construction: the late jobs start earlier but then compete with the stretch's critical path for the executors (their span goes from 0.43 to about 1.8 ms), and that critical path (the physics driver, the cloth and 0x8004fe90 chain, about 1.9 ms) is unchanged. **Not proven to remove time. Exactness not proven. No picture was taken** (the screenshot variables produced no files in these runs). The four-scene replay check and the state hash were not run.
+
+## 6. What is proven, what is inferred, next step
+
+- Proven by a measurement: the fence structure and the stage table; no parallel flag in the records; wave 2 of 0x800b3ce0 depends on wave 1 (crash); `7>10` ran without failure in 100 s of play.
+- Inferred: that `7>10` is independent; that the real lever is the physics driver (about 1.1 ms of serial work in front of the two physics graphs, the 3050's measure), since the stretch's critical path, not the executors, holds the time.
+- Next: (1) a write-set check of a pair: arm page guards (the mechanism hos_coldwatch.c uses counts the first access of a page by a thread) on the pages the cloth stretch writes in one frame, see whether the late actors' jobs touch them, on the four scenes; (2) the overlap that matters is the physics graphs with the actors, chained through the 0x80048090 driver jobs on another scheduler: it needs the driver's read set (the 3050's agent profiles 0x804f5030); (3) A B A B with frame counts matched, on the PC 3050 (no request file written).

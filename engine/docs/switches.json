@@ -2,7 +2,7 @@
  "schema": 1,
  "generated_by": "engine/scripts/list_switches.py",
  "scope": "C, C++ and headers under engine/ (engine/tests and vendored trees other than a64-kit excluded) and the Python the builder, the lifter and the scripts run: getenv, std::getenv, _wgetenv, the code's own env helpers and table-driven reads, and os.environ.",
- "count": 1698,
+ "count": 1700,
  "switches": [
   {
    "name": "A64_",
@@ -3330,6 +3330,56 @@
    "comment": null,
    "documented_in": "development.md",
    "source": "development.md",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_PHASE_LOG",
+   "area": "native",
+   "group": "Native engine diagnostics",
+   "audience": "diagnostic",
+   "files": [
+    {
+     "path": "native/src/bridge/Stages.cpp",
+     "line": 223
+    },
+    {
+     "path": "native/src/bridge/Stages.cpp",
+     "line": 240
+    },
+    {
+     "path": "native/src/bridge/Stages.cpp",
+     "line": 284
+    }
+   ],
+   "default": "unset",
+   "values": "text (`1` named)",
+   "explanation": "The fences' own chain is kept, so the stage's end still waits for every job. HL_PHASE_LOG=1 prints each rewired graph's fence list once. NOT a proof of independence: see game-cpu.md, eighth session.",
+   "comment": "The fences' own chain is kept, so the stage's end still waits for every job. HL_PHASE_LOG=1 prints each rewired graph's fence list once. NOT a proof of independence: see game-cpu.md, eighth session.",
+   "documented_in": null,
+   "source": "comment at native/src/bridge/Stages.cpp",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_PHASE_OVERLAP",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "native/src/bridge/Stages.cpp",
+     "line": 207
+    }
+   ],
+   "default": "unset",
+   "values": "text",
+   "explanation": "HL_PHASE_OVERLAP=a>b,c>d (JOBS6, off by default): in the actors' stage graph the game chains its phases with sync jobs (fences: the job function 0x83ad04e0): every job of a phase is a dependent of the fence before it, and a dependency of the fence after. The fences are numbered by their record's address (the graph is laid out the same every frame). \"a>b\": the jobs that depend on fence b (the fences themselves excepted) depend on fence a instead, so the phase after b starts together with the phase after a, and the phase between them overlaps it.",
+   "comment": "HL_PHASE_OVERLAP=a>b,c>d (JOBS6, off by default): in the actors' stage graph the game chains its phases with sync jobs (fences: the job function 0x83ad04e0): every job of a phase is a dependent of the fence before it, and a dependency of the fence after. The fences are numbered by their record's address (the graph is laid out the same every frame). \"a>b\": the jobs that depend on fence b (the fences themselves excepted) depend on fence a instead, so the phase after b starts together with the phase after a, and the phase between them overlaps it.",
+   "documented_in": null,
+   "source": "comment at native/src/bridge/Stages.cpp",
    "documented": true,
    "set_via": "In `hookshot_env.txt`, or in the environment.",
    "use": null

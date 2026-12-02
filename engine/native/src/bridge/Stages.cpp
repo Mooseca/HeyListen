@@ -11,7 +11,10 @@
 #include "hl/bridge/Stages.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cstdio>
+#include <cstdlib>
+#include <vector>
 
 #include "hl/bridge/Dispatcher.h"
 #include "hl/bridge/JobGroup.h"
@@ -190,8 +193,97 @@ bool Stages::register_gate(GuestThread as, GuestAddr set, uint64_t send) {
     return true;
 }
 
+namespace {
+// HL_PHASE_OVERLAP=a>b,c>d (JOBS6, off by default): in the actors' stage graph the game chains its phases with sync jobs (fences:
+// the job function 0x83ad04e0): every job of a phase is a dependent of the fence before it, and a dependency of the fence after.
+// The fences are numbered by their record's address (the graph is laid out the same every frame). "a>b": the jobs that depend on
+// fence b (the fences themselves excepted) depend on fence a instead, so the phase after b starts together with the phase after
+// a, and the phase between them overlaps it. The fences' own chain is kept, so the stage's end still waits for every job.
+// HL_PHASE_LOG=1 prints each rewired graph's fence list once. NOT a proof of independence: see game-cpu.md, eighth session.
+struct Overlap { int a, b; };
+const std::vector<Overlap>& overlap_spec() {
+    static const std::vector<Overlap> spec = [] {
+        std::vector<Overlap> v;
+        if (const char* e = std::getenv("HL_PHASE_OVERLAP")) {
+            for (const char* p = e; *p;) {
+                int a = 0, b = 0, n = 0;
+                if (std::sscanf(p, "%d>%d%n", &a, &b, &n) == 2 && n > 0) { v.push_back({a, b}); p += n; }
+                else break;
+                if (*p == ',') p++;
+            }
+        }
+        return v;
+    }();
+    return spec;
+}
+}   // namespace
+
+void Stages::overlap_graph(GuestAddr s_at) {
+    const auto& spec = overlap_spec();
+    if (spec.empty() && !std::getenv("HL_PHASE_LOG")) return;
+    constexpr GuestAddr kFence = 0x83ad04e0;
+    const int32_t used = ld(at<int32_t>(s_at + 0x130));
+    const GuestAddr records = ld(at<GuestAddr>(s_at + 0x08));
+    if (!records || used <= 0 || used > 4096) return;
+    auto fn_of = [&](GuestAddr job) -> GuestAddr {
+        const GuestAddr o = ld(&at<guest::Job>(job)->object) & ~(GuestAddr)1;
+        if (!o) return 0;
+        return ld(at<GuestAddr>(ld(at<GuestAddr>(o)) + 0x10));
+    };
+    std::vector<GuestAddr> fences;
+    for (int32_t i = 0; i < used; i++) {
+        const GuestAddr j = records + (GuestAddr)i * 64;
+        if (fn_of(j) == kFence) fences.push_back(j);
+    }
+    std::sort(fences.begin(), fences.end());
+    static std::atomic<int> logged{0};
+    if (std::getenv("HL_PHASE_LOG") && fences.size() == 24 && used >= 150 && logged.fetch_add(1) < 2) {
+        std::fprintf(stderr, "phase overlap: scheduler %llx: %d jobs, %zu fences\n", (unsigned long long)s_at, (int)used, fences.size());
+        for (size_t k = 0; k < fences.size(); k++) {
+            int deps = 0, moved = 0; GuestAddr first_fn = 0;
+            guest::Job* f = at<guest::Job>(fences[k]);
+            const GuestAddr list = fences[k] + offsetof(guest::Job, dep_node);
+            for (GuestAddr n = ld(&f->dep_first); n != list && deps < 4096; n = ld(&at<guest::DepNode>(n)->next)) {
+                deps++;
+                if (fn_of(ld(&at<guest::DepNode>(n)->job)) != kFence) { moved++; if (!first_fn) first_fn = fn_of(ld(&at<guest::DepNode>(n)->job)); }
+            }
+            std::fprintf(stderr, "  fence %zu at %llx: waits %d, %d dependents (%d not fences)\n", k, (unsigned long long)fences[k], (int)ld(&f->waiting), deps, moved);
+        }
+    }
+    if (fences.size() != 24) return;   // (only the frame's long chain: the game also makes small graphs)
+    for (const Overlap& o : spec) {
+        if (o.a < 0 || o.b < 0 || (size_t)o.a >= fences.size() || (size_t)o.b >= fences.size() || o.a == o.b) continue;
+        guest::Job* from = at<guest::Job>(fences[o.b]);
+        guest::Job* to = at<guest::Job>(fences[o.a]);
+        const GuestAddr flist = fences[o.b] + offsetof(guest::Job, dep_node);
+        const GuestAddr tlist = fences[o.a] + offsetof(guest::Job, dep_node);
+        GuestAddr prev = flist;   // (the node before `n`; the head node's next is the list's first)
+        GuestAddr n = ld(&from->dep_first);
+        while (n != flist) {
+            guest::DepNode* node = at<guest::DepNode>(n);
+            const GuestAddr next = ld(&node->next);
+            if (fn_of(ld(&node->job)) != kFence) {
+                // unlink from b's list
+                if (prev == flist) st(&from->dep_first, next); else st(&at<guest::DepNode>(prev)->next, next);
+                if (ld(&from->dep_last) == n) st(&from->dep_last, prev);
+                // append to a's list
+                const GuestAddr last = ld(&to->dep_last);
+                if (last == tlist) st(&to->dep_first, n); else st(&at<guest::DepNode>(last)->next, n);
+                st(&node->next, tlist);
+                st(&to->dep_last, n);
+            } else {
+                prev = n;
+            }
+            n = next;
+        }
+    }
+}
+
 void Stages::register_workers(GuestThread as, GuestAddr set, uint64_t send) {
     stats_.registrations.fetch_add(1, std::memory_order_relaxed);
+    if (!overlap_spec().empty() || std::getenv("HL_PHASE_LOG")) {
+        if (const GuestAddr sch = ld(&at<guest::WorkerSet>(set)->scheduler)) overlap_graph(sch);
+    }
     if (!options_.check) {
         write_registration(as, set, false);
     } else {
