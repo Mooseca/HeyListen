@@ -52,6 +52,23 @@ typedef struct {
     int decline;
 } hl_math_body_plan;
 int hl_math_body_box(const hl_guest_host *host, const hl_math_body_args *a, hl_math_body_plan *plan);
+/* 0x81830268, the deactivation check (hl/math/Deact.h; physics-loops.md 35), with its arguments as guest addresses read
+   through host->ptr: rec = x0 (16 bytes), motion = x1, params = x2, prev = x3, sq = x4, global = the physics module's
+   global object. Nothing is written to the game: plan holds the record as the function leaves it, which of its bytes the
+   function stores (bit i: byte i) and its result. Returns 1, or 0 with the reason in plan->decline
+   (hl::math::DeactDecline: 1 a value outside the rules, 2 a static of the guest not initialised, 3 a saturating narrow).
+   scalar 1: the named-scalar twin answers instead (A/B runs). */
+typedef struct {
+    uint64_t rec, motion, params, prev, sq, global;
+    int scalar;
+} hl_math_deact_args;
+typedef struct {
+    uint8_t rec[16];
+    uint16_t stored;
+    uint32_t result;
+    int decline;
+} hl_math_deact_plan;
+int hl_math_deact(const hl_guest_host *host, const hl_math_deact_args *a, hl_math_deact_plan *plan);
 /* 1: hl_math_body_box answers through the scalar function only (hl::math::body_box_update_scalar: every operation tested one
    at a time), the fast path's twin and the exact one; 0 (the default): the block form. For A/B runs. */
 void hl_math_set_body_scalar(int on);

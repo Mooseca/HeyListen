@@ -269,6 +269,7 @@ static _Thread_local int bypass;   /* the check is running the translated functi
    under the gate and counts in "translated". Counts and mean ticks every 10 s with the other counters. One run with the
    units native and one with HL_MATH_UNITS naming none of them give the two sides on the same calls. */
 static int time_on;
+static int deact_mode = 0;    /* HL_MATH_DEACT=1: sil answers the deactivation check 0x81830268 natively (exact, checked, but not cheaper than the translation on the laptop: off by default); 2: its named-scalar twin answers (PHYS-L3) */
 static int swept_cast = 1;    /* HL_MATH_SWEPT_CAST=0: u3 leaves the swept cast (0x817d8c90) to the translation (native since PHYS-L2) */
 static int shape_boxes = 1;   /* HL_MATH_SHAPE_BOXES=0: u3 declines the shapes 0x81a011b0 and 0x818556f0 (native since PHYS-L) */
 static int body_scalar;   /* HL_MATH_BODY_SCALAR=1: u3's every operation tested one at a time (the exact path, the check's twin) */
@@ -356,6 +357,8 @@ __attribute__((constructor)) static void hl_math_switches(void) {
         body_scalar = bs && atoi(bs) == 1;
         const char *sb = getenv("HL_MATH_SHAPE_BOXES");   /* (0: u3 leaves the two shapes that end in 0x80825860 to the translation) */
         shape_boxes = !(sb && atoi(sb) == 0);
+        const char *dm = getenv("HL_MATH_DEACT");   /* (1: native; 2: the scalar twin; default 0: the translation) */
+        deact_mode = dm ? atoi(dm) : 0;
         const char *sw = getenv("HL_MATH_SWEPT_CAST");   /* (0: the swept cast stays with the translation) */
         swept_cast = !(sw && atoi(sw) == 0);
         hl_math_set_body_scalar(body_scalar);
@@ -733,12 +736,14 @@ enum { SIL_MAX = 4096 };
 enum {
     H_CALLS, H_OTHER_CALLER, H_FPCR, H_PROFILER_ON, H_CALLBACK_MASK, H_BIG, H_NATIVE, H_MOTIONS, H_EXACT_A, H_EXACT_B,
     H_MODIFIER, H_CLAMP_V, H_CLAMP_W, H_N_PATH, H_BIT5, H_MOVING, H_DEACT_CALL, H_DEACT_ZERO, H_CELL_RECORD, H_NEW_BLOCK,
-    H_PROFILER_RACE, H_COMPARED, H_CHECK_SKIPPED, H_MISMATCH, H_FAST, H_COUNT
+    H_PROFILER_RACE, H_COMPARED, H_CHECK_SKIPPED, H_MISMATCH, H_FAST, H_DEACT_NATIVE, H_DEACT_VALUES, H_DEACT_GUARD,
+    H_DEACT_SAT, H_DEACT_COMPARED, H_DEACT_MISMATCH, H_COUNT
 };
 static const char *const sil_name[H_COUNT] = {
     "calls", "other-caller", "fpcr", "profiler-on", "callback-mask", "big", "native", "motions", "exact-a", "exact-b",
     "modifier", "clamp-v", "clamp-w", "n-path", "bit5", "moving", "deact-call", "deact-zero", "cell-record",
-    "new-block", "profiler-race", "compared", "check-skipped", "mismatches", "fast"};
+    "new-block", "profiler-race", "compared", "check-skipped", "mismatches", "fast", "deact-native", "deact-values", "deact-guard",
+    "deact-saturate", "deact-compared", "deact-mismatch"};
 static volatile LONG64 sil_hist[H_COUNT];
 static volatile LONG sil_logged, sil_targets_logged;
 static void sil_count(int h) { InterlockedIncrement64(&sil_hist[h]); }
@@ -845,6 +850,56 @@ static void sil_clamp_record(Sil *s, uint32_t id, uint32_t kind, uint64_t ret) {
     put64(at + 4, 0x00ffffff00000006ull);
     put32(at + 12, id);
     put32(at + 16, kind);
+}
+
+/* the deactivation check 0x81830268 (physics-loops.md 35): answered natively (hl::math::deact_check) and applied to the record, or
+   declined (a value outside the rules, a static of the guest not yet initialised, a saturating narrow) and called as the guest
+   calls it. With HL_MATH_CHECK=1 the translation runs for real after the native answer and the record and the result are
+   compared; the translation's stay. The registers x0 to x4 are set by the caller (the translation reads them). */
+static uint64_t sil_deact(Sil *s, uint64_t rec, uint64_t M, uint64_t P, uint64_t pw, uint64_t sq) {
+    Ctx *c = s->c;
+    const uint64_t t0 = time_on ? __builtin_ia32_rdtsc() : 0;
+    if (deact_mode) {
+        const hl_math_deact_args args = {.rec = rec, .motion = M, .params = P, .prev = pw, .sq = sq, .global = s->G,
+                                         .scalar = deact_mode == 2};
+        hl_math_deact_plan plan;
+        if (hl_math_deact(hl_host(), &args, &plan)) {
+            sil_count(H_DEACT_NATIVE);
+            if (check) {
+                const uint64_t r = sil_call(s, 0x81830268ULL, 0x8182eab4ULL);
+                sil_count(H_DEACT_COMPARED);
+                if (memcmp(GP(rec), plan.rec, 16) || (uint32_t)r != plan.result) {
+                    sil_count(H_DEACT_MISMATCH);
+                    static volatile LONG logged;
+                    if (InterlockedIncrement(&logged) <= LOG_FIRST) {
+                        char a[80], b[80], h[80];
+                        hex(a, sizeof a, (const uint8_t *)GP(rec), 16);
+                        hex(b, sizeof b, plan.rec, 16);
+                        hex(h, sizeof h, (const uint8_t *)GP(M + 0), 16);
+                        hos_log("hl math: deact MISMATCH rec translated %s / native %s (result %#x / %#x) motion %s", a, b, (uint32_t)r,
+                                plan.result, h);
+                    }
+                }
+                return r;
+            }
+            for (int i = 0; i < 16;) {
+                if (!(plan.stored >> i & 1)) {
+                    i++;
+                    continue;
+                }
+                int j = i;
+                while (j < 16 && (plan.stored >> j & 1)) j++;
+                memcpy(GP(rec + i), plan.rec + i, (size_t)(j - i));
+                HOS_WRITTEN(GP(rec + i), j - i);
+                i = j;
+            }
+            if (time_on) sc_note(0x81830268ULL, __builtin_ia32_rdtsc() - t0);
+            return plan.result;
+        }
+        sil_count(plan.decline == 2 ? H_DEACT_GUARD : plan.decline == 3 ? H_DEACT_SAT : H_DEACT_VALUES);
+    }
+    (void)c;
+    return sil_call(s, 0x81830268ULL, 0x8182eab4ULL);
 }
 
 /* the whole function, natively; the preconditions are the caller's (run_sil). profiler 0: the phive timer hooks left
@@ -987,7 +1042,7 @@ static void sil_native(Ctx *c, int profiler, SilAccLog *log) {
                 c->x[3] = sp + 0x170;
                 c->x[4] = s.fp - 0x58;
                 sil_count(H_DEACT_CALL);
-                if ((uint32_t)sil_call(&s, 0x81830268ULL, 0x8182eab4ULL)) {
+                if ((uint32_t)sil_deact(&s, rec, M, c->x[2], sp + 0x170, s.fp - 0x58)) {
                     const int32_t bit = (int32_t)(i + (uint32_t)first);
                     const uint64_t word = bits + (uint64_t)(int64_t)(bit >> 5) * 4;
                     put32(word, G32(word) | (1u << (bit & 31)));

@@ -17,6 +17,7 @@
 #include "hl/math/Bounds.h"
 #include "hl/math/Capsule.h"
 #include "hl/math/Cloth.h"
+#include "hl/math/Deact.h"
 #include "hl/math/Exact.h"
 #include "hl/math/MotionStep.h"
 #include "hl/math/Solver.h"
@@ -3204,8 +3205,12 @@ void swept_transform_matches_the_twin() {
         const bool real_tables = have && round % 4 != 3;
         if (real_tables) std::memcpy(s.tbl, real, sizeof real);
         else
-            for (auto& tb : s.tbl)
-                for (uint8_t& v : tb) v = (uint8_t)(bb_rnd() % 18);
+            for (auto& tb : s.tbl) {   // (our own index vectors of the shape the function takes: each float lane picks a whole lane)
+                for (int lane = 0; lane < 4; lane++) {
+                    const uint32_t k = bb_rnd() % 4;
+                    for (int by = 0; by < 4; by++) tb[lane * 4 + by] = (uint8_t)(k * 4 + by);
+                }
+            }
         math::PreciseTransform a, b;
         std::memset(&a, 0x5a, sizeof a), std::memset(&b, 0x5a, sizeof b);
         const bool ra = math::swept_transform(s, a), rb = swept_twin::transform(s, b);
@@ -3226,9 +3231,85 @@ void swept_transform_matches_the_twin() {
     }
     std::printf("swept transform/twin: %d inputs, answered %d, differences %d; real tables %s: %d rotations, %d not orthonormal\n",
                 total, answered, mism, have ? "used" : "not available (HL_SWEPT_TBL)", rotations, bad_rotations);
-    // (the game's tables are local only: without them the index vectors are random and few inputs are answered, so only the
-    // twin comparison counts there; with them, the answered share and the rotations are checked too)
-    CHECK(mism == 0 && answered > (have ? 50000 : 100) && bad_rotations * 10000 <= rotations);   // (a very large step leaves the polynomial's range)
+    // (the game's tables are local only: without them our own lane permutations are used and only the twin comparison and the
+    // answered share count; with them the rotations are checked too)
+    CHECK(mism == 0 && answered > (have ? 50000 : 20000) && bad_rotations * 10000 <= rotations);   // (a very large step leaves the polynomial's range)
+}
+
+// ---- the deactivation check (0x81830268, PHYS-L3): the register sequence of Deact.cpp against the named-scalar twin ----
+void deact_matches_the_twin() {
+    int total = 0, answered = 0, mism = 0, heavy = 0, moved = 0, still = 0, accum = 0, zero_exit = 0, results = 0;
+    for (int round = 0; round < 400000; round++) {
+        const bool wild = round % 5 == 4;
+        math::DeactIn in;
+        std::memset(&in, 0, sizeof in);
+        for (uint8_t& b : in.rec) b = (uint8_t)bb_rnd();
+        in.rec[15] = bb_rnd() % 25 == 0 ? 1 : 0;
+        in.rec[11] = bb_rnd() % 4 == 0 ? 0 : (uint8_t)(bb_rnd() % (bb_rnd() % 3 ? 24 : 250));
+        in.rec[10] = bb_rnd() % 2 ? (uint8_t)(bb_rnd() % 256) : (uint8_t)(((bb_rnd() % 64) << 2) | 3);
+        in.rec[12] = (uint8_t)(bb_rnd() % 300), in.rec[13] = (uint8_t)(bb_rnd() % 300), in.rec[14] = (uint8_t)(bb_rnd() % 300);
+        const float mrange = bb_rnd() % 3 ? 1.0f : 6.0f;
+        for (float& f : in.m0) f = bb_val(wild, -mrange, mrange);
+        for (double& d : in.pos) d = (double)bb_val(wild, -300, 300);
+        const bool still_body = bb_rnd() % 3 == 0;
+        for (float& f : in.m40) f = still_body ? bb_val(wild, -1e-3f, 1e-3f) : bb_val(wild, -3, 3);
+        for (float& f : in.m48) f = bb_rnd() % 6 == 0 ? 0.0f : still_body ? bb_val(wild, -1e-3f, 1e-3f) : bb_val(wild, -3, 3);
+        in.p4 = bb_val(wild, 1e-6f, 1.0f), in.p8 = bb_val(wild, 1e-6f, 1.0f), in.p12 = bb_val(wild, 0.002f, 0.2f);
+        in.p16 = (int16_t)bb_rnd(), in.p18 = (int16_t)bb_rnd();
+        in.p20 = (uint8_t)(bb_rnd() % 3 ? bb_rnd() % 40 : bb_rnd() % 256);
+        in.p21 = (uint8_t)(bb_rnd() % 256), in.p22 = (uint8_t)(bb_rnd() % 256);
+        in.p23 = (uint8_t)(bb_rnd() % 60), in.p24 = (uint8_t)(bb_rnd() % 256);
+        for (float& f : in.prev) f = bb_rnd() % 5 == 0 ? 0.0f : bb_val(wild, -2, 2);
+        for (float& f : in.sq) f = bb_val(wild, 0, 0.5f);
+        for (float& f : in.g96) f = bb_val(wild, 0.5f, 1.5f);
+        for (float& f : in.g336) f = bb_val(wild, 0, 1.0f);
+        for (uint8_t& v : in.idx) v = 255;
+        if (bb_rnd() % 8) {   // (lanes of the vector picked whole, or zero)
+            for (int lane = 0; lane < 4; lane++) {
+                const uint32_t k = bb_rnd() % 5;
+                for (int by = 0; by < 4; by++) in.idx[lane * 4 + by] = k == 4 ? 255 : (uint8_t)(k * 4 + by);
+            }
+        } else {
+            for (uint8_t& v : in.idx) v = (uint8_t)(bb_rnd() % 18);
+        }
+        in.c1[0] = in.c1[1] = bb_val(false, 90, 140);
+        in.c2[0] = in.c2[1] = bb_val(false, 0.004f, 0.02f);
+        if (bb_rnd() % 7 == 0) in.c1[1] = bb_val(false, 90, 140), in.c2[1] = bb_val(false, 0.004f, 0.02f);
+        in.guard1 = bb_rnd() % 20 != 0;
+        in.guard2 = bb_rnd() % 20 != 0;
+        if (bb_rnd() % 2) {   // a settled body: the record holds the position and speed bytes this call would store
+            for (float& f : in.sq) f = bb_val(false, 0, 1e-5f);
+            for (float& f : in.m48) f = bb_val(false, -1e-3f, 1e-3f);
+            in.p4 = bb_val(false, 0.01f, 1.0f), in.p8 = bb_val(false, 0.01f, 1.0f);
+            const float k1 = 1024.0f * in.p12;
+            uint32_t packed = 0;
+            for (int i = 0; i < 3; i++) packed |= ((uint32_t)(int32_t)(k1 * (float)(double)(float)in.pos[i]) & 1023u) << (10 * i);
+            std::memcpy(in.rec, &packed, 4);
+            for (int i = 0; i < 4; i++) in.rec[4 + i] = (uint8_t)((int32_t)(in.c1[i & 1] * in.m0[i]) + 128 + (int)(bb_rnd() % 7 == 0 ? bb_rnd() % 9 : 0) - (bb_rnd() % 7 == 0 ? 4 : 0));
+            if (bb_rnd() % 2) in.rec[11] = (uint8_t)((bb_rnd() % 30) * 4);
+            if (bb_rnd() % 2) in.rec[10] = (uint8_t)(((bb_rnd() % 64) << 2) | 3);
+        }
+        math::DeactOut a, b;
+        std::memset(&a, 0x5a, sizeof a), std::memset(&b, 0x5a, sizeof b);
+        math::DeactDecline wa, wb;
+        const bool ra = math::deact_check(in, a, wa), rb = math::deact_check_twin(in, b, wb);
+        total++;
+        if (ra != rb || (ra && (std::memcmp(a.rec, b.rec, 16) != 0 || a.stored != b.stored || a.result != b.result))) {
+            if (++mism < 6) std::printf("deact differs from the twin: round %d answers %d %d why %d %d result %x %x stored %x %x\n", round, ra, rb, (int)wa, (int)wb, a.result, b.result, a.stored, b.stored);
+        }
+        if (rb) {
+            answered++;
+            if (b.stored & 1) heavy++;
+            if (b.stored & (1u << 8)) accum++;
+            if (b.result) results++;
+            if (b.rec[11] == 0) moved++;
+            if (b.rec[10] == 0) zero_exit++;
+            if (b.stored & 1 && b.rec[11] != 0) still++;
+        }
+    }
+    std::printf("deact/twin: %d inputs, answered %d, differences %d; position stored %d, moved %d, still-reset %d, accumulator %d, resets %d, true %d\n",
+                total, answered, mism, heavy, moved, still, accum, zero_exit, results);
+    CHECK(mism == 0 && answered > 40000 && heavy > 5000 && accum > 5000 && results > 500);
 }
 
 int main() {
@@ -3251,6 +3332,7 @@ int main() {
     shape_blocks_match_scalar();
     shape_boxes_match_the_register_twin();
     swept_transform_matches_the_twin();
+    deact_matches_the_twin();
     body_box_inline();
     motion_step_still();
     motion_step_moving();
