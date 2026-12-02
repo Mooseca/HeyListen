@@ -187,8 +187,8 @@ static int relxf_inputs(const Ctx *c, Span *s) {
     return 2;
 }
 
-extern volatile int hl_gate_on_81c7bd00, hl_gate_on_81b38800, hl_gate_on_81c7f880, hl_gate_on_80ba6d80, hl_gate_on_81746440, hl_gate_on_800a8400, hl_gate_on_817d9d80, hl_gate_on_8182dc20, hl_gate_on_817036a0, hl_gate_on_817472e0, hl_gate_on_81b5a3c0, hl_gate_on_81b8c000, hl_gate_on_8182d2c0;
-enum { U2, AFFINE, U1, SPHERE, U3, SIL, SUPPORT, RELXF, BEND, LINK, CLOTHBOX, BENDLINK, RANGE, STRETCH, BONEDEFORM, COLLIDE, SUBINT, SOLVER, SOLSKIP, ROWS, ROWS7, TAILCOPY, TAILSCAN, DEFSCAN, CAPSULE, COLLIDE1, CPROLOG, UNITS };
+extern volatile int hl_gate_on_81c7bd00, hl_gate_on_81b38800, hl_gate_on_81c7f880, hl_gate_on_80ba6d80, hl_gate_on_81746440, hl_gate_on_800a8400, hl_gate_on_817d9d80, hl_gate_on_8182dc20, hl_gate_on_817036a0, hl_gate_on_817472e0, hl_gate_on_81b5a3c0, hl_gate_on_81b8c000, hl_gate_on_8182d2c0, hl_gate_on_85751760;
+enum { U2, AFFINE, U1, SPHERE, U3, SIL, SUPPORT, RELXF, BEND, LINK, CLOTHBOX, BENDLINK, RANGE, STRETCH, BONEDEFORM, COLLIDE, SUBINT, SOLVER, SOLSKIP, ROWS, ROWS7, TAILCOPY, TAILSCAN, DEFSCAN, CAPSULE, COLLIDE1, CPROLOG, SINF, UNITS };
 /* validated: HL_MATH_CHECK=1 over full runs of kokiri-idle, castle-move and hyrule-walk (PC 3050, 2026-11-13) compared
    0.95 M (u2), 27 M (affine), 2.0 M (u1), 1.9 M (sphere) calls with no mismatch (physics-loops.md section 8); u3 over
    the three scenes on the main PC (2026-11-14): 1.01 M calls compared, no mismatch; sil (the whole function, replayed)
@@ -257,11 +257,14 @@ static Unit units[UNITS] = {
     /* (the collide step's two prologue callees, the candidate box 0x81b507e0 and the set's key 0x81b37f00, answered inside the
        drivers of collide's modes 0 and 1: col_box, col_key; physics-loops.md 38) */
     [CPROLOG] = {.name = "cprolog", .guest = 0x81b507e0ULL, .validated = 1},
+    /* (the libm single-precision sine, called directly from about a thousand sites: run_sinf through its gate; physics-loops.md 38) */
+    [SINF] = {.name = "sinf", .guest = 0x85751760ULL, .validated = 1, .gate = &hl_gate_on_85751760},
 };
 
 /* ---- switches ---- */
 static int mode = HL_MATH_DEFAULT, check = 0, log_on = 0;
 static int probe_cloth;
+static int sinf_off;   /* (HL_MATH_SINF=0: the sine unit's gate stays in and declines every call: the translation, timed the same way, for A / B) */
 static int probe_solver;
 static void ps_report(void);
 static void probe_report(void);
@@ -366,6 +369,8 @@ __attribute__((constructor)) static void hl_math_switches(void) {
         shape_boxes = !(sb && atoi(sb) == 0);
         const char *dm = getenv("HL_MATH_DEACT");   /* (1: native; 2: the scalar twin; default 0: the translation) */
         deact_mode = dm ? atoi(dm) : 0;
+        const char *sf = getenv("HL_MATH_SINF");   /* (0: the sine's gate declines every call, for A / B under HL_MATH_TIME) */
+        sinf_off = sf && atoi(sf) == 0;
         const char *sw = getenv("HL_MATH_SWEPT_CAST");   /* (0: the swept cast stays with the translation) */
         swept_cast = !(sw && atoi(sw) == 0);
         hl_math_set_body_scalar(body_scalar);
@@ -4684,7 +4689,72 @@ HL_GATE(80162aa0, "30dee601051840d4") { return cl_timer(11, c); }
 HL_GATE(81db9a40, "14a09eafd14bbe84") { return cl_timer(12, c); }
 HL_GATE(81cdff40, "445b22ad3684cd3f") { return cl_timer(13, c); }
 HL_GATE(81b3a558, "bab255bb09a1cf36") { return cl_timer(14, c); }
-HL_GATE(85751760, "77f626dbb8e7c334") { return cl_timer(15, c); }
+/* ---- sinf: 0x85751760, the game's libm single-precision sine (physics-loops.md 38) ----
+   s0 the argument, the answer in s0 (v0 = {answer, 0, 0, 0}); d8 and d9 are saved and restored by the function (their upper
+   halves come back zero), everything else it touches is a caller-saved register. The guest's fast paths (|y| below 120; the
+   tiny arguments it returns as they are) are answered; the rest (large arguments, NaN, infinity, a denormal, a subnormal
+   answer) is declined before anything is written and the translation runs. The check runs both and compares v0, the upper
+   halves of v8 and v9 and the FPSR (IXC aside: the translation raises it on an inexact narrowing, the check ORs it in). */
+#define SINF_TAB 0x85c7f930ULL   /* (232 bytes of the module's data: the two coefficient sets and the reduction constants) */
+static int run_sinf(Unit *u, Ctx *c) {
+    if (bypass) return 0;
+    if (started != 1) start();
+    if (!u->native_on && !u->check_on) return 0;
+    if (sinf_off) return 0;
+    if (log_on) {
+        InterlockedIncrement64(&u->calls);
+        static volatile LONG once;
+        if (!InterlockedExchange(&once, 1)) atexit(report_at_exit);
+        report(0);
+    }
+    if (c->fpcr & ~FPCR_FZ) {
+        InterlockedIncrement64(&u->declined_fpcr);
+        return 0;
+    }
+    float y, r = 0;
+    int inexact = 0;
+    memcpy(&y, &c->vreg[0][0], 4);
+    uint32_t yb;
+    memcpy(&yb, &y, 4);
+    const int k = hl_math_sinf(GP(SINF_TAB), y, &r, &inexact);
+    if (!k) {
+        InterlockedIncrement64(&u->declined_inputs);
+        return 0;
+    }
+    uint32_t rb;
+    memcpy(&rb, &r, 4);
+    if (u->check_on) {
+        const uint64_t v0a = c->vreg[0][0], v0b = c->vreg[0][1], fpsr0 = c->fpsr, v8 = c->vreg[8][0], v9 = c->vreg[9][0];
+        bypass = 1;
+        u->translated(c);
+        bypass = 0;
+        InterlockedIncrement64(&u->compared);
+        const uint64_t want0 = k == 1 ? (uint64_t)rb : v0a, want1 = k == 1 ? 0 : v0b;
+        if (c->vreg[0][0] != want0 || c->vreg[0][1] != want1 || c->vreg[8][1] != 0 || c->vreg[9][1] != 0 || c->vreg[8][0] != v8 ||
+            c->vreg[9][0] != v9) {
+            InterlockedIncrement64(&u->mismatches);
+            if (InterlockedIncrement(&u->logged) <= LOG_FIRST)
+                hos_log("hl math: sinf MISMATCH y %08x: translated v0 %016llx %016llx native %016llx %016llx", yb,
+                        (unsigned long long)c->vreg[0][0], (unsigned long long)c->vreg[0][1], (unsigned long long)want0, (unsigned long long)want1);
+        }
+        const uint64_t fw = fpsr0 | (inexact && k == 1 ? FPSR_IXC : 0);
+        if ((c->fpsr | FPSR_IXC) != (fw | FPSR_IXC)) InterlockedIncrement64(&u->fpsr_differs);
+        return 1;
+    }
+    if (k == 1) {
+        c->vreg[0][0] = rb;
+        c->vreg[0][1] = 0;
+        if (inexact) c->fpsr |= FPSR_IXC;
+    }
+    c->vreg[8][1] = 0;
+    c->vreg[9][1] = 0;
+    InterlockedIncrement64(&u->answered);
+    return 1;
+}
+HL_GATE(85751760, "77f626dbb8e7c334") {
+    if (units[SINF].native_on || units[SINF].check_on) return timed(&units[SINF], c, run_sinf);
+    return cl_timer(15, c);
+}
 HL_GATE(81c1a240, "8d2b9fe2a98d8ebc") { return cl_timer(16, c); }
 HL_GATE(81b574bc, "f8550196628b0cdb") { return cl_timer(17, c); }
 HL_GATE(81cdefa0, "116577970d56be15") { return cl_timer(18, c); }
@@ -4698,7 +4768,8 @@ static void gates_extra(void) {
     hl_gate_on_8016b320 = hl_gate_on_80166100 = hl_gate_on_8016b620 = hl_gate_on_81b47080 = hl_gate_on_81b56de0 = time_on;
     hl_gate_on_81b58720 = hl_gate_on_81b57a80 = hl_gate_on_81c66a60 = hl_gate_on_8003d320 = hl_gate_on_8003dac0 = time_on;
     hl_gate_on_80168320 = hl_gate_on_80162aa0 = hl_gate_on_81db9a40 = hl_gate_on_81cdff40 = hl_gate_on_81b3a558 = time_on;
-    hl_gate_on_85751760 = hl_gate_on_81c1a240 = hl_gate_on_81b574bc = time_on;
+    hl_gate_on_85751760 = time_on || units[SINF].native_on || units[SINF].check_on;
+    hl_gate_on_81c1a240 = hl_gate_on_81b574bc = time_on;
     hl_gate_on_81785c60 = hl_gate_on_817893a0 = hl_gate_on_81784840 = hl_gate_on_81784a80 = time_on;
     hl_gate_on_81784260 = hl_gate_on_81784460 = hl_gate_on_81784620 = hl_gate_on_8178413c = hl_gate_on_81775920 = time_on;
 }

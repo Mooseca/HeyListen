@@ -225,6 +225,9 @@ typedef struct {
 } hl_math_capsule;
 int hl_math_cloth_capsule(const hl_math_capsule *c);
 int hl_math_capsule_ends(const void *record20, const void *transform20, int fz, float *a, float *b);
+/* the guest's single-precision sine (hl/math/Sinf.h) from the 232-byte table at its sign table: 0 declined, 1 *out is the
+   answer, 2 the guest returns its argument unchanged; inexact: the narrowing lost a bit */
+int hl_math_sinf(const void *table, float y, float *out, int *inexact);
 /* the candidate box 0x81b507e0 makes (hl/math/Capsule.h capsule_box): the record's float4s at +0x20 .. +0x50, the transform's at
    +0x20 and +0x30, the 16-byte start vector, the transform's radius and the margin; lo and hi (float4 each) written; 1, or
    0: declined, nothing written */

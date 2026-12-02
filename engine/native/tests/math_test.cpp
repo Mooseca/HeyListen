@@ -20,6 +20,7 @@
 #include "hl/math/Deact.h"
 #include "hl/math/Exact.h"
 #include "hl/math/MotionStep.h"
+#include "hl/math/Sinf.h"
 #include "hl/math/Solver.h"
 #include "hl/math/SubStep.h"
 #include "hl/math/Vec.h"
@@ -3373,6 +3374,128 @@ void capsule_box_matches_the_register_twin() {
     CHECK(answered > total / 4);
 }
 
+// ---- the guest's single-precision sine (0x85751760, CLOTH-L1): the optimised-routines sinf written from its source (a table
+// of two coefficient sets, the quadrant by n & 3 and n & 2) against sinf_fast, which follows the guest's instruction stream.
+// The 232 bytes of table are synthetic here (a sine-like polynomial with random low terms and our own layout of the guest's
+// 112-byte sets); nothing of the game's is in the tree. Every float of the handled range of the sort that matters is tried:
+// random bit patterns over all exponents, every boundary exponent, signed zeros and the special values ---
+namespace sinf_twin {
+struct Set {
+    double sign[4], hpi_inv, hpi, c0, c1, c2, c3, c4, s1, s2, s3;
+};
+static_assert(sizeof(Set) == 112, "the guest's set is 112 bytes");
+float poly(double x, double x2, const Set& p, int n, bool* inexact) {
+    double r;
+    if ((n & 1) == 0) {
+        const double x3 = x * x2;
+        const double s1 = std::fma(x2, p.s3, p.s2);   // p.s2 + x2 p.s3, fused as the guest's FMADD
+        const double x7 = x3 * x2;
+        const double s = std::fma(x3, p.s1, x);
+        r = std::fma(x7, s1, s);
+    } else {
+        const double x4 = x2 * x2;
+        const double c2 = std::fma(x2, p.c4, p.c3);
+        const double c1 = std::fma(x2, p.c1, p.c0);
+        const double x6 = x2 * x4;
+        const double c = std::fma(x4, p.c2, c1);
+        r = std::fma(x6, c2, c);
+    }
+    const float f = (float)r;
+    *inexact = (double)f != r;
+    return f;
+}
+// 0: declined (outside the handled range), 1: value, 2: unchanged
+int sinf_source(const Set t[2], float y, float* out, bool* inexact) {
+    const uint32_t b = math::bits(y), top = (b >> 20) & 0x7ff;
+    const double x = (double)y;
+    *inexact = false;
+    if (top < 1012) {
+        if (top < 920) {
+            if (top > 7 || y == 0.0f) return 2;
+            return 0;
+        }
+        *out = poly(x, x * x, t[0], 0, inexact);
+    } else if (top < 1071) {
+        const double q = x * t[0].hpi_inv;
+        double rq = std::round(q);
+        const long long n = (long long)rq;
+        const double r = std::fma(-rq, t[0].hpi, x);
+        const double sgn = t[0].sign[n & 3];
+        const Set& p = (n & 2) ? t[1] : t[0];
+        *out = poly(r * sgn, r * r, p, (int)n, inexact);
+    } else {
+        return 0;
+    }
+    const uint32_t ob = math::bits(*out);
+    if ((ob & 0x7fffffffu) < 0x00800000u || (ob & 0x7f800000u) == 0x7f800000u) return 0;
+    return 1;
+}
+}   // namespace sinf_twin
+
+void sinf_matches_the_source() {
+    Rng r;
+    sinf_twin::Set t[2];
+    for (int k = 0; k < 2; k++) {
+        t[k] = {{1.0, 1.0, -1.0, -1.0}, 0.6366197723675814, 1.5707963267948966, 1.0 - 0.5 * k, -0.5 * (1 + 0.01 * k), 0.04166 + 0.001 * k,
+                -0.0013888 - 0.0001 * k, 2.4801e-5 * (1 + k), -0.166666 + 0.0001 * k, 0.0083333 - 0.00001 * k, -0.000198 * (1 + 0.1 * k)};
+    }
+    uint8_t tab[232];
+    std::memset(tab, 0, sizeof tab);
+    std::memcpy(tab, &t[0], 112);
+    std::memcpy(tab + 112, &t[1], 112);
+    int total = 0, value = 0, unchanged = 0, declined = 0, diff = 0, inexact_diff = 0;
+    auto one = [&](float y) {
+        float a = 0, b = 0;
+        bool ia = false, ib = false;
+        const int ka = math::sinf_fast(tab, y, &a, &ia), kb = sinf_twin::sinf_source(t, y, &b, &ib);
+        total++;
+        if (ka != kb) {
+            if (++diff < 4) std::printf("sinf kinds differ: y %08x native %d source %d\n", math::bits(y), ka, kb);
+            return;
+        }
+        if (ka == 1) {
+            value++;
+            if (math::bits(a) != math::bits(b)) {
+                if (++diff < 4) std::printf("sinf differs: y %08x native %08x source %08x\n", math::bits(y), math::bits(a), math::bits(b));
+            }
+            if (ia != ib) inexact_diff++;
+        } else if (ka == 2) {
+            unchanged++;
+        } else {
+            declined++;
+        }
+    };
+    for (int round = 0; round < 3000000; round++) {
+        uint32_t b;
+        switch (round % 4) {
+            case 0: b = (uint32_t)r.next(); break;                                  // any bit pattern
+            case 1: b = ((uint32_t)r.next() & 0x807fffffu) | (((uint32_t)(r.next() % 20) + 1008) << 23); break;   // exponents 1008 .. 1027 /8 .. mostly the handled range
+            case 2: b = f32(0x3f000000u + (uint32_t)(r.next() % 0x04000000u)) == 0.0f ? 0 : 0x3f000000u + (uint32_t)(r.next() % 0x04000000u); b |= (uint32_t)(r.next() & 1) << 31; break;   // 0.5 .. 2^13/..
+            default: b = (uint32_t)(0x39000000u + (r.next() % 0x0a000000u)); b |= (uint32_t)(r.next() & 1) << 31; break;   // 2^-13 .. 2^8
+        }
+        one(f32(b));
+    }
+    // the boundaries of the range tests, and the quadrant edges, both signs
+    for (uint32_t e = 0x3f400000u; e < 0x3f800000u; e += 0x1000u) one(f32(e)), one(-f32(e));
+    for (uint32_t e = 0x42f00000u - 0x1000u; e < 0x42f00000u + 0x1000u; e += 7u) one(f32(e)), one(-f32(e));
+    for (uint32_t e : {0u, 0x80000000u, 1u, 0x80000001u, 0x007fffffu, 0x00800000u, 0x7f800000u, 0xff800000u, 0x7fc00000u, 0x7f800001u})
+        one(f32(e));
+    for (int k = 1; k < 90; k++) {   // multiples of pi / 2, and the floats next to them
+        const float m = (float)(k * 1.5707963267948966);
+        for (int d = -3; d <= 3; d++) one(f32(math::bits(m) + (uint32_t)d)), one(-f32(math::bits(m) + (uint32_t)d));
+    }
+    std::printf("sinf/source: %d inputs, value %d, unchanged %d, declined %d, differences %d (inexact flag %d)\n", total, value, unchanged,
+                declined, diff, inexact_diff);
+    CHECK(diff == 0 && inexact_diff == 0);
+    CHECK(value > total / 4);
+    float o;
+    bool ix;
+    CHECK(math::sinf_fast(tab, 200.0f, &o, &ix) == math::kSinfDecline);
+    int ixi = 0;
+    CHECK(hl_math_sinf(tab, 0.5f, &o, &ixi) == 1 && math::bits(o) != 0);
+    CHECK(hl_math_sinf(tab, 0.0f, &o, &ixi) == 2);
+}
+
 // ---- the swept cast's second transform (0x817d8c90, PHYS-L2): the register sequence of Bounds.cpp against the same
 // arithmetic written as named scalars; with the guest's real index tables (a local dump, HL_SWEPT_TBL=<file>; the game's bytes
 // are never in the tree) the result is also checked to be a rotation ---
@@ -3669,6 +3792,7 @@ int main() {
     cloth_capsule();
     cloth_collide1();
     capsule_box_matches_the_register_twin();
+    sinf_matches_the_source();
     vector_blocks();
     motion_fast_matches_the_step();
     sub_step_matches_the_registers();
