@@ -2,7 +2,7 @@
  "schema": 1,
  "generated_by": "engine/scripts/list_switches.py",
  "scope": "C, C++ and headers under engine/ (engine/tests and vendored trees other than a64-kit excluded) and the Python the builder, the lifter and the scripts run: getenv, std::getenv, _wgetenv, the code's own env helpers and table-driven reads, and os.environ.",
- "count": 1671,
+ "count": 1673,
  "switches": [
   {
    "name": "A64_",
@@ -4308,7 +4308,7 @@
     },
     {
      "path": "host/nvn_native.c",
-     "line": 3048
+     "line": 3224
     }
    ],
    "default": "unset",
@@ -4429,7 +4429,7 @@
     },
     {
      "path": "host/nvn_native.c",
-     "line": 1886
+     "line": 1919
     }
    ],
    "default": "unset",
@@ -4450,7 +4450,7 @@
    "files": [
     {
      "path": "host/nvn_native.c",
-     "line": 2448
+     "line": 2557
     }
    ],
    "default": "unset",
@@ -6132,7 +6132,7 @@
    "files": [
     {
      "path": "host/nvn_native.c",
-     "line": 2230
+     "line": 2339
     }
    ],
    "default": "0",
@@ -8833,6 +8833,48 @@
    "use": null
   },
   {
+   "name": "HOS_NVN_CALL_REF",
+   "area": "host",
+   "group": "NVN graphics driver",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/nvn_native.c",
+     "line": 2121
+    }
+   ],
+   "default": "unset",
+   "values": "text (`1` named)",
+   "explanation": "HOS_NVN_CALL_REF=1 (see flatten): not with the draw capture's list markers or the uniform check, whose records the copies carry.",
+   "comment": "HOS_NVN_CALL_REF=1 (see flatten): not with the draw capture's list markers or the uniform check, whose records the copies carry.",
+   "documented_in": null,
+   "source": "comment at host/nvn_native.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HOS_NVN_CALL_REF_CHECK",
+   "area": "logging",
+   "group": "Checks and validation",
+   "audience": "diagnostic",
+   "files": [
+    {
+     "path": "host/nvn_native.c",
+     "line": 1961
+    }
+   ],
+   "default": "unset",
+   "values": "text (`1` named)",
+   "explanation": "With HOS_NVN_CALL_REF=1 the caller's segment gets a NOP_CALL_REF record of 32 bytes naming the called copy (a reference count on the callee keeps it from being freed while a caller copy that names it lives), and QueueSubmitCommands expands the references into one flat copy for the replay: the same bytes the inline copies were, in the same order, made at the submit instead of at the call. HOS_NVN_CALL_REF_CHECK=1: each copy also gets a hash of its expanded stream built from the hashes of its pieces, and the expansion made at a submit is hashed byte by byte and compared (a line in the log for every difference).",
+   "comment": "With HOS_NVN_CALL_REF=1 the caller's segment gets a NOP_CALL_REF record of 32 bytes naming the called copy (a reference count on the callee keeps it from being freed while a caller copy that names it lives), and QueueSubmitCommands expands the references into one flat copy for the replay: the same bytes the inline copies were, in the same order, made at the submit instead of at the call. HOS_NVN_CALL_REF_CHECK=1: each copy also gets a hash of its expanded stream built from the hashes of its pieces, and the expansion made at a submit is hashed byte by byte and compared (a line in the log for every difference).",
+   "documented_in": null,
+   "source": "comment at host/nvn_native.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
    "name": "HOS_NVN_CHMASK_LOG",
    "area": "logging",
    "group": "Logs and traces",
@@ -8840,7 +8882,7 @@
    "files": [
     {
      "path": "host/nvn_native.c",
-     "line": 2795
+     "line": 2904
     }
    ],
    "default": "off (unset)",
@@ -9012,7 +9054,7 @@
    "files": [
     {
      "path": "host/nvn_native.c",
-     "line": 1806
+     "line": 1837
     }
    ],
    "default": "off (unset)",
@@ -9075,7 +9117,7 @@
    "files": [
     {
      "path": "host/nvn_native.c",
-     "line": 1973
+     "line": 2052
     }
    ],
    "default": "unset",
@@ -9096,7 +9138,7 @@
    "files": [
     {
      "path": "host/nvn_native.c",
-     "line": 3692
+     "line": 3868
     }
    ],
    "default": "off (unset)",
@@ -9159,7 +9201,7 @@
    "files": [
     {
      "path": "host/nvn_native.c",
-     "line": 2589
+     "line": 2698
     }
    ],
    "default": "unset",
@@ -9180,12 +9222,12 @@
    "files": [
     {
      "path": "host/nvn_native.c",
-     "line": 2594
+     "line": 2703
     }
    ],
    "default": "unset",
    "values": "text",
-   "explanation": "undocumented: host/nvn_native.c:2594 (in `watch_draw()`) reads it as a text value: `const char *only = getenv(\"HOS_NVN_WATCH_DRAW_THREAD\");`. No comment in the source says what it changes.",
+   "explanation": "undocumented: host/nvn_native.c:2703 (in `watch_draw()`) reads it as a text value: `const char *only = getenv(\"HOS_NVN_WATCH_DRAW_THREAD\");`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -9201,7 +9243,7 @@
    "files": [
     {
      "path": "host/nvn_native.c",
-     "line": 2281
+     "line": 2390
     }
    ],
    "default": "0",
@@ -9222,7 +9264,7 @@
    "files": [
     {
      "path": "host/nvn_native.c",
-     "line": 2522
+     "line": 2631
     }
    ],
    "default": "0",
@@ -10027,7 +10069,7 @@
    "files": [
     {
      "path": "host/nvn_native.c",
-     "line": 1799
+     "line": 1830
     }
    ],
    "default": "unset",
@@ -20973,7 +21015,7 @@
     },
     {
      "path": "host/nvn_native.c",
-     "line": 2033
+     "line": 2112
     }
    ],
    "default": "unset",
@@ -25067,7 +25109,7 @@
     },
     {
      "path": "host/nvn_native.c",
-     "line": 2681
+     "line": 2790
     }
    ],
    "default": "off (unset)",

@@ -10,7 +10,7 @@ python -I engine/scripts/list_switches.py
 
 and commit both files. A test (`engine/tests/test_switches_documented.py`) fails when a switch read in the source is missing here or the data file is out of date.
 
-1671 switches: 56 players may be told to use, 411 diagnostic, 1204 developer-only; 1449 have a real explanation and 222 are marked `undocumented`.
+1673 switches: 56 players may be told to use, 412 diagnostic, 1205 developer-only; 1451 have a real explanation and 222 are marked `undocumented`.
 
 ## How to set a switch
 
@@ -70,9 +70,9 @@ The entries below say what each one does, its values and default, and when it is
 | [Audio](#audio) | 15 | 5 | 10 | 0 |
 | [Input and controllers](#input-and-controllers) | 14 | 1 | 13 | 0 |
 | [Native engine (`HL_*`)](#native-engine-hl_) | 156 | 1 | 44 | 111 |
-| [Host and OS (`HOS_*` and the system's variables)](#host-and-os-hos_-and-the-systems-variables) | 144 | 10 | 0 | 134 |
+| [Host and OS (`HOS_*` and the system's variables)](#host-and-os-hos_-and-the-systems-variables) | 145 | 10 | 0 | 135 |
 | [Telemetry and crash reports](#telemetry-and-crash-reports) | 12 | 0 | 12 | 0 |
-| [Diagnostics and logging](#diagnostics-and-logging) | 318 | 0 | 318 | 0 |
+| [Diagnostics and logging](#diagnostics-and-logging) | 319 | 0 | 319 | 0 |
 | [Build and lift time (`A64_*`, `RX_*` and `HOOKSHOT_*` the builder reads)](#build-and-lift-time-a64_-rx_-and-hookshot_-the-builder-reads) | 102 | 0 | 0 | 102 |
 
 ## Renderer: upscaling, frame generation, HDR, V-Sync and presentation
@@ -11049,7 +11049,7 @@ HOS_OPT_PERF_PACE, gpu/vk/perf_parts.h (what this thread waited on since its las
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/nvn_native.c:2448`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/nvn_native.c:2557`.
 
 #### `HL_UBO_MEMO` - developer
 
@@ -11093,7 +11093,7 @@ HL_WRAP_TEST=1 (off by default): the function-wrap proof. Wraps f_800219e0, a ge
 
 ## Host and OS (`HOS_*` and the system's variables)
 
-144 switches of the Horizon OS layer, the window and the system.
+145 switches of the Horizon OS layer, the window and the system.
 
 ### Frame rate and timing
 
@@ -11663,6 +11663,16 @@ undocumented: gpu/vk/report_info.cpp:116 (in `os_text()`) reads it as a text val
 
 ### NVN graphics driver
 
+#### `HOS_NVN_CALL_REF` - developer
+
+HOS_NVN_CALL_REF=1 (see flatten): not with the draw capture's list markers or the uniform check, whose records the copies carry.
+
+**Values:** text (`1` named). **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/nvn_native.c:2121`.
+
 #### `HOS_NVN_HOLD` - developer
 
 (HeyListen, TICK-054) HOS_NVN_HOLD=2: only the submits of threads other than the presenting one (the main thread's two a frame in OoT) are held, and the presenting thread replays them before its own next submit, its present, or whoever waits for them first (a fence wait, a finish, a flush, an event poll). The submit-time capture, the replay of those command buffers and their queue submits leave the main thread's critical path (~1.5 ms a frame of the Market's ~14: TICK-054's frame timeline), for the Presentation Thread, which idles ~5 ms a frame. The capture is taken at the flush, ~0.5-1.5 ms after the game's submit: HOS_NVN_HOLD_CHECK=1 measures what that changes (the pages the game wrote again between the two, and those whose bytes differ: host/rx_backend.c hos_hold_*), logged every 600 flushes.
@@ -11701,7 +11711,7 @@ HOS_NVN_NO_SWEEP=1: not. "COPYMARK" (hookshot) A slice of the buckets at a time:
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/nvn_native.c:1806`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/nvn_native.c:1837`.
 
 #### `HOS_NVN_POLL_AWAY` - developer
 
@@ -11731,7 +11741,7 @@ HOS_NVN_REC_SHIFT=12: by page.
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/nvn_native.c:1973`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/nvn_native.c:2052`.
 
 #### `HOS_NVN_STRICT` - developer
 
@@ -11741,7 +11751,7 @@ HOS_NVN_REC_SHIFT=12: by page.
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/nvn_native.c:3692`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/nvn_native.c:3868`.
 
 ### System and services
 
@@ -11853,7 +11863,7 @@ HOS_COND_RECORD (a test, default 0: conditions read at replay). 1: words seen ho
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/nvn_native.c:2230`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/nvn_native.c:2339`.
 
 #### `HOS_DISCORD` - developer
 
@@ -12675,7 +12685,7 @@ No crash window: the helper (`HeyListen --crash-watch <pid> <run id> <game folde
 
 ## Diagnostics and logging
 
-318 switches for logs, dumps, profiles and checks.
+319 switches for logs, dumps, profiles and checks.
 
 ### Logs and traces
 
@@ -12807,7 +12817,7 @@ HOS_MUTEX_TRACE=<ms> (diagnostic): waits longer than that are logged with the th
 
 **When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/nvn_native.c:2795`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/nvn_native.c:2904`.
 
 #### `HOS_NVN_DEVINFO_LOG` - diagnostic
 
@@ -12857,17 +12867,17 @@ HOS_NVN_WATCH_DRAW=<index count> (debugging): who records indexed draws of that 
 
 **When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/nvn_native.c:2589`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/nvn_native.c:2698`.
 
 #### `HOS_NVN_WATCH_DRAW_THREAD` - diagnostic
 
-undocumented: host/nvn_native.c:2594 (in `watch_draw()`) reads it as a text value: `const char *only = getenv("HOS_NVN_WATCH_DRAW_THREAD");`. No comment in the source says what it changes.
+undocumented: host/nvn_native.c:2703 (in `watch_draw()`) reads it as a text value: `const char *only = getenv("HOS_NVN_WATCH_DRAW_THREAD");`. No comment in the source says what it changes.
 
 **Values:** text. **Default:** unset.
 
 **When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/nvn_native.c:2594`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/nvn_native.c:2703`.
 
 #### `HOS_NVN_WATCH_RT` - diagnostic
 
@@ -12877,7 +12887,7 @@ HOS_NVN_WATCH_RT=<guest hex> (debugging): who sets that render target, as guest 
 
 **When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/nvn_native.c:2281`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/nvn_native.c:2390`.
 
 #### `HOS_NVN_WATCH_TEX` - diagnostic
 
@@ -12887,7 +12897,7 @@ HOS_NVN_WATCH_TEX=<handle hex> (debugging): who binds that texture handle, as gu
 
 **When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/nvn_native.c:2522`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/nvn_native.c:2631`.
 
 #### `HOS_PRESENT_TRACE` - diagnostic
 
@@ -12927,7 +12937,7 @@ CPU writes are seen through write watch (stream R2, HOS_RB_LR_LOG=1) the CPU's r
 
 **When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/nvn_native.c:1799`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/nvn_native.c:1830`.
 
 #### `HOS_RES_LOG` - diagnostic
 
@@ -15654,6 +15664,16 @@ The centre texel after every pass: `probe_<frame>.txt` at a flash (1), or `probe
 **Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_main.cpp:592` and 2 more places.
 
 ### Checks and validation
+
+#### `HOS_NVN_CALL_REF_CHECK` - diagnostic
+
+With HOS_NVN_CALL_REF=1 the caller's segment gets a NOP_CALL_REF record of 32 bytes naming the called copy (a reference count on the callee keeps it from being freed while a caller copy that names it lives), and QueueSubmitCommands expands the references into one flat copy for the replay: the same bytes the inline copies were, in the same order, made at the submit instead of at the call. HOS_NVN_CALL_REF_CHECK=1: each copy also gets a hash of its expanded stream built from the hashes of its pieces, and the expansion made at a submit is hashed byte by byte and compared (a line in the log for every difference).
+
+**Values:** text (`1` named). **Default:** unset.
+
+**When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/nvn_native.c:1961`.
 
 #### `HOS_NVN_HOLD_CHECK` - diagnostic
 
