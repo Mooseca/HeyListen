@@ -347,3 +347,23 @@ the log (`threads: HOS_SPIN_AUTO=...: N physical cores for the game, 8 wanted fo
 would turn the spin off here too. The 3050 (5 cores for the game) gets 0 us. The default stays 20 us until the 3050 says so: request 03 (`E:\OOT\scratch-gamecpu\requests\03.md`) measures 20 / 0 / 5 / 10 us,
 Market and Field, 4 rounds, traced. Adopt the rule as a default if 0 is not worse than 20 in every round pair there and not worse on this PC; if an intermediate value beats both, change the rule's
 value instead of 0.
+
+
+# Fourth session (JOBS1, 2 December 2026): the player's actor job starts late, and a rule that starts it first
+
+## What was measured (job-marked trace, Market, this PC; build ch1b, 336 frames; then jb1a)
+
+- **0x800b3ce0 is a cluster of about 26 jobs a frame** (55 job objects over the window); one object, the same every frame, is the long one (847 us mean here against 140-160 us for the next two): the player's.
+  In all 336 frames it **starts at +178 us (median; p10 146, p90 224) after the first of its cluster, with 15 other instances started before it** (p10 12, p90 18), runs 834 us, and ends the cluster. A cluster spans 1,121 us. Started first it would end about 180 us earlier: on the 3050 (job lengths there about 2.2 times these) that is the 0.36-0.4 ms already recorded in `chain-gpu-3050.md`. This is a measurement of the order, not of the frame.
+- The cloth worlds (0x80166100) show the same shape: 41 objects, the three longest 700 / 499 / 456 us, the first of them started at +160 us behind 7 others.
+- **The wake-ups of the module workers' job 0x83b001c0** (measured here and on the 3050): 1,640 of its 2,014 ms in the window are event waits at the caller address 0x8007fe40 (not an event), each ended by a BaseProcExecutor after it finished a job; the job costs nothing itself.
+- Where the player's job spends its samples (the Market sample of 1 Dec, all instances of 0x800b3ce0): 0x801d99a0 29.4 % self, 36.1 % inclusive (44.4 % with its caller 0x801d7ac0). Its samples are spread flat over a 1 MB lifted function (315 samples over 480 two-KB buckets, no bucket over 7 %): it is an interpreter of animation nodes, one path per call, not a loop. A native rewrite would be the whole of a 14,000-instruction function for a function bound by loads of the game's data: **not done, not worth it** against moving the job's start.
+
+## The change (`HL_JOB_LPT`, off by default)
+
+`HL_JOB_LPT` is now a bit field (the dispatcher's own clock keeps a running length for each job object, `JobLen.h`): bit 0 pushes the dependents a finished job readies longest first (the earlier lever, ch1c); **bit 1 pushes a job whose last runs took at least `HL_JOB_LPT_US` (250) us into its level's A ring**, which every executor looks at before the B ring, when it has one runner and may run on any executor (the take from an A ring skips the lane test, so tied jobs are never promoted). The game's rule is kept: a job is pushed only when ready; only which ready job an idle executor takes first changes. `HOS_JOBTRACE` now carries a mark (kind 40) for each job the native dispatcher makes ready, and the dispatcher's report line has `promoted`.
+
+Result in build jb1a (Market, `market-mid`, `market-spin`, `Market_Child` confirmed, runs 2-3 of 4 per arm, 3-second traces): with `HL_JOB_LPT=3` the player's job starts at **+0 us, first of its cluster** in 170, 132 (and 15) frames, against +311 / +364 / +332 us and 14th in the control runs. The stage wait (lr 0x80706d40, ms a frame): control 6.97 / 7.95 / 9.54, `=3` 5.28 / 8.02: **inside this PC's noise** (it ran with other games and a build; fps of the arms 51 / 67 / 66 / 91 / 43: the load moved more than the arms), so the effect on the wait is **not proven here**; the change of the order is. Round 1 of each arm is a cold run, and run B4 never reached play (36 draws), both left out.
+
+Not run: the whole Windows suite after this change (the native dispatch test, `engine/native/tests/dispatch_test.cpp`, was not built here), the four-scene replay check (nothing in this change touches what a job computes; the check that matters is the dispatcher's own `HL_DISPATCH_CHECK`, not run), the Field.
+Request for the 3050: `E:\OOT\scratch-jobs\requests\01.md`.
