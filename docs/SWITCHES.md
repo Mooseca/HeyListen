@@ -10,7 +10,7 @@ python -I engine/scripts/list_switches.py
 
 and commit both files. A test (`engine/tests/test_switches_documented.py`) fails when a switch read in the source is missing here or the data file is out of date.
 
-1694 switches: 56 players may be told to use, 415 diagnostic, 1223 developer-only; 1472 have a real explanation and 222 are marked `undocumented`.
+1695 switches: 56 players may be told to use, 415 diagnostic, 1224 developer-only; 1473 have a real explanation and 222 are marked `undocumented`.
 
 ## How to set a switch
 
@@ -69,7 +69,7 @@ The entries below say what each one does, its values and default, and when it is
 | [Memory and textures](#memory-and-textures) | 249 | 10 | 0 | 239 |
 | [Audio](#audio) | 15 | 5 | 10 | 0 |
 | [Input and controllers](#input-and-controllers) | 14 | 1 | 13 | 0 |
-| [Native engine (`HL_*`)](#native-engine-hl_) | 163 | 1 | 46 | 116 |
+| [Native engine (`HL_*`)](#native-engine-hl_) | 164 | 1 | 46 | 117 |
 | [Host and OS (`HOS_*` and the system's variables)](#host-and-os-hos_-and-the-systems-variables) | 146 | 10 | 0 | 136 |
 | [Telemetry and crash reports](#telemetry-and-crash-reports) | 12 | 0 | 12 | 0 |
 | [Diagnostics and logging](#diagnostics-and-logging) | 320 | 0 | 320 | 0 |
@@ -9639,7 +9639,7 @@ HOS_INPUT_SCRIPT_ONLY=1 (test runs): the player's keyboard, mouse and pads are n
 
 ## Native engine (`HL_*`)
 
-163 switches of the native engine (`HL_*`).
+164 switches of the native engine (`HL_*`).
 
 ### Main loop
 
@@ -9997,7 +9997,7 @@ It ran every stage on the pool in the castle scene, but one run of four stalled:
 
 **When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_math.c:328`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_math.c:331`.
 
 #### `HL_MATH_LOG` - diagnostic
 
@@ -10007,7 +10007,7 @@ The game gets the translated results only. Counts and the first mismatches, with
 
 **When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_math.c:331`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_math.c:334`.
 
 #### `HL_MATH_PROBE_CLOTH` - diagnostic
 
@@ -10017,7 +10017,7 @@ The game gets the translated results only. Counts and the first mismatches, with
 
 **When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_math.c:334`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_math.c:337`.
 
 #### `HL_MATH_PROBE_SOLVER` - diagnostic
 
@@ -10027,7 +10027,7 @@ The game gets the translated results only. Counts and the first mismatches, with
 
 **When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_math.c:337`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_math.c:340`.
 
 #### `HL_MEM_DROP_CHECK` - diagnostic
 
@@ -10679,17 +10679,27 @@ Native under HL_MATH=1: zero mismatches over full runs in the three scenes the b
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_math.c:328`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_math.c:331`.
 
 #### `HL_MATH_BODY_SCALAR` - developer
 
-HL_MATH_BODY_SCALAR=1: u3's every operation tested one at a time (the exact path, the check's twin).
+HL_MATH_SHAPE_BOXES=0: u3 declines the shapes 0x81a011b0 and 0x818556f0 (native since PHYS-L) HL_MATH_BODY_SCALAR=1: u3's every operation tested one at a time (the exact path, the check's twin).
 
-**Values:** text (`1` named). **Default:** unset.
+**Values:** text (`0`, `1` named). **Default:** unset.
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_math.c:344`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_math.c:347`.
+
+#### `HL_MATH_SHAPE_BOXES` - developer
+
+HL_MATH_SHAPE_BOXES=0: u3 declines the shapes 0x81a011b0 and 0x818556f0 (native since PHYS-L) HL_MATH_BODY_SCALAR=1: u3's every operation tested one at a time (the exact path, the check's twin).
+
+**Values:** text (`0`, `1` named). **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_math.c:349`.
 
 #### `HL_MATH_TIME` - developer
 
@@ -10699,17 +10709,17 @@ The check is running the translated function on this thread: its gate says 0 ---
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_math.c:342`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_math.c:345`.
 
 #### `HL_MATH_UNITS` - developer
 
-undocumented: host/hl_math.c:332 reads it as a text value: `chosen = getenv("HL_MATH_UNITS");`. No comment in the source says what it changes.
+undocumented: host/hl_math.c:335 reads it as a text value: `chosen = getenv("HL_MATH_UNITS");`. No comment in the source says what it changes.
 
 **Values:** text. **Default:** unset.
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_math.c:332`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_math.c:335`.
 
 #### `HL_MEM_ACCOUNT` - developer
 
