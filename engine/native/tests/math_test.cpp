@@ -2908,7 +2908,7 @@ void cloth_capsule() {
         for (int gI = 0; gI < groups; gI++) {
             for (int quad = 0; quad < 4; quad++) {
                 std::vector<Hit> hits;
-                float dd[4][4], cc[4][4], pp[4][4], inv[4], l2[4], tt[4], dot[4];
+                float dd[4][4], cc[4][4], pp[4][4], inv[4], l2[4], dot[4];
                 for (int j = 0; j < 4; j++) {
                     const int k = 16 * gI + 4 * quad + j, idx = list[k];
                     for (int l = 0; l < 4; l++) pp[j][l] = P2[4 * idx + l];
@@ -2920,7 +2920,6 @@ void cloth_capsule() {
                     float t = dot[j] * cp.inv_l2;
                     t = math::fmax(t, 0.0f);
                     t = math::fmin(t, global[0x60 / 4 + j]);
-                    tt[j] = t;
                     float sq[3];
                     for (int l = 0; l < 4; l++) {
                         cc[j][l] = A[l] + axis[l] * t;
