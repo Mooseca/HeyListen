@@ -43,6 +43,10 @@
      rows    0x8177b2a0  the same function's normal rows of a record of the second form (flags 0x100, one body moving, no friction),
                          from the lift hook at 0x8177b9d0 that may jump to 0x8177cbc8 (rows_hook); its check compares the frame, the
                          impulses and the registers where the translation reaches 0x8177cbc8
+     capsule 0x81b8c000  the collide step's solver leaf for a capsule (kind byte 0, the only kind the game uses): the transform of its
+                         two points, the helper's arithmetic, then each candidate pushed out of the capsule, particles and
+                         previous positions in place (cap_go, from the gate of 0x81b8c000 that run_solve answers); its check runs
+                         the native pass, puts the rows back, runs the translation and compares the rows and the FPSR
      subint  0x8182d2c0  subIntegrate, the solver's non-last substeps (the slots' arithmetic native, the phive timer around
                          it and the motion callbacks called as the guest does), called directly: HL_GATE (run_subint); its
                          check replays the call and compares the two arrays' entries of the range
@@ -184,7 +188,7 @@ static int relxf_inputs(const Ctx *c, Span *s) {
 }
 
 extern volatile int hl_gate_on_81c7bd00, hl_gate_on_81b38800, hl_gate_on_81c7f880, hl_gate_on_80ba6d80, hl_gate_on_81746440, hl_gate_on_800a8400, hl_gate_on_817d9d80, hl_gate_on_8182dc20, hl_gate_on_817036a0, hl_gate_on_817472e0, hl_gate_on_81b5a3c0, hl_gate_on_81b8c000, hl_gate_on_8182d2c0;
-enum { U2, AFFINE, U1, SPHERE, U3, SIL, SUPPORT, RELXF, BEND, LINK, CLOTHBOX, BENDLINK, RANGE, STRETCH, BONEDEFORM, COLLIDE, SUBINT, SOLVER, SOLSKIP, ROWS, ROWS7, TAILCOPY, TAILSCAN, DEFSCAN, UNITS };
+enum { U2, AFFINE, U1, SPHERE, U3, SIL, SUPPORT, RELXF, BEND, LINK, CLOTHBOX, BENDLINK, RANGE, STRETCH, BONEDEFORM, COLLIDE, SUBINT, SOLVER, SOLSKIP, ROWS, ROWS7, TAILCOPY, TAILSCAN, DEFSCAN, CAPSULE, UNITS };
 /* validated: HL_MATH_CHECK=1 over full runs of kokiri-idle, castle-move and hyrule-walk (PC 3050, 2026-11-13) compared
    0.95 M (u2), 27 M (affine), 2.0 M (u1), 1.9 M (sphere) calls with no mismatch (physics-loops.md section 8); u3 over
    the three scenes on the main PC (2026-11-14): 1.01 M calls compared, no mismatch; sil (the whole function, replayed)
@@ -192,7 +196,7 @@ enum { U2, AFFINE, U1, SPHERE, U3, SIL, SUPPORT, RELXF, BEND, LINK, CLOTHBOX, BE
    (Havok Cloth) over the same four: 431,246 and 946,047 calls compared, no mismatch;
    clothbox over the same four (build ph1g): 829,207 calls, no mismatch; bendlink (build ph2a, Kokiri with the village
    save): no mismatch (physics-loops.md 14.5); range (build ph2c): no mismatch (14.6); stretch (build ph2d, the four corrected scenes): no mismatch
-   (14.7); subint (build ph4c, the four scenes): 195,181 calls compared, no mismatch (17.4); rows7, tailcopy and defscan (builds ph7c and
+   (14.7); capsule (build jb4b, the four scenes: 2.13 M calls compared, no mismatch, physics-loops.md 34); subint (build ph4c, the four scenes): 195,181 calls compared, no mismatch (17.4); rows7, tailcopy and defscan (builds ph7c and
    ph7e, the four scenes): no mismatch (physics-loops.md 21, 22, 23); tailscan is by construction and off */
 static Unit units[UNITS] = {
     [U2] = {.name = "u2", .guest = 0x81a040bcULL, .validated = 1, .native = u2_native, .out_at = u2_out,
@@ -246,6 +250,8 @@ static Unit units[UNITS] = {
     [TAILSCAN] = {.name = "tailscan", .guest = 0x8177b2a0ULL, .validated = 0},
     /* (the deferred rows' search loop, from a hook inside the translation of 0x81785c60: dl_hook) */
     [DEFSCAN] = {.name = "defscan", .guest = 0x81785c60ULL, .validated = 1},
+    /* (the collide step's solver leaf for a capsule, kind 0: run_solve's native branch, cap_go; its gate is 0x81b8c000's, set in gates_extra) */
+    [CAPSULE] = {.name = "capsule", .guest = 0x81b8c000ULL, .validated = 1},
 };
 
 /* ---- switches ---- */
@@ -254,6 +260,7 @@ static int probe_cloth;
 static int probe_solver;
 static void ps_report(void);
 static void probe_report(void);
+static void cap_report(void);
 static void gates_extra(void);
 static _Thread_local int bypass;   /* the check is running the translated function on this thread: its gate says 0 */
 /* ---- HL_MATH_TIME=1: what a unit's call costs, native or translated (a measurement, off by default) ----
@@ -392,6 +399,7 @@ static void report(int force) {
     if (!force && (now - was < 10000000000LL || InterlockedCompareExchange64(&last, now, was) != was)) return;
     dl_report();
     tc_report();
+    cap_report();
     for (int i = 0; i < UNITS; i++) {
         const Unit *u = &units[i];
         if (!u->calls) continue;
@@ -3444,6 +3452,9 @@ static void col_check(Unit *u, Ctx *c) {
 }
 /* HL_MATH_TIME: per mode, native or translated, the call's ticks whole and without its calls of 0x81b8c000 */
 static volatile LONG64 b8_t[4][3];   /* [kind byte 0, 1, 2, other][calls, ticks, candidates] (HL_MATH_TIME) */
+static volatile LONG64 b8n_t[3];     /* (the capsule unit answered natively: calls, ticks, candidates) */
+static volatile LONG64 b8_h[2][10][3];   /* HL_MATH_TIME: by candidate count (0, 1-3, 4-7, 8-11, 12-15, 16-31, 32-47, 48-63, 64-127, 128+), [translated, native][calls, ticks, candidates] */
+static int b8_bucket(int64_t n) { return n <= 0 ? 0 : n < 4 ? 1 : n < 8 ? 2 : n < 12 ? 3 : n < 16 ? 4 : n < 32 ? 5 : n < 48 ? 6 : n < 64 ? 7 : n < 128 ? 8 : 9; }
 static void cl_report(void);
 static volatile LONG64 col_t[2][2][3];   /* [mode 0, other][native, translated][calls, ticks, ticks without 0x81b8c000] */
 static void col_time_report(void) {
@@ -3453,6 +3464,15 @@ static void col_time_report(void) {
                 hos_log("hl math time: collide mode %s %s: %lld calls, %.0f ticks a call, %.0f without 0x81b8c000",
                         m ? "1+" : "0", k ? "translated" : "native", (long long)col_t[m][k][0],
                         (double)col_t[m][k][1] / col_t[m][k][0], (double)col_t[m][k][2] / col_t[m][k][0]);
+    for (int k = 0; k < 2; k++)
+        for (int h = 0; h < 10; h++)
+            if (b8_h[k][h][0])
+                hos_log("hl math time: 0x81b8c000 %s by candidates, bucket %d (0, 1-3, 4-7, 8-11, 12-15, 16-31, 32-47, 48-63, 64-127, 128+): %lld calls, %.0f ticks a call, %.1f candidates a call, %.1f M ticks",
+                        k ? "native" : "translated", h, (long long)b8_h[k][h][0], (double)b8_h[k][h][1] / b8_h[k][h][0],
+                        (double)b8_h[k][h][2] / b8_h[k][h][0], b8_h[k][h][1] / 1e6);
+    if (b8n_t[0])
+        hos_log("hl math time: 0x81b8c000 capsule (native): %lld calls, %.0f ticks a call, %.1f candidates a call", (long long)b8n_t[0],
+                (double)b8n_t[1] / b8n_t[0], (double)b8n_t[2] / b8n_t[0]);
     for (int v = 0; v < 4; v++)
         if (b8_t[v][0])
             hos_log("hl math time: 0x81b8c000 kind %d: %lld calls, %.0f ticks a call, %.1f candidates a call", v,
@@ -3509,13 +3529,165 @@ static int run_collide(Ctx *c) {
     if (now - was >= 10000000000LL && InterlockedCompareExchange64(&last, now, was) == was) col_time_report();
     return 1;
 }
-/* the gate of 0x81b8c000: the check's capture of the translation's call; HL_MATH_TIME: its ticks */
+/* ---- capsule: 0x81b8c000 for a capsule (kind byte 0), the collide step's solver leaf (physics-loops.md 34) ----
+   x0 the collidable's 176-byte record R (+0x20 .. +0x5f four float4, +0x50 the pivot, +0x70 its velocity, +0x80 its spin,
+   +0x98 its transform), x1 the candidate list (pointer, count), x2 and x3 the two float arrays, x4 the simulation S (+0x18
+   its data, +0x20 and +0x30 the particles and their previous positions), w5 the kind byte, s0 the friction's factor. It
+   transforms two points of the record (twelve vector operations), has the helper 0x81b50724 turn them into the capsule's
+   frame (here its arithmetic is done natively too: one over the squared length; the block it fills on the caller's frame
+   is read by nothing else), and pushes each candidate out of the capsule (hl/math/Capsule.h). Declined before anything
+   is written for another kind, a count outside 1 .. 65535, an FPCR with a bit but FZ, a value the kernel gives up on
+   (the translation then runs, helper included). The check runs the native pass, puts the rows back, runs the translation
+   for real and compares the candidates' particles and previous positions and the FPSR (build jb4a ran the frame and the
+   helper as the translation does, the kernel the same: 0 mismatches, physics-loops.md 34.3). */
+static volatile LONG64 cap_decl[4];   /* [kind, inputs, list order, value] */
 static _Thread_local int b8_bypass;
+static void cap_report(void) {
+    if (units[CAPSULE].calls)
+        hos_log("hl math: capsule: declined: kind %lld, inputs %lld, list order %lld, value %lld", (long long)cap_decl[0],
+                (long long)cap_decl[1], (long long)cap_decl[2], (long long)cap_decl[3]);
+}
+static int cap_go(Unit *u, Ctx *c) {
+    if (started != 1) start();
+    InterlockedIncrement64(&u->calls);
+    InterlockedOr(&u->fpcr_or, (LONG)c->fpcr);
+    InterlockedAnd(&u->fpcr_and, (LONG)c->fpcr);
+    if (log_on) {
+        static volatile LONG once;
+        if (!InterlockedExchange(&once, 1)) atexit(report_at_exit);
+        report(0);
+    }
+    if (c->fpcr & ~FPCR_FZ) {
+        InterlockedIncrement64(&u->declined_fpcr);
+        return 0;
+    }
+    if ((c->x[5] & 0xff) != 0) {
+        InterlockedIncrement64(&cap_decl[0]);
+        return 0;
+    }
+    const uint64_t R = c->x[0], L = c->x[1], S = c->x[4];
+    const int32_t n = (int32_t)G32(L + 8);
+    const uint64_t T = G64(R + 0x98);
+    if (n <= 0 || n > 65535 || !T) {
+        InterlockedIncrement64(&cap_decl[1]);
+        return 0;
+    }
+    const int fz = (c->fpcr & FPCR_FZ) != 0;
+    float ea[4], eb[4], inv_l2;
+    if (!hl_math_capsule_ends(GP(R + 0x20), GP(T + 0x20), fz, ea, eb) || !hl_math_capsule_frame(ea, eb, fz, &inv_l2)) {
+        InterlockedIncrement64(&cap_decl[3]);
+        return 0;
+    }
+    const uint32_t factor_bits = (uint32_t)c->vreg[0][0];
+    float factor;
+    memcpy(&factor, &factor_bits, 4);
+    hl_math_capsule cp = {.count = n,
+                          .list = GP(G64(L)),
+                          .first = GP(G64(c->x[2])),
+                          .second = GP(G64(c->x[3])),
+                          .data = GP(G64(G64(S + 0x18) + 0x40)),
+                          .particles = GP(G64(S + 0x20)),
+                          .previous = GP(G64(S + 0x30)),
+                          .inv_l2 = inv_l2,
+                          .factor = factor,
+                          .global = GP(G64(BOX_BIAS_PTR)),
+                          .fz = fz};
+    memcpy(cp.a, ea, 16);
+    memcpy(cp.b, eb, 16);
+    memcpy(&cp.radius, GP(T + 0x50), 4);
+    memcpy(cp.pivot, GP(R + 0x50), 16);
+    memcpy(cp.vel, GP(R + 0x70), 16);
+    memcpy(cp.spin, GP(R + 0x80), 16);
+    static _Thread_local uint8_t *snap, *mine;
+    static _Thread_local size_t cap;
+    const uint16_t *list = (const uint16_t *)cp.list;
+    if (u->check_on) {
+        if ((size_t)n * 32 > cap) {
+            free(snap), free(mine);
+            snap = (uint8_t *)malloc((size_t)n * 32);
+            mine = (uint8_t *)malloc((size_t)n * 32);
+            cap = snap && mine ? (size_t)n * 32 : 0;
+            if (!cap) return 0;
+        }
+        for (int32_t k = 0; k < n; k++) {
+            memcpy(snap + 32 * (size_t)k, (const uint8_t *)cp.particles + 16 * (size_t)list[k], 16);
+            memcpy(snap + 32 * (size_t)k + 16, (const uint8_t *)cp.previous + 16 * (size_t)list[k], 16);
+        }
+    }
+    const int why = hl_math_cloth_capsule(&cp);
+    if (why) {
+        InterlockedIncrement64(&u->declined_inputs);
+        InterlockedIncrement64(&cap_decl[why == 1 ? 2 : 3]);
+        return 0;
+    }
+    if (!u->check_on) {
+        c->fpsr |= FPSR_IXC;
+        InterlockedIncrement64(&u->answered);
+        return 1;
+    }
+    for (int32_t k = 0; k < n; k++) {
+        memcpy(mine + 32 * (size_t)k, (const uint8_t *)cp.particles + 16 * (size_t)list[k], 16);
+        memcpy(mine + 32 * (size_t)k + 16, (const uint8_t *)cp.previous + 16 * (size_t)list[k], 16);
+    }
+    for (int32_t k = n; k-- > 0;) {
+        memcpy((uint8_t *)cp.particles + 16 * (size_t)list[k], snap + 32 * (size_t)k, 16);
+        memcpy((uint8_t *)cp.previous + 16 * (size_t)list[k], snap + 32 * (size_t)k + 16, 16);
+    }
+    const uint64_t fpsr = c->fpsr | FPSR_IXC;
+    b8_bypass = 1;
+    u->translated(c);
+    b8_bypass = 0;
+    InterlockedIncrement64(&u->compared);
+    if ((c->fpsr | FPSR_IXC) != fpsr) InterlockedIncrement64(&u->fpsr_differs);
+    for (int32_t k = 0; k < n; k++) {
+        const uint8_t *np = (const uint8_t *)cp.particles + 16 * (size_t)list[k];
+        const uint8_t *nq = (const uint8_t *)cp.previous + 16 * (size_t)list[k];
+        if (!memcmp(np, mine + 32 * (size_t)k, 16) && !memcmp(nq, mine + 32 * (size_t)k + 16, 16)) continue;
+        InterlockedIncrement64(&u->mismatches);
+        if (InterlockedIncrement(&u->logged) <= LOG_FIRST) {
+            char a[64], b[64], d[64], e[64], h[64], i[64];
+            hex(a, sizeof a, np, 16);
+            hex(b, sizeof b, mine + 32 * (size_t)k, 16);
+            hex(d, sizeof d, nq, 16);
+            hex(e, sizeof e, mine + 32 * (size_t)k + 16, 16);
+            hex(h, sizeof h, snap + 32 * (size_t)k, 16);
+            hex(i, sizeof i, snap + 32 * (size_t)k + 16, 16);
+            hos_log("hl math: capsule MISMATCH candidate %d of %d (particle %u), fpcr %#llx: position translated %s / native %s; "
+                    "previous translated %s / native %s; before %s / %s", (int)k, (int)n, (unsigned)list[k],
+                    (unsigned long long)c->fpcr, a, b, d, e, h, i);
+        }
+        break;
+    }
+    return 1;
+}
+
+/* the gate of 0x81b8c000: the check's capture of the translation's call; the capsule unit; HL_MATH_TIME: its ticks */
 static int run_solve(Ctx *c) {
     if (b8_bypass) return 0;
     if (col_want && c->x[30] == COL_SOLVE_RET) {
         col_capture(col_want, c, 1);
         col_want = NULL;
+    }
+    {
+        Unit *u = &units[CAPSULE];
+        if (u->native_on || u->check_on) {
+            const uint64_t t0 = time_on ? __builtin_ia32_rdtsc() : 0;
+            const int32_t cand = time_on ? (int32_t)G32(c->x[1] + 8) : 0;
+            if (cap_go(u, c)) {
+                if (time_on) {
+                    const int64_t dt = (int64_t)(__builtin_ia32_rdtsc() - t0);
+                    col_nested += dt;
+                    InterlockedIncrement64(&b8n_t[0]);
+                    InterlockedAdd64(&b8n_t[1], dt);
+                    InterlockedAdd64(&b8n_t[2], cand);
+                    const int hb = b8_bucket(cand);
+                    InterlockedIncrement64(&b8_h[1][hb][0]);
+                    InterlockedAdd64(&b8_h[1][hb][1], dt);
+                    InterlockedAdd64(&b8_h[1][hb][2], cand);
+                }
+                return 1;
+            }
+        }
     }
     if (!time_on) return 0;
     static A64Fn tr;
@@ -3532,6 +3704,12 @@ static int run_solve(Ctx *c) {
     InterlockedIncrement64(&b8_t[var][0]);
     InterlockedAdd64(&b8_t[var][1], dt);
     InterlockedAdd64(&b8_t[var][2], cand);
+    if (var == 0) {
+        const int hb = b8_bucket(cand);
+        InterlockedIncrement64(&b8_h[0][hb][0]);
+        InterlockedAdd64(&b8_h[0][hb][1], dt);
+        InterlockedAdd64(&b8_h[0][hb][2], cand);
+    }
     return 1;
 }
 
@@ -4041,7 +4219,7 @@ HL_GATE(81b574bc, "67ce9007e33f5a2e") { return cl_timer(17, c); }
    collide check's capture and HL_MATH_TIME) */
 static void gates_extra(void) {
     if (probe_cloth) hl_gate_on_81b5a3c0 = 1;
-    hl_gate_on_81b8c000 = probe_cloth || units[COLLIDE].check_on || time_on;
+    hl_gate_on_81b8c000 = probe_cloth || units[COLLIDE].check_on || time_on || units[CAPSULE].native_on || units[CAPSULE].check_on;
     hl_gate_on_8016b320 = hl_gate_on_80166100 = hl_gate_on_8016b620 = hl_gate_on_81b47080 = hl_gate_on_81b56de0 = time_on;
     hl_gate_on_81b58720 = hl_gate_on_81b57a80 = hl_gate_on_81c66a60 = hl_gate_on_8003d320 = hl_gate_on_8003dac0 = time_on;
     hl_gate_on_80168320 = hl_gate_on_80162aa0 = hl_gate_on_81db9a40 = hl_gate_on_81cdff40 = hl_gate_on_81b3a558 = time_on;

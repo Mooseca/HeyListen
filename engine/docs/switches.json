@@ -2452,7 +2452,7 @@
    "files": [
     {
      "path": "host/hl_math.c",
-     "line": 331
+     "line": 338
     }
    ],
    "default": "unset",
@@ -2473,7 +2473,7 @@
    "files": [
     {
      "path": "host/hl_math.c",
-     "line": 347
+     "line": 354
     }
    ],
    "default": "unset",
@@ -2494,7 +2494,7 @@
    "files": [
     {
      "path": "host/hl_math.c",
-     "line": 331
+     "line": 338
     }
    ],
    "default": "unset",
@@ -2515,7 +2515,7 @@
    "files": [
     {
      "path": "host/hl_math.c",
-     "line": 334
+     "line": 341
     }
    ],
    "default": "off (unset)",
@@ -2536,7 +2536,7 @@
    "files": [
     {
      "path": "host/hl_math.c",
-     "line": 337
+     "line": 344
     }
    ],
    "default": "unset",
@@ -2557,7 +2557,7 @@
    "files": [
     {
      "path": "host/hl_math.c",
-     "line": 340
+     "line": 347
     }
    ],
    "default": "unset",
@@ -2578,7 +2578,7 @@
    "files": [
     {
      "path": "host/hl_math.c",
-     "line": 349
+     "line": 356
     }
    ],
    "default": "unset",
@@ -2599,7 +2599,7 @@
    "files": [
     {
      "path": "host/hl_math.c",
-     "line": 345
+     "line": 352
     }
    ],
    "default": "unset",
@@ -2620,12 +2620,12 @@
    "files": [
     {
      "path": "host/hl_math.c",
-     "line": 335
+     "line": 342
     }
    ],
    "default": "unset",
    "values": "text",
-   "explanation": "undocumented: host/hl_math.c:335 reads it as a text value: `chosen = getenv(\"HL_MATH_UNITS\");`. No comment in the source says what it changes.",
+   "explanation": "undocumented: host/hl_math.c:342 reads it as a text value: `chosen = getenv(\"HL_MATH_UNITS\");`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",

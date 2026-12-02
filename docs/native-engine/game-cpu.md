@@ -495,3 +495,51 @@ Medians of 3-second job traces at 95 s (`tools/bench/jobphase.py`; `E:\OOT\scrat
 The direction is the one the ticks predict (the constraint kernels are about half of a cloth runner: 0.84 of half is 0.92), and the size too (about 7 % of the longest runner, 20 us of 340 on this PC), but **it is not proven**: the arms were not interleaved (the jb3a runs were made at three different times of the evening and the later two are the slowest), 3 against 5 runs, other games and a build ran beside. On the 3050 (request `E:\OOT\scratch-jobs\requests\03.md`, which interleaves A and B) the same ticks are a longer share of a longer runner.
 
 Windows suite (`python -I -B tests/run_all.py`, llvm-mingw first in PATH): 602 passed, 3 failed (the three known: `nx2/test_nup_read_name`, `nx2/test_nup_paths`, `tests/test_renderer_new_handler`), 65 skipped.
+
+
+# Seventh session (JOBS4, 2 December 2026): the collide step's capsule leaf `0x81b8c000` native
+
+Order: make the cloth step's heaviest leaf native (JOBS3: 31 % of the identified cloth-leaf time, 14,300 ticks a call, a million calls a run, every call of kind 0), then read the integrate operator's `0x8003dac0`, then job-marked traces before and after. Builds: jb4a (the unit with the translated helper called from a frame of its own, switched off), jb4b (the helper's arithmetic native too, the version measured and checked below, switched off by default in that build), jb4c (the same with the unit native by default). Market (`market-mid`, `market-spin`, `Market_Child`), this PC (7800X3D), runs of 100 s; every game run through a slot lease, keyboard-deaf, with its save.
+
+## 1. What the leaf is, and the histogram of its calls
+
+`0x81b8c000` of kind 0 is the **capsule contact** of Havok Cloth's collide step: for each candidate particle in a list, push it out of a segment-with-radius and let its previous position follow the tangential motion with a friction factor (physics-loops.md 34.1 gives the whole specification, read from the instructions). JOBS3's reading ("about 40 vector operations a candidate, no square root, no compare, a jump table into an unrolled tail") was incomplete: the n mod 16 left run a plain loop with a compare and a reciprocal square root; the groups of sixteen compute all their distances first and then take each hit through one of 15 unrolled routines chosen by the hit mask.
+
+Histogram of the candidates a call (the translated leaf, `HL_MATH_TIME=1`, Market, one run, 1.01 M calls, mean 11.5): 1 to 3: 319,801; 4 to 7: 250,690; 8 to 11: 142,941; 12 to 15: 80,270; 16 to 31: 127,764; 32 to 47: 49,183; 48 to 63: 25,042; 64 to 127: 16,553; none of 128 and more. **78 % of the calls have fewer than 16 candidates, but they hold only 31 % of the ticks**: the calls of 16 and more cost 27,900 / 56,700 / 69,200 / 82,300 ticks (by the buckets above) and hold 69 %. A version for n < 16 alone would have covered under a third of the time; the groups of sixteen are native as well.
+
+## 2. The native unit `capsule` (exact, native by default)
+
+`hl::math::capsule_apply` / `capsule_ends` / `capsule_frame` (`engine/native/src/math/Capsule.cpp`), the driver `cap_go` in the gate of `0x81b8c000` (`engine/host/hl_math.c`); the specification and the method are physics-loops.md 34. Bit for bit, by:
+
+- a scalar twin written from the specification and a fuzz in `engine/native/tests/math_test.cpp` (`cloth_capsule`: 400 cases of 1 to 40 candidates, hits and multi-hit groups counted, declines, the end points and the helper's arithmetic);
+- the instruction stream itself run on synthetic data by a small interpreter of the AArch64 subset the function uses (local tools in `E:\OOT\scratch-jobs`, not in the repository), against the kernel: about 3,000 cases, about 40,000 hits, no difference (this is how the 15 routines' behaviour for two hits or more was found: **the translated code adds the second hit's friction to the first hit's previous position and leaves the second's unchanged**; the native form does the same);
+- the replay check on the four scenes with their saves (`HL_MATH_CHECK=1 HL_MATH_UNITS=capsule`, build jb4b): 345,380 (Kakariko), 286,624 (Kokiri village), 483,830 (Hyrule Field), 1,011,677 (Market) calls compared, **0 mismatches, 0 FPSR differences**, one call declined (a value outside the rules, Kakariko).
+
+Cost (`HL_MATH_TIME=1`, Market, three runs a side interleaved, ticks a call of kind 0 inside the gate): **13,412 translated against 3,660 native, 0.273** (13,568 against 4,324 for jb4a). By size of call: 0.57 for 1 to 3 candidates, 0.40 for 12 to 15, 0.21 for 16 to 31, 0.16 for 32 and more. The whole mode 0 call of collide and solve: 11,895 against 4,857 ticks a call (0.41).
+
+## 3. `0x8003dac0` (15 % of the player's cloth root): read, not rewritten
+
+Scalar code, 3,000 instructions with the out-of-line blocks, called under the integrate operator `0x81c66a60` through `0x8003d320`. It starts with two class checks on its operands, walks an object's flag bytes, and then runs nested loops over a list whose entries it dispatches on a type word through a 12-way jump table: each case chooses one of three float components (negated or not), normalises the resulting vector (a square root, a compare with a threshold, a division, three multiplications) and stores three floats; 32 indirect calls and 27 pairs of calls to two tiny functions (a lock or reference pair) are interleaved. There is no lane structure, no tight loop to carry the time, and its calls are virtual: a native form would be a port of the whole routine with its callees left translated, for a function whose samples (73 % its own) are spread over about three hundred branches. **Not worth it as read**; the step before a decision is an instruction-level profile of where the 73 % sits (the all-thread sampler resolves guest functions, not blocks: it needs the lifted blocks' counters, which the lift's PGO instrumentation has). Not done.
+
+## 4. The effect on the long runners (job-marked traces, interleaved, Market, this PC)
+
+Medians of 3-second job traces at 95 s (`tools/bench/jobphase.py`, `E:\OOT\scratch-jobs\sum.py`), **interleaved A B A B A B on one slot lease** (build jb4b, same hour, Market in play at 2,200 to 2,600 draws a frame and 106 to 113 fps in all six runs, `map: Market_Child`; no `HL_MATH_TIME`, no check). A: every validated unit native except `capsule` (`HL_MATH_UNITS=u2,affine,u1,sphere,u3,sil,support,relxf,bend,link,clothbox,bendlink,range,stretch,collide,subint,solver,rows,rows7,tailcopy,defscan`: the tip before this session); B: the same list with `capsule`.
+
+| | A, capsule translated (3 runs) | B, capsule native (3 runs) | change (medians) |
+|---|---:|---:|---:|
+| the player's cloth job: longest runner, us | 276.2 / 264.9 / 262.2 (**264.9**) | 212.0 / 210.2 / 210.2 (**210.2**) | **-54.7 us (-21 %)** |
+| the player waits for it, us | 169.9 / 165.3 / 161.9 (**165.3**) | 118.4 / 121.6 / 112.4 (**118.4**) | **-46.9 us (-28 %)** |
+| the player's job, start to end, us | 784 / 732 / 756 (**756**) | 692 / 654 / 701 (**692**) | -64 us (-8 %) |
+| cloth phase 0x80166100: span, us | 748 / 777 / 770 (**770**) | 690 / 690 / 647 (**690**) | -80 us (-10 %) |
+| cloth phase 0x80166100: longest instance, us | 584 / 542 / 583 (**583**) | 474 / 512 / 478 (**478**) | -105 us (-18 %) |
+| cloth phase 0x80166100: work, us | 2,132 / 2,308 / 2,296 | 1,992 / 2,054 / 1,928 | about -250 us |
+
+Every pair (A1 B1, A2 B2, A3 B3) goes the same way on every row, and no B value is above its A neighbours on the first two rows: the longest runner and the player's cloth wait fall by about a fifth and a quarter on this PC. That is more than the leaf's ticks alone predict (the leaf was about 19 % of the player's root samples: 0.73 of 19 % is 14 % of the root, and the runner is shorter than the root), an inference, not measured: the cache side. The translated leaf touches the guest's particle memory through the register file's loads and stores; the native one reads each particle once. JOBS3's earlier jb3a / jb3d comparison of the constraint kernels (not interleaved) read a 7 % cut of the longest runner; this one is interleaved. **Measured on this PC, 3 pairs, not yet on the PC 3050** (request `E:\OOT\scratch-jobs
+equests.md`: one build, the unit off against on, interleaved).
+
+## 5. What is not done, and the next step
+
+- What is saved: (13,412 - 3,660) ticks a call times 1.03 M calls is about 10.0 G ticks of this PC's counter a Market run (the leaf was 14.0 G of JOBS3's 45 G of identified cloth-leaf ticks). Collide mode 1 (about 20,000 ticks a call, translated, 4.6 G a run) and the five constraint kernels (about 19 G a run after JOBS3's cut) are what is left of the cloth leaves, in that order of effort per unit.
+- The fixed cost of the capsule leaf (about 1,200 ticks a call, a third of an average call): the gate's two probes and the timers' counters under `HL_MATH_TIME` are part of it; the helper `0x81b50724` is now native inside the driver.
+- `0x8003dac0`: an instruction-level profile first.
+- Request `E:\OOT\scratch-jobs\requests\04.md` is for the PC 3050 (one build, the unit off against on).

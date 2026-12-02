@@ -8,6 +8,7 @@
 
 #include "hl/bridge/MathBridge.h"
 #include "hl/math/Bounds.h"
+#include "hl/math/Capsule.h"
 #include "hl/math/Cloth.h"
 #include "hl/math/Exact.h"
 #include "hl/math/MotionStep.h"
@@ -446,6 +447,40 @@ extern "C" int hl_math_cloth_range(const hl_math_range* r, const hl_math_exact* 
     const math::ExactHost host = ex ? exact_host(ex) : math::ExactHost{};
     a.slow = ex ? &host : nullptr;
     return math::range_apply(a) ? 1 : 0;
+}
+
+extern "C" int hl_math_cloth_capsule(const hl_math_capsule* c) {
+    const auto* g = static_cast<const uint8_t*>(c->global);
+    math::CapsuleArgs a;
+    a.count = c->count;
+    a.list = static_cast<const uint16_t*>(c->list);
+    a.first = static_cast<const float*>(c->first);
+    a.second = static_cast<const float*>(c->second);
+    a.data = static_cast<const uint8_t*>(c->data);
+    a.P = static_cast<float*>(c->particles);
+    a.Q = static_cast<float*>(c->previous);
+    std::memcpy(a.A, c->a, 16);
+    std::memcpy(a.B, c->b, 16);
+    a.radius = c->radius;
+    a.inv_l2 = c->inv_l2;
+    a.factor = c->factor;
+    std::memcpy(a.pivot, c->pivot, 16);
+    std::memcpy(a.vel, c->vel, 16);
+    std::memcpy(a.spin, c->spin, 16);
+    std::memcpy(a.clamp, g + 0x60, 16);
+    std::memcpy(a.bias, g + 0x270, 16);
+    a.fz = c->fz != 0;
+    return math::capsule_apply(a);
+}
+
+extern "C" int hl_math_capsule_ends(const void* record20, const void* transform20, int fz, float* a, float* b) {
+    const auto* r = static_cast<const float*>(record20);
+    const auto* t = static_cast<const float*>(transform20);
+    return math::capsule_ends(r, r + 4, r + 8, r + 12, t, t + 4, fz != 0, a, b) ? 1 : 0;
+}
+
+extern "C" int hl_math_capsule_frame(const float* a, const float* b, int fz, float* inv_l2) {
+    return math::capsule_frame(a, b, fz != 0, inv_l2) ? 1 : 0;
 }
 
 extern "C" int hl_math_cloth_stretch(int32_t count, void* particles, const void* constraints, float k,
