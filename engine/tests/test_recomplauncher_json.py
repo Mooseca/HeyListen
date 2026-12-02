@@ -375,7 +375,7 @@ class RecompLauncherJsonTests(unittest.TestCase):
         for path in [f["path"] for f in self.doc["folders"]["game"]]:
             self.assertEqual(path, GAME)
         self.assertEqual([f["path"] for f in self.doc["folders"]["logs"]], [GAME + "/logs"])   # (host/hos_run_logs.h)
-        self.assertIn(GAME + "/user/save", self.doc["saves"])
+        self.assertIn("{data}/save", self.doc["saves"])   # (host/hos_main.c: RECOMPLAUNCHER_DATA is the user folder)
         for action in self.doc["actions"]:
             self.assertIn(action.get("open", action.get("clear", "").split("/")[0]), self.doc["folders"])
 

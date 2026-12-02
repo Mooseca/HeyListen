@@ -1034,18 +1034,13 @@
     }
   ],
   "saves": [
-    "{install}/HeyListen/user/save",
-    "{local}/heylisten/save",
+    "{data}/save",
     "{install}/HeyListen/hookshot_options.ini"
   ],
   "folders": {
     "saves": [
       {
-        "path": "{install}/HeyListen/user/save",
-        "if": "{install}/HeyListen/user/save"
-      },
-      {
-        "path": "{local}/heylisten/save"
+        "path": "{data}/save"
       }
     ],
     "game": [
