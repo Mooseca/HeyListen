@@ -751,7 +751,9 @@ static DWORD WINAPI discard_main(void *unused) {
         AcquireSRWLockShared(&pools_lock);
         int n = 0;
         for (int i = 0; i < npools; i++)
-            if ((pools[i].flags & 0x1) && pools[i].addr >= HOS_HEAP_BASE && !(pools[i].addr & 0xFFF)) snap[n++] = pools[i];
+            if ((pools[i].flags & 0x1) && pools[i].addr >= HOS_HEAP_BASE && !(pools[i].addr & 0xFFF) &&
+                !hos_gl_overlap(pools[i].addr, pools[i].addr + pools[i].size))   /* (HOS_GUEST_LARGE: a large page is not decommitted in part) */
+                snap[n++] = pools[i];
         ReleaseSRWLockShared(&pools_lock);
         const int64_t t0 = hos_now_ns();
         int64_t got = 0;
