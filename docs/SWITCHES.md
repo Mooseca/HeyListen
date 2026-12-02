@@ -10,7 +10,7 @@ python -I engine/scripts/list_switches.py
 
 and commit both files. A test (`engine/tests/test_switches_documented.py`) fails when a switch read in the source is missing here or the data file is out of date.
 
-1713 switches: 56 players may be told to use, 424 diagnostic, 1233 developer-only; 1488 have a real explanation and 225 are marked `undocumented`.
+1715 switches: 56 players may be told to use, 424 diagnostic, 1235 developer-only; 1490 have a real explanation and 225 are marked `undocumented`.
 
 ## How to set a switch
 
@@ -64,7 +64,7 @@ The entries below say what each one does, its values and default, and when it is
 
 | Area | Switches | Player | Diagnostic | Developer |
 |---|---:|---:|---:|---:|
-| [Renderer](#renderer-upscaling-frame-generation-hdr-v-sync-and-presentation) | 536 | 23 | 14 | 499 |
+| [Renderer](#renderer-upscaling-frame-generation-hdr-v-sync-and-presentation) | 538 | 23 | 14 | 501 |
 | [Shaders and pipelines](#shaders-and-pipelines) | 137 | 6 | 0 | 131 |
 | [Memory and textures](#memory-and-textures) | 249 | 10 | 0 | 239 |
 | [Audio](#audio) | 15 | 5 | 10 | 0 |
@@ -77,7 +77,7 @@ The entries below say what each one does, its values and default, and when it is
 
 ## Renderer: upscaling, frame generation, HDR, V-Sync and presentation
 
-536 switches of the renderer: the upscaler, frame generation, HDR, V-Sync and what reaches the screen.
+538 switches of the renderer: the upscaler, frame generation, HDR, V-Sync and what reaches the screen.
 
 ### Upscaling (DLSS, FSR, TAAU)
 
@@ -543,7 +543,7 @@ Over the options file: the output resolution (0 2048x1152, 1 2560x1440, 2 3840x2
 
 **When a player would use it:** An ultrawide monitor: `HOS_ASPECT=2.3889` gives the wider 21:9 picture for one run.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_main.c:2374`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_main.c:2398`.
 
 #### `HOS_DPI_UNAWARE` - player
 
@@ -563,7 +563,7 @@ undocumented: host/display.c:113 (in `dpi_aware_thread()`) reads it as an on/off
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_main.c:2398`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_main.c:2422`.
 
 #### `HOS_FS_OVERLAY` - developer
 
@@ -1036,6 +1036,16 @@ HOS_FRAME_SLEEP_MS (diagnostic): slower frames, for game speed against frame rat
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
 **Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/nn_video.c:803`.
+
+#### `RADV_PERFTEST` - developer
+
+(Linux, an AMD card) RADV_PERFTEST=nosam before anything loads Vulkan. With resizable BAR RADV puts its command streams and upload buffers in VRAM ("SAM"), and the replay thread writes every frame's commands there across PCIe. On an RX 9070 XT with resizable BAR on, suite cl42: the replay thread 5.65 -> 5.37 ms a frame in Kokiri Forest (127.9 -> 131.2 fps) and 7.34 -> 6.90 ms in Zora's Domain (116.0 -> 119.3 fps), 4 rounds of 4 each. Set only when RADV_PERFTEST is unset: a value the user gave is kept as it is. RX_VK_RADV_SAM=1 leaves RADV's own choice.
+
+**Values:** text (`1` named). **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In the process environment (or in a file named by `HOS_ENV_FILE`); `hookshot_env.txt` refuses this one. **Read at:** `host/hos_main.c:830`.
 
 #### `RECOMPLAUNCHER` - developer
 
@@ -4256,6 +4266,16 @@ undocumented: gpu/vk/vk_main.cpp:598 (in `create_device()`) reads it as an on/of
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
 **Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_replay.cpp:1721`.
+
+#### `RX_VK_RADV_SAM` - developer
+
+Set only when RADV_PERFTEST is unset: a value the user gave is kept as it is. RX_VK_RADV_SAM=1 leaves RADV's own choice. Decided in main() beside driver_env_choose (the setenv is safe only while this is the one thread); the note goes to stderr now and to the game's log once it is open.
+
+**Values:** text (`1` named). **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_main.c:829`.
 
 #### `RX_VK_RADV_SUBMIT_THREAD` - developer
 
@@ -10639,7 +10659,7 @@ HL_EXPO_GPU=1: the exposure meter's sums come to the game's CPU from the engine'
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_main.c:1950`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_main.c:1973`.
 
 #### `HL_FP_HEAD_BONE` - developer
 
@@ -10649,7 +10669,7 @@ Link's head through its bone: its local scale 0 while first person is on, so the
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_main.c:1586`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_main.c:1609`.
 
 #### `HL_JOBGROUP` - developer
 
@@ -12577,23 +12597,23 @@ To enable the debug tools, turn **Debug tools** on in the menu's Debug tab (or a
 
 #### `HOS_OOT_TELEPORT_EVENT` - developer
 
-undocumented: host/hos_main.c:1229 (in `oot_teleport()`) reads it as a text value: `const char *event_env = getenv("HOS_OOT_TELEPORT_EVENT");`. No comment in the source says what it changes.
+undocumented: host/hos_main.c:1252 (in `oot_teleport()`) reads it as a text value: `const char *event_env = getenv("HOS_OOT_TELEPORT_EVENT");`. No comment in the source says what it changes.
 
 **Values:** text. **Default:** unset.
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_main.c:1229`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_main.c:1252`.
 
 #### `HOS_OOT_TELEPORT_STARTER` - developer
 
-undocumented: host/hos_main.c:1231 (in `oot_teleport()`) reads it as a text value: `const char *starter_env = getenv("HOS_OOT_TELEPORT_STARTER");`. No comment in the source says what it changes.
+undocumented: host/hos_main.c:1254 (in `oot_teleport()`) reads it as a text value: `const char *starter_env = getenv("HOS_OOT_TELEPORT_STARTER");`. No comment in the source says what it changes.
 
 **Values:** text. **Default:** unset.
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_main.c:1231`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_main.c:1254`.
 
 #### `HOS_ORDER_EVENT_JOIN` - developer
 
@@ -12693,7 +12713,7 @@ A region the game frees (`FreeAddressRegion`) keeps its mapped pages in the used
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_main.c:2211`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_main.c:2234`.
 
 #### `HOS_SCAN_DT` - developer
 
@@ -12713,7 +12733,7 @@ HOS_SCAN_DT=<file prefix> (diagnostic): writes every float in guest memory betwe
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_main.c:2397`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_main.c:2421`.
 
 #### `HOS_TEXT_SPEED` - player
 
@@ -13347,7 +13367,7 @@ Every Horizon call logged, as `--trace` does.
 
 **When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_main.c:2328`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_main.c:2352`.
 
 #### `HOS_VCORE_LOG` - diagnostic
 
@@ -16053,7 +16073,7 @@ undocumented: host/nvn_native.c:1220 (in `held_init()`) reads it as an on/off sw
 
 **When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_main.c:2121`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_main.c:2144`.
 
 #### `RX_CHECK_ATTRS` - diagnostic
 
@@ -16791,7 +16811,7 @@ No look for a newer release at the start.
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `host/hos_main.c:2041`.
+**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `host/hos_main.c:2064`.
 
 #### `HOOKSHOT_OWN_APP` - developer
 

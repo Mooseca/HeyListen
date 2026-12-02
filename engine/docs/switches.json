@@ -2,7 +2,7 @@
  "schema": 1,
  "generated_by": "engine/scripts/list_switches.py",
  "scope": "C, C++ and headers under engine/ (engine/tests and vendored trees other than a64-kit excluded) and the Python the builder, the lifter and the scripts run: getenv, std::getenv, _wgetenv, the code's own env helpers and table-driven reads, and os.environ.",
- "count": 1713,
+ "count": 1715,
  "switches": [
   {
    "name": "A64_",
@@ -1932,7 +1932,7 @@
    "files": [
     {
      "path": "host/hos_main.c",
-     "line": 1950
+     "line": 1973
     }
    ],
    "default": "unset",
@@ -1953,7 +1953,7 @@
    "files": [
     {
      "path": "host/hos_main.c",
-     "line": 1586
+     "line": 1609
     }
    ],
    "default": "unset",
@@ -5678,7 +5678,7 @@
    "files": [
     {
      "path": "host/hos_main.c",
-     "line": 2041
+     "line": 2064
     }
    ],
    "default": "unset",
@@ -6153,7 +6153,7 @@
    "files": [
     {
      "path": "host/hos_main.c",
-     "line": 2374
+     "line": 2398
     }
    ],
    "default": "unset",
@@ -6841,7 +6841,7 @@
     },
     {
      "path": "host/hos_main.c",
-     "line": 2203
+     "line": 2226
     }
    ],
    "default": "off (unset)",
@@ -6946,7 +6946,7 @@
    "files": [
     {
      "path": "host/hos_main.c",
-     "line": 2398
+     "line": 2422
     }
    ],
    "default": "unset",
@@ -7825,15 +7825,15 @@
     },
     {
      "path": "host/hos_main.c",
-     "line": 2079
+     "line": 2102
     },
     {
      "path": "host/hos_main.c",
-     "line": 2125
+     "line": 2148
     },
     {
      "path": "host/hos_main.c",
-     "line": 2158
+     "line": 2181
     },
     {
      "path": "host/mkw_glue.c",
@@ -9931,7 +9931,7 @@
     },
     {
      "path": "host/hos_main.c",
-     "line": 2195
+     "line": 2218
     }
    ],
    "default": "unset",
@@ -9952,12 +9952,12 @@
    "files": [
     {
      "path": "host/hos_main.c",
-     "line": 1229
+     "line": 1252
     }
    ],
    "default": "unset",
    "values": "text",
-   "explanation": "undocumented: host/hos_main.c:1229 (in `oot_teleport()`) reads it as a text value: `const char *event_env = getenv(\"HOS_OOT_TELEPORT_EVENT\");`. No comment in the source says what it changes.",
+   "explanation": "undocumented: host/hos_main.c:1252 (in `oot_teleport()`) reads it as a text value: `const char *event_env = getenv(\"HOS_OOT_TELEPORT_EVENT\");`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -9973,12 +9973,12 @@
    "files": [
     {
      "path": "host/hos_main.c",
-     "line": 1231
+     "line": 1254
     }
    ],
    "default": "unset",
    "values": "text",
-   "explanation": "undocumented: host/hos_main.c:1231 (in `oot_teleport()`) reads it as a text value: `const char *starter_env = getenv(\"HOS_OOT_TELEPORT_STARTER\");`. No comment in the source says what it changes.",
+   "explanation": "undocumented: host/hos_main.c:1254 (in `oot_teleport()`) reads it as a text value: `const char *starter_env = getenv(\"HOS_OOT_TELEPORT_STARTER\");`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -10719,7 +10719,7 @@
    "files": [
     {
      "path": "host/hos_main.c",
-     "line": 2211
+     "line": 2234
     }
    ],
    "default": "unset",
@@ -10786,7 +10786,7 @@
    "files": [
     {
      "path": "host/hos_main.c",
-     "line": 2121
+     "line": 2144
     }
    ],
    "default": "unset",
@@ -11029,7 +11029,7 @@
    "files": [
     {
      "path": "host/hos_main.c",
-     "line": 2397
+     "line": 2421
     }
    ],
    "default": "off (unset)",
@@ -11649,7 +11649,7 @@
    "files": [
     {
      "path": "host/hos_main.c",
-     "line": 2328
+     "line": 2352
     }
    ],
    "default": "off (unset)",
@@ -12766,6 +12766,27 @@
    "values": "a path (text)",
    "explanation": "(Linux) RADV_FORCE_VRS_CONFIG_FILE dropped before anything loads Vulkan. The Steam Deck's Game Mode sets it for Steam and everything it starts, naming a file it writes the Half Rate Shading rate to (/tmp/radv_vrs.<random>, \"1x1\" when off).",
    "comment": "(Linux) RADV_FORCE_VRS_CONFIG_FILE dropped before anything loads Vulkan. The Steam Deck's Game Mode sets it for Steam and everything it starts, naming a file it writes the Half Rate Shading rate to (/tmp/radv_vrs.<random>, \"1x1\" when off).",
+   "documented_in": null,
+   "source": "comment at host/hos_main.c",
+   "documented": true,
+   "set_via": "In the process environment (or in a file named by `HOS_ENV_FILE`); `hookshot_env.txt` refuses this one.",
+   "use": null
+  },
+  {
+   "name": "RADV_PERFTEST",
+   "area": "renderer",
+   "group": "Rendering and GPU",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hos_main.c",
+     "line": 830
+    }
+   ],
+   "default": "unset",
+   "values": "text (`1` named)",
+   "explanation": "(Linux, an AMD card) RADV_PERFTEST=nosam before anything loads Vulkan. With resizable BAR RADV puts its command streams and upload buffers in VRAM (\"SAM\"), and the replay thread writes every frame's commands there across PCIe. On an RX 9070 XT with resizable BAR on, suite cl42: the replay thread 5.65 -> 5.37 ms a frame in Kokiri Forest (127.9 -> 131.2 fps) and 7.34 -> 6.90 ms in Zora's Domain (116.0 -> 119.3 fps), 4 rounds of 4 each. Set only when RADV_PERFTEST is unset: a value the user gave is kept as it is. RX_VK_RADV_SAM=1 leaves RADV's own choice.",
+   "comment": "(Linux, an AMD card) RADV_PERFTEST=nosam before anything loads Vulkan. With resizable BAR RADV puts its command streams and upload buffers in VRAM (\"SAM\"), and the replay thread writes every frame's commands there across PCIe. On an RX 9070 XT with resizable BAR on, suite cl42: the replay thread 5.65 -> 5.37 ms a frame in Kokiri Forest (127.9 -> 131.2 fps) and 7.34 -> 6.90 ms in Zora's Domain (116.0 -> 119.3 fps), 4 rounds of 4 each. Set only when RADV_PERFTEST is unset: a value the user gave is kept as it is. RX_VK_RADV_SAM=1 leaves RADV's own choice.",
    "documented_in": null,
    "source": "comment at host/hos_main.c",
    "documented": true,
@@ -31816,6 +31837,27 @@
    "comment": "(Each of the game's queues has one of its own, as the console's channels do: their command buffers are replayed in turns at their event waits (submit_job), and one's draws went on with what another's had set. A queue seen first starts from the state the replay was at, as all of them did before. The queue-less replays (RX_VK_ASYNC=0, the bench) keep the one above. RX_VK_QUEUE_STATE=0: one for all of them, as before.).",
    "documented_in": null,
    "source": "comment at gpu/vk/vk_replay.cpp",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "RX_VK_RADV_SAM",
+   "area": "renderer",
+   "group": "Rendering and GPU",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hos_main.c",
+     "line": 829
+    }
+   ],
+   "default": "unset",
+   "values": "text (`1` named)",
+   "explanation": "Set only when RADV_PERFTEST is unset: a value the user gave is kept as it is. RX_VK_RADV_SAM=1 leaves RADV's own choice. Decided in main() beside driver_env_choose (the setenv is safe only while this is the one thread); the note goes to stderr now and to the game's log once it is open.",
+   "comment": "Set only when RADV_PERFTEST is unset: a value the user gave is kept as it is. RX_VK_RADV_SAM=1 leaves RADV's own choice. Decided in main() beside driver_env_choose (the setenv is safe only while this is the one thread); the note goes to stderr now and to the game's log once it is open.",
+   "documented_in": null,
+   "source": "comment at host/hos_main.c",
    "documented": true,
    "set_via": "In `hookshot_env.txt`, or in the environment.",
    "use": null
