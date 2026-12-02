@@ -142,7 +142,7 @@ actors, the job descriptions, the cloth and skeleton data), where everything our
 context loads 8.4 %, write marks 2.7 %) is 17 % of the samples at the very most, and not a part of it can be removed without a change of
 meaning. A perfect elimination of the whole 17 % would be 5 % faster translated code at best: 0.3 ms of the 7.86 ms wait.
 (The guest heap is in 4 KiB pages: the data-TLB reach is the obvious second suspect; large pages need the "Lock pages in memory" right, the
-owner's decision, see `memory-boundary.md` HOS_LARGE_PAGES.)
+owner's decision. Third session: `HOS_GUEST_LARGE`, section "Large pages for the guest window" below; the old `HOS_LARGE_PAGES` of `memory-boundary.md` asks for the whole 512 GB window at once and cannot work any more.)
 
 ### The four jobs, from their samples (share of the job's running samples)
 
@@ -244,3 +244,106 @@ gc1a itself: inside the noise. gc1a is not slower, the three cuts stay. (The 305
 - Run here with gc2a, Market and Field: `HOS_NVN_CALL_REF=1 HOS_NVN_CALL_REF_CHECK=1` 14,000 expansions each, 0 differ; Market fps off/on 105.9/107.0 and 102.8/90.4 (this PC shares its load: no conclusion).
 - Request 02 (`E:\OOT\scratch-gamecpuequests.md`, gc2a already copied to `C:\OOT\pc3050s-kitin\gc2a`) was NOT sent: the 3050 session was not reachable by name from this session.
 - Next step: send request 02; if gc2a >= gc1a commit the profile and make it the default of `mkg`/builds; if the switch is not slower, default it on after a Field and a Kokiri check round.
+
+
+# Third session (GAMECPU3, 2 Dec): large pages for the guest window, and the spin wait
+
+The branch was merged with `origin/main` (render and physics branches; the generated switch documents were regenerated, not merged by hand). Build `gc3a` (the lease wait and the build
+took 1,002 s; the lift was not redone by this session: no lifter change, so no gate hash can have moved by anything done here).
+
+## Large pages for the guest window (`HOS_GUEST_LARGE`, off by default)
+
+### How the window is reserved and committed today (read in `engine/host`)
+
+- `reserve_guest` (`hos_main.c`): one reservation of 512 GB (`HOS_GUEST_SPACE`, `MEM_RESERVE`, `PAGE_NOACCESS`) at the fixed host address `A64_HOST_BASE` (16 TB); the default build
+  tracks guest stores in software (`A64_WRITE_TRACK`), so the window is not write-watched by Windows. `HOS_GUEST_PAGES=1` (off) instead puts the heap and the address regions over a
+  placeholder so that 64 KB granules can be dropped (`hos_guestpages.c`); it needs `HL_MEM_DROP` (off) to drop anything.
+- Committed: the system region (`0x01000000`-`0x07000000`, 96 MB) whole at start (`hos_mem_init`, `hos_commit`); the image (`hos_image_base`..`hos_image_end`, 96 MB) at its load; the heap
+  (`0x1000000000`, 6,894 MB) and the address regions only where first touched, 64 KB at a time (`HOS_LAZY_COMMIT`, on: `commit_on_touch`, `mkw_glue.c`); and `hos_commit` for what a system
+  call is given (a file read, `MapPhysicalMemory`, `AllocateMemoryPages`).
+- What reprotects, decommits or discards guest pages, and whether it is on by default. **On**: the cold-page passes of `hl_mem.c` (`HL_MEM_COLD`: `VirtualUnlock` of pages unseen for 10 s,
+  pools of flags 24 and 64 and the heaps); the zero-page decommit of pools without CPU access (`hos_memsplit.c` `discard_main`, `HOS_NOACCESS_RAM`); the freed-page discard (`hos_mem.c`
+  `discard_pages`, `DiscardVirtualMemory`) and the decommit of `FreeMemoryPages` / `UnmapPhysicalMemory` (the game's own frees); the write-back guard (`vk_memory.cpp` `wbl_guard_arm`,
+  `VirtualProtect` `PAGE_NOACCESS` of pages put off, with the lazy write-back). **Off**: `HOS_COLD_WATCH` (1 MB regions read-only), `HL_MEM_DROP` / `HOS_GUEST_PAGES` (granules given
+  back), `HL_REGION_KEEP`, `HOS_POOL_TRAP`, `HOS_HEAP_SPLIT_COLD`.
+- The Vulkan back end imports guest pages as host-pointer memory: it commits the range first (`vk_memory.cpp`: a `MEM_COMMIT` of the whole range, else a loop over the `MEM_RESERVE` pieces
+  only) and the driver then locks them. That a driver accepts a host-pointer import of memory that is already locked and non-pageable is *(inference: not run, see below)*.
+
+### What large pages can and cannot do
+
+Windows large pages (`MEM_LARGE_PAGES`, 2 MB here) are allocated and committed in one call on free address space (not inside an existing reservation), are physical memory at once (commit
+charge and RAM, locked, never trimmed), need 2 MB-aligned addresses and sizes, cannot be decommitted, discarded or reprotected in part, and need the account right "Lock pages in memory"
+(`SeLockMemoryPrivilege`), enabled in the process token. So the large parts are allocated first and the rest of the window is reserved around them in pieces (a commit, a decommit or a
+protect that crosses a piece is refused by Windows); every mechanism above must leave them alone.
+
+What carries the game's loads: the image (the game's globals, singletons, read-only data), the system region (stacks, thread-local blocks) and the heap, whose objects (actors, job
+descriptions, skeleton and cloth data) the jobs read. The pools (NVN memory pools) are the GPU's data, written once by the decoder and read by the GPU: not what the translated code loads.
+The heap is a mix. The Market at 140 s (`HOS_MEM_SPLIT=140 HOS_MEM_SPLIT_MAP=1`, the map is new in this session; main PC, gc3a, scripted, `market-mid`, `Market_Child` confirmed):
+**4,959 MB of the game in RAM, 2,104 MB of it outside pools; of the heap's 2,623 MB resident, 1,789 MB inside pools.** Resident heap pages outside pools, cumulative from the bottom of the
+heap: 0 MB in the first 128 MB, 149 MB by +1 GB, 371 MB by +1.5 GB, 608 MB by +2 GB, 749 MB by +2.4 GB, 833 MB by +6.3 GB. The game's own objects are spread over the first 2.4 GB,
+interleaved with pools (in about half of the 2 MB chunks of that range there is a pool page), and 90 % of them are below +2.4 GB. So the first 1 GB of the heap holds a fifth of them
+(1 GB: 149 MB), 2 GB three fifths to four fifths (608-712 MB). Most of what a large heap part pins is cold or pool memory (94 % of the heap outside pools was not touched in 20 s,
+`memory-boundary.md` section 10): the objects the jobs read each frame are a small part of those 833 MB, scattered, which is what makes a 4 KB-page TLB miss.
+
+### The option
+
+`HOS_GUEST_LARGE=1` (off by default; `hos_guestlarge.c`). Parts (`HOS_GUEST_LARGE_PARTS`, default `sys,image,heap`): the system region (96 MB), the image (96 MB) and the first
+`HOS_GUEST_LARGE_MB` (default 1024) of the heap. Without the right, or on any failure (no 2 MB frames: error 1450; a part that does not fit; a piece of the window refused) whatever was
+done is given back, **one line** says why, and the window is reserved exactly as without the option. `HOS_GUEST_PAGES=1`, `HOS_COLD_WATCH` and `HOS_POOL_TRAP` refuse it with a line (they
+reprotect or split by 4 KB pages). With the option off, nothing of it runs: every added test is one load of a zero.
+What steps aside for a range that takes in a large part (`hos_gl_overlap`): commits go piece by piece around it (`hos_gl_commit`, from `hos_commit` and the retry of a commit at the limit); the
+freed-page discard returns; a freed range is zeroed (`memset`) instead of decommitted (`FreeMemoryPages`, `UnmapPhysicalMemory`, `HL_REGION_KEEP`); `HL_MEM_COLD` does not look at it; the
+no-access zero-page thread skips pools that overlap it; the write-back guard does not protect pages of it (as if `VirtualProtect` had refused: those pages are not guarded). Costs: the parts are
+resident from the start (192 MB + `HOS_GUEST_LARGE_MB`, locked, in the commit charge), and the cold-page and zero-page savings do not apply to them.
+**Not proven, for lack of the right to try: that the driver accepts a host-pointer import of large-page memory** (if it refuses, the back end logs an import failure), and the success path
+itself (large pages actually allocated).
+
+### What was proven here (gc3a, main PC; `whoami /priv` lists no `SeLockMemoryPrivilege`; nothing was granted, no policy edited)
+
+- Option **on, right absent**: the log says `mem: HOS_GUEST_LARGE: this account does not hold SeLockMemoryPrivilege ("Lock pages in memory", error 1300): normal pages, as without the option`;
+  Market (`market-mid`, `market-spin`, `Market_Child` confirmed) ran 68.5 fps against 67.3 with the option off, 2,338 against 2,281 draws, submit 8.93 against 8.89 ms (this PC shares its
+  load: no conclusion on speed, none wanted): the game runs as without the option. `HOS_SPIN_AUTO=1` was on in that run too.
+
+### Check and A/B to run once the owner has granted the right
+
+The right is granted in Local Security Policy > Local Policies > User Rights Assignment > "Lock pages in memory" (add the account), then **log off and on again** (a restart is the sure way: the
+token is read at logon). Then, from Git Bash in the machine repository (`E:\OOT\HeyListen`): `bash tools/bench/guest_large_check.sh gc3a` (whoami /priv, then one Market run with the option and 140 s
+of play; PASS needs the line `HOS_GUEST_LARGE: on`, play, no commit failure, no access violation; otherwise the log line says why, for instance error 1450 when RAM is too fragmented: restart and
+try early). If it passes, the A/B on this PC, then on the 3050 (the right must be granted there too):
+
+1. `bash tools/bench/guest_large_ab.sh gc3a g3 market-mid market-spin 4 - "HOS_GUEST_LARGE=1"`, then the same with `hyrule-field hyrule-walk` (env `GL_RUN=190` while a build is new:
+   warm-up). Arms interleaved, each run traced (`HOS_JOBTRACE` at 95 s, 3 s) with the main thread's lines printed; read its three waits (lr `0x80706d40`, `0x802ead44`, `0x80070d5c`) per
+   frame, off and on. Variants: `HOS_GUEST_LARGE_PARTS=sys,image` (no heap), `HOS_GUEST_LARGE_MB=2048`, `4096` (RAM-heavy).
+2. One all-thread sample per arm (`samp.sh`: `HOS_SAMPLE_ALL`, 20 s in play, same scene and save), read with `ipclass.py` (scratch): the gain should show as a smaller share of samples on loads
+   from guest memory (46.4 % today), not as fps on a noisy PC. With 2 MB pages the 1,536-entry second-level TLB of this CPU family covers 3 GB instead of 6 MB.
+3. Pictures of the same scene off and on (`shot.sh`), and `HL_DISPATCH_CHECK=1 HL_JOBGROUP_CHECK=1` once: nothing of the game's results can depend on the page size.
+
+## The spin wait (`HOS_SPIN_US`)
+
+### What it does (`nn_os_sync.c` `spin_until_set` / `spin_until_free`, `hos_svc.c` `spin_for_release`)
+
+Before a thread blocks on an nn::os object it looks for up to `HOS_SPIN_US` (default 20 us) at the word it waits for: 16 `_mm_pause` between looks at the clock. Callers: an event wait (and
+try-wait), a semaphore acquire, a queue receive with a timeout, a mutex lock (`spin_until_free`: the owner field) and the kernel's mutex hand-over (`svcArbitrateLock`: the mutex word).
+Adaptive per object (`spin_misses`: after 4 spins that ended with no change, one wait in 32 spins; per mutex slot in the kernel path). The spinner keeps its virtual core (a guest thread gives
+it up only when it blocks, `hos_vcore_away`) and a logical processor for the whole spin. The job dispatcher's polling lane is not one of these (it sleeps ~100 us in a yield loop, `game-waits.md`).
+Weight on record: `spin_until_set` is 5.2 % of the executors' running samples (the sample of 1 Dec). Earlier A/Bs: 66.4 fps default against 64.4 for `=0` on the main PC (castle-move, 2-3 runs), 73.8 /
+72.9 against 71.9-73.7 (perf-audit, inside the spread), 3050 request 01: 52.5 / 49.8 / 52.4 against 51.6 / 51.9 / 51.4; the lead of 2 Dec on the 3050: 57.2 against 56.4 fps with the GPU time
+12.4 -> 10.3 ms, one series.
+
+### Why not spinning could shorten the frame on a 6-core CPU
+
+The 3050's i5-10400F has 6 cores and 12 logical processors, one core kept for the replay (`hos_reserved_cpus`): 5 physical cores for the game's threads. At the frame's fan-outs six executors,
+the main thread, module workers, the presenting thread and the renderer's order thread are busy together: more busy threads than physical cores, so a spinner sits on the sibling of a thread that
+works and takes issue slots and cache ports from it (`_mm_pause` waits ~140 cycles on this core family but the loop still runs); it also keeps one of the six virtual cores (a runnable guest thread
+waits for it) and delays the driver's and the renderer's threads that want the same logical processors. On a CPU with a free physical core per busy thread the same spin lands on an idle sibling and
+costs nothing, which would be why the earlier A/Bs on the main PC show nothing. This is a reading, not a measurement: the job trace's `spin` and `vcore` columns (`jobtrace.py`) give the time
+spun per thread and the waits for a core.
+
+### The rule, behind a switch (`HOS_SPIN_AUTO=<n>`, off by default; `hos_spin_default_us`, `hos_thread.c`)
+
+When `HOS_SPIN_US` is not set the default spin is 20 us as before. With `HOS_SPIN_AUTO=1` (n = 8) or `=<n>` it is **0 when the PC has fewer than n physical cores for the game** (the PC's physical cores
+less the one kept for the replay), else 20 us. n = 8 stands for the game's busy threads that must each have a physical core: the six guest cores, the presenting thread, the order thread. One line in
+the log (`threads: HOS_SPIN_AUTO=...: N physical cores for the game, 8 wanted for spinning: waits spin X us`). Seen in the game on this PC (8 cores, one reserved: 7 for the game): 0 us, so the rule
+would turn the spin off here too. The 3050 (5 cores for the game) gets 0 us. The default stays 20 us until the 3050 says so: request 03 (`E:\OOT\scratch-gamecpu\requests\03.md`) measures 20 / 0 / 5 / 10 us,
+Market and Field, 4 rounds, traced. Adopt the rule as a default if 0 is not worse than 20 in every round pair there and not worse on this PC; if an intermediate value beats both, change the rule's
+value instead of 0.
