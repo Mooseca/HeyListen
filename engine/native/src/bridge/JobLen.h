@@ -40,6 +40,15 @@ public:
         }();
         return v;
     }
+    /// HL_JOB_HOT (us, default 0 = off): an executor with nothing to take looks at the rings this long before it sleeps.
+    static uint32_t hot_ns() {
+        static const uint32_t v = [] {
+            const char* e = std::getenv("HL_JOB_HOT");
+            const int us = e ? std::atoi(e) : 0;
+            return (uint32_t)(us > 0 ? (us > 1000 ? 1000 : us) : 0) * 1000u;
+        }();
+        return v;
+    }
     static uint64_t now_ns() {
         return (uint64_t)std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
     }

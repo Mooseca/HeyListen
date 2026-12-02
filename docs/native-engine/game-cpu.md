@@ -367,3 +367,39 @@ Result in build jb1a (Market, `market-mid`, `market-spin`, `Market_Child` confir
 
 Not run: the whole Windows suite after this change (the native dispatch test, `engine/native/tests/dispatch_test.cpp`, was not built here), the four-scene replay check (nothing in this change touches what a job computes; the check that matters is the dispatcher's own `HL_DISPATCH_CHECK`, not run), the Field.
 Request for the 3050: `E:\OOT\scratch-jobs\requests\01.md`.
+
+# Fifth session (JOBS2, 3 December 2026): what holds the phases after the player's, and what the barriers cost
+
+Tools: `tools/bench/jobphase.py <trace>` (hand-over stretches, the executors' wake-ups, a phase's span / work / executors busy / ready-to-start, the player's job and the job it waits for). Build jb2a (merge of origin/main 7a6871172 into this branch; the generated switch documents were taken from our side and regenerated). Market (`market-mid`, `market-spin`, `Market_Child` confirmed), this PC, 3-second job traces at 95 s, round 2 of each arm (round 1 is a cold run); the earlier traces of jb1a (`E:\OOT\scratch-jobs\jt-gl-j2-*`) are used where said.
+
+## 1. The player's job and its cloth child (measured)
+
+The job the player's actor job (0x800b3ce0, the longest object) waits for at the event wait of the cloth start (lr 0x80169ee0) is **job function 0x8007f6c0, an object run by 4 to 5 executors at once**; 0x8016b320 is the cloth step the runners execute (the earlier documents name the step, not the job function). Control runs (jb1a 134 runs; jb2a 256 runs, in brackets), medians:
+
+| | us |
+|---|---:|
+| the player's job, start to end | 988 (776) |
+| its cloth job's first runner starts after the player's start | 465 (421) |
+| runners (the job's instances) | 4 (5) |
+| longest runner / second longest / all together | 393 / 212 / 919 (277 / 161 / 751) |
+| the player works after the start, then waits | 160, 247 (110, 168) |
+| then works to its end | 105 (66) |
+
+What it shows: **the cloth job does not start late.** All its runners begin within about 10 us of each other, the longest runner starts first or within a few us of it (3 us after the first, median), and the player spends 420-465 us of its own work before the job exists. The wait is, to within the runners' start spread, the longest runner (277-393 us, about 1.7 times the second) minus the 110-160 us the player works meanwhile: 168-247 us a frame. The push of this job is made by the translated code (the push of the job group inside the player's job), which writes no mark, so the exact push time is **not measured**; the start of five executors within 10 us says the push-to-start delay is small (inferred).
+So no scheduling rule shortens it: an earlier start would need the player to reach the cloth start earlier (its first 420-465 us are the animation it computes first: inferred from the earlier sample), and the long runner is one world's operators in sequence (inferred, `critical-jobs.md`). Only a faster long runner (a native cloth step: the physics branch) or a different split of the world's work helps. Nothing implemented for this step.
+
+## 2. The phases after it
+
+- **0x80166100 (cloth worlds).** HL_JOB_LPT bit 1 covers it: the three longest objects start at +0 / +6 / +10 us (jb1a, `=3`) against +285 / +208 / +32 us in the control (median, 170 and 144 phases). That the phase ends earlier is **not proven**: the span of the phase per frame is 709-755 us (`=3`) against 802-825 us (control) and 859-868 us (`HL_JOB_HOT` alone) in jb2a, but one arm of two runs each, with the phases cut differently when the long job starts first. What else holds it: after the long worlds (700 / 584 / 529 us of work in the control) the phase has a tail of short dependents (the last-ending object of a phase has 222 us of work and starts at +821 us in the `=3` run).
+- **0x8004fe90 (twice a frame, 42-44 pieces).** Measured with the new marks (hooked jobs are now marked when pushed): **a piece starts 3 us after it is made ready (median; p90 17 us)**. The phase spans 664 us for 1,295 us of work, the longest piece 272 us, 0.32 of the six executors busy: so it is not bound by the number of executors, nor by a slow wake-up, nor (as far as the marks show) by a producer: it is bound by the order of its pieces, a dependency chain of pieces 100-270 us long whose length I did not extract (inferred from the idle executors and the immediate starts).
+- **0x800aff80 (the 84-job run).** 62,600 marked starts in 3 s; median ready-to-start 27 us, but 30 % wait over 300 us. At the ready time of those, the other executors are in a job (4 of 5 on average), 0.23 per job in the dispatcher's event wait and 0.20 in a queue wait: they wait behind other work, not behind a sleeping executor (measured). What orders them is the A / B rings' first-ready-first order; HL_JOB_LPT does not touch them (one-runner jobs of 30 us). A rule for them would need a length for each, which is in JobLen already; not tried.
+
+## 3. Wake-up latency at the barriers (measured), and the switch `HL_JOB_HOT`
+
+On the control trace: the stretches in which no executor ran a job, 3 to 400 us, total 40 ms of 3 s (1.34 % of the window; 20 a frame, median 5 us, p90 8-9 us, 0.127 ms a frame); the largest pair 0x806a4570 to 0x83ad04e0 (31 us median, 0.04 ms a frame). Longer stretches (the main thread's own work) are 1.26-1.49 s of the 3 s. **The hand-over between phases costs about 0.13 ms a frame here, not tens of us per barrier**; the executors that sleep return within 0.1-7 us of the signal (median). Executors do sleep a lot: 272 blocked event waits a frame.
+`HL_JOB_HOT=<us>` (off by default, at most 1000): an executor that finds nothing to take looks at the rings that long (a `_mm_pause` loop, bounded, from its first empty look, again after each sleep) before it sleeps on its wake event; the polling lane is untouched. It changes only when an executor sleeps, not which job runs: the order of jobs is the same rule. Effect in the trace (Market, jb2a, 30 us): blocked event waits **272 a frame (control) to 62-66**, hand-over 0.117-0.123 ms a frame against 0.127-0.149 (control, `HL_JOB_LPT=3`), main thread's stage wait 4.17 (`=3` + HOT), 4.44 (HOT) against 4.23 and 4.26 ms a frame: **inside this PC's noise (305-318 frames in 3 s).** So here it does what it says and gains nothing visible; on the 3050 (5 physical cores for the game) the same spinning may cost, see "the spin wait": request `E:\OOT\scratch-jobs\requests\02.md` decides.
+
+## What was not done
+
+The Windows suite ran after the change (see the commit). Not run: the dispatcher's `HL_DISPATCH_CHECK`, the four-scene replay check (neither switch changes what a job computes: HOT only delays a sleep, the new mark is a trace record), the Field on this PC.
+Next step: (1) the 3050's reading of request 02 (HOT, LPT, the hand-over on its traces); (2) for 0x8004fe90, extract the dependency chain (job objects readied by the end of which job) from the marks, now that hooked pushes are marked, and see whether its long pieces wait for a predecessor that could be started sooner; (3) for 0x800aff80, a length rule for its queue; (4) a faster cloth long runner belongs to the physics branch.

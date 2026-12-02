@@ -2,7 +2,7 @@
  "schema": 1,
  "generated_by": "engine/scripts/list_switches.py",
  "scope": "C, C++ and headers under engine/ (engine/tests and vendored trees other than a64-kit excluded) and the Python the builder, the lifter and the scripts run: getenv, std::getenv, _wgetenv, the code's own env helpers and table-driven reads, and os.environ.",
- "count": 1693,
+ "count": 1694,
  "switches": [
   {
    "name": "A64_",
@@ -2247,6 +2247,27 @@
    "comment": "The native job system then runs the stage's work as one of its jobs, under the lane of the worker's core: HL_JOBS=0 off: the translated function, as before HL_JOBS=1 through (the default): the job is run by the worker's own thread while it waits for it HL_JOBS=2 pool: the job is run by a thread of the native pool, which goes on as the worker's guest thread (hos_thread_act_as) on that thread's own guest context, while the worker's host thread stands still. It ran every stage on the pool in the castle scene, but one run of four stalled: not for use yet HL_JOBS_WORKERS=<n>: the pool's threads (default 6). HL_JOBS_LOG=1: the counters every 10 s.",
    "documented_in": null,
    "source": "comment at host/hl_jobs.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_JOB_HOT",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "native/src/bridge/JobLen.h",
+     "line": 46
+    }
+   ],
+   "default": "unset",
+   "values": "text (`off` named)",
+   "explanation": "HL_JOB_HOT (us, default 0 = off): an executor with nothing to take looks at the rings this long before it sleeps.",
+   "comment": "HL_JOB_HOT (us, default 0 = off): an executor with nothing to take looks at the rings this long before it sleeps.",
+   "documented_in": null,
+   "source": "comment at native/src/bridge/JobLen.h",
    "documented": true,
    "set_via": "In `hookshot_env.txt`, or in the environment.",
    "use": null

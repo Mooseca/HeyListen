@@ -11,6 +11,7 @@
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
+#include <immintrin.h>
 
 #include "hl/bridge/Dispatcher.h"
 #include "hl/bridge/JobBridge.h"
@@ -197,6 +198,7 @@ void run(Context& cx, Q& q, Stats& stats) {
     cx.lane_status(0xf, true);
     GuestAddr job = 0;
     int32_t idle = 0;   // rounds without a job since the last one ran
+    uint64_t hot_from = 0;   // (JOBS2, HL_JOB_HOT: when this context began looking for a job without sleeping)
     for (;;) {
         // Finish the job just run; leave when this context is not to run or the scheduler is over.
         if (job) {
@@ -220,12 +222,17 @@ void run(Context& cx, Q& q, Stats& stats) {
             if (t.what == Taken::Job) {
                 job = t.job;
                 n = t.wake;
+                hot_from = 0;
                 break;
             }
             int32_t next_idle = idle + 1;
             if (t.what == Taken::Nothing) {
                 if (q.poll_lane() == (uint32_t)ld(&c->lane)) {
                     q.poll();
+                } else if (const uint32_t hot = JobLen::hot_ns();
+                           hot && !q.over() && (hot_from ? JobLen::now_ns() - hot_from < hot : (hot_from = JobLen::now_ns()) != 0)) {
+                    _mm_pause();   // (HL_JOB_HOT: the next stage's first jobs come within microseconds; look again before sleeping)
+                    continue;
                 } else {
                     bool handed = false;
                     for (;;) {   // (asleep: 0 to 1, unless a job was handed meanwhile)
@@ -255,6 +262,7 @@ void run(Context& cx, Q& q, Stats& stats) {
             }
             if (q.over()) goto leave;
             idle = next_idle;
+            hot_from = 0;
         }
         // Run it, after waking contexts for the jobs left.
         if (n >= 1) cx.wake(stats, n, q.context_count(), q.contexts());

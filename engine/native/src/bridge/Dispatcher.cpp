@@ -281,6 +281,7 @@ bool Dispatcher::ring_push(GuestThread as, GuestAddr r_at, GuestAddr job) {
 void Dispatcher::push(GuestThread as, GuestAddr s_at, GuestAddr job) {
     guest::Job* j = at<guest::Job>(job);
     if (ld(&j->hook)) {   // (0x8004fafc: the hook decides the runners, and may complete it at once: the guest's push)
+        runtime_.job_mark(ld(&j->object) & ~(GuestAddr)1, 0, s_at, 2);   // (the job trace: made ready now, JOBS2: hooked jobs too)
         call(as, kPush, s_at, job);
         stats_.hook_pushes.fetch_add(1, std::memory_order_relaxed);
         return;
