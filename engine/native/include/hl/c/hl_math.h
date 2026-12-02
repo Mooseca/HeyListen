@@ -225,6 +225,11 @@ typedef struct {
 } hl_math_capsule;
 int hl_math_cloth_capsule(const hl_math_capsule *c);
 int hl_math_capsule_ends(const void *record20, const void *transform20, int fz, float *a, float *b);
+/* the candidate box 0x81b507e0 makes (hl/math/Capsule.h capsule_box): the record's float4s at +0x20 .. +0x50, the transform's at
+   +0x20 and +0x30, the 16-byte start vector, the transform's radius and the margin; lo and hi (float4 each) written; 1, or
+   0: declined, nothing written */
+int hl_math_capsule_box(const void *record20, const void *transform20, const void *start, float radius, float margin, int fz,
+                        float *lo, float *hi);
 /* one over the capsule's squared length as the guest's helper 0x81b50724 makes it from the end points a and b (1, or 0:
    declined) */
 int hl_math_capsule_frame(const float *a, const float *b, int fz, float *inv_l2);

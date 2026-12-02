@@ -583,6 +583,13 @@ extern "C" int hl_math_capsule_ends(const void* record20, const void* transform2
     return math::capsule_ends(r, r + 4, r + 8, r + 12, t, t + 4, fz != 0, a, b) ? 1 : 0;
 }
 
+extern "C" int hl_math_capsule_box(const void* record20, const void* transform20, const void* start, float radius, float margin, int fz,
+                                   float* lo, float* hi) {
+    const auto* r = static_cast<const float*>(record20);
+    const auto* t = static_cast<const float*>(transform20);
+    return math::capsule_box(r, r + 4, r + 8, r + 12, t, t + 4, static_cast<const float*>(start), radius, margin, fz != 0, lo, hi) ? 1 : 0;
+}
+
 extern "C" int hl_math_capsule_frame(const float* a, const float* b, int fz, float* inv_l2) {
     return math::capsule_frame(a, b, fz != 0, inv_l2) ? 1 : 0;
 }
