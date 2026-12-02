@@ -10,7 +10,7 @@ python -I engine/scripts/list_switches.py
 
 and commit both files. A test (`engine/tests/test_switches_documented.py`) fails when a switch read in the source is missing here or the data file is out of date.
 
-1700 switches: 56 players may be told to use, 417 diagnostic, 1227 developer-only; 1478 have a real explanation and 222 are marked `undocumented`.
+1707 switches: 56 players may be told to use, 417 diagnostic, 1234 developer-only; 1482 have a real explanation and 225 are marked `undocumented`.
 
 ## How to set a switch
 
@@ -69,7 +69,7 @@ The entries below say what each one does, its values and default, and when it is
 | [Memory and textures](#memory-and-textures) | 249 | 10 | 0 | 239 |
 | [Audio](#audio) | 15 | 5 | 10 | 0 |
 | [Input and controllers](#input-and-controllers) | 14 | 1 | 13 | 0 |
-| [Native engine (`HL_*`)](#native-engine-hl_) | 169 | 1 | 48 | 120 |
+| [Native engine (`HL_*`)](#native-engine-hl_) | 176 | 1 | 48 | 127 |
 | [Host and OS (`HOS_*` and the system's variables)](#host-and-os-hos_-and-the-systems-variables) | 146 | 10 | 0 | 136 |
 | [Telemetry and crash reports](#telemetry-and-crash-reports) | 12 | 0 | 12 | 0 |
 | [Diagnostics and logging](#diagnostics-and-logging) | 320 | 0 | 320 | 0 |
@@ -7843,7 +7843,7 @@ HOS_TEST_COMMIT_REFUSE=<ms>: every first-touch commit is refused as at the limit
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/mkw_glue.c:291`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/mkw_glue.c:292`.
 
 #### `NVN_NO_POOL` - developer
 
@@ -8475,7 +8475,7 @@ What the renderer (gpu/render, TOTKPort's) asks of TOTKPort's hos_prof.c and tot
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/mkw_glue.c:1462`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/mkw_glue.c:1464`.
 
 #### `HOS_MEM_SPLIT` - developer
 
@@ -9639,7 +9639,7 @@ HOS_INPUT_SCRIPT_ONLY=1 (test runs): the player's keyboard, mouse and pads are n
 
 ## Native engine (`HL_*`)
 
-169 switches of the native engine (`HL_*`).
+176 switches of the native engine (`HL_*`).
 
 ### Main loop
 
@@ -10077,7 +10077,7 @@ The fences' own chain is kept, so the stage's end still waits for every job. HL_
 
 **When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `native/src/bridge/Stages.cpp:223` and 2 more places.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `native/src/bridge/Stages.cpp:224` and 2 more places.
 
 #### `HL_PROFILE_BATCH_S` - diagnostic
 
@@ -10990,6 +10990,76 @@ HL_PHASE_OVERLAP=a>b,c>d (JOBS6, off by default): in the actors' stage graph the
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
 **Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `native/src/bridge/Stages.cpp:207`.
+
+#### `HL_PHASE_WSET` - developer
+
+(HeyListen, JOBS9, 3 Dec 2026) HL_PHASE_WSET=1 (off by default; a tool for one run of one scene): which guest pages each phase of the game's frame graph reads and writes. What it measures. The game's frame graph (the 24-fence graph of docs/native-engine/game-cpu.md, eighth session) is a chain of phases: the jobs between two fences. From HL_PHASE_WSET_AT seconds on (default 80, in play), at the next frame graph the page protection of every committed read-write page of the guest window (but the guest threads' and fibers' stacks) is set to no access. The first access of a job to a page then faults; the handler records (phase, job function, page, read or write), gives the page the access it needs (read-only for a read, read-write for a write) and goes on.
+
+**Values:** text (`1` named). **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_wset.c:418` and 2 more places.
+
+#### `HL_PHASE_WSET_AT` - developer
+
+From HL_PHASE_WSET_AT seconds on (default 80, in play), at the next frame graph the page protection of every committed read-write page of the guest window (but the guest threads' and fibers' stacks) is set to no access. The first access of a job to a page then faults; the handler records (phase, job function, page, read or write), gives the page the access it needs (read-only for a read, read-write for a write) and goes on. When the job that took the fault ends (the dispatcher's job marks, hl_host.c cb_job_mark), the pages it opened are closed again, so that the next job to touch a page, in the same phase or another, faults and is recorded too.
+
+**Values:** text. **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_wset.c:420`.
+
+#### `HL_PHASE_WSET_FINE` - developer
+
+undocumented: host/hos_wset.c:422 (in `hos_wset_init()`) reads it as a text value: `if ((e = getenv("HL_PHASE_WSET_FINE"))) fine_on = atoi(e) != 0;`. No comment in the source says what it changes.
+
+**Values:** text (`0` named). **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_wset.c:422`.
+
+#### `HL_PHASE_WSET_FINE_S` - developer
+
+undocumented: host/hos_wset.c:424 (in `hos_wset_init()`) reads it as a text value: `if ((e = getenv("HL_PHASE_WSET_FINE_S")) && atof(e) > 0) fine_s = atof(e);`. No comment in the source says what it changes.
+
+**Values:** text. **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_wset.c:424`.
+
+#### `HL_PHASE_WSET_FRAMES` - developer
+
+After HL_PHASE_WSET_FRAMES frames (default 4, a frame being 24 fences of the frame graph) every page gets its access back and the sets are written to HL_PHASE_WSET_OUT. A group is the number of fences finished in the frame (0 to 23) for the jobs of the frame graph, 100 for the jobs of any other graph (the physics graphs, the module group, the other schedulers: their job function is in the record), 200 for code that is in no job. What it does not see. (1) A page a thread has open (the job that first touched it has not ended) can be accessed by another thread unseen: two jobs running at once are recorded only if they do not overlap on the page.
+
+**Values:** text. **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_wset.c:421`.
+
+#### `HL_PHASE_WSET_MAXG` - developer
+
+undocumented: host/hos_wset.c:423 (in `hos_wset_init()`) reads it as a text value: `if ((e = getenv("HL_PHASE_WSET_MAXG")) && atoi(e) > 1) max_groups = atoi(e);`. No comment in the source says what it changes.
+
+**Values:** text. **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_wset.c:423`.
+
+#### `HL_PHASE_WSET_OUT` - developer
+
+After HL_PHASE_WSET_FRAMES frames (default 4, a frame being 24 fences of the frame graph) every page gets its access back and the sets are written to HL_PHASE_WSET_OUT. A group is the number of fences finished in the frame (0 to 23) for the jobs of the frame graph, 100 for the jobs of any other graph (the physics graphs, the module group, the other schedulers: their job function is in the record), 200 for code that is in no job. What it does not see. (1) A page a thread has open (the job that first touched it has not ended) can be accessed by another thread unseen: two jobs running at once are recorded only if they do not overlap on the page.
+
+**Values:** text. **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_wset.c:425`.
 
 #### `HL_PREFAULT` - developer
 
@@ -13347,7 +13417,7 @@ HOS_WATCH=<file> (diagnostic): when <file> exists (up to 4 guest addresses in he
 
 **When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/mkw_glue.c:1397` and 1 more place.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/mkw_glue.c:1399` and 1 more place.
 
 #### `HOS_WATCH_ALL_THREADS` - diagnostic
 
@@ -13357,7 +13427,7 @@ HOS_WATCH=<file> (diagnostic): when <file> exists (up to 4 guest addresses in he
 
 **When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/mkw_glue.c:1189`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/mkw_glue.c:1191`.
 
 #### `HOS_WATCH_PHASES` - diagnostic
 
@@ -13367,7 +13437,7 @@ HOS_WATCH=<file> (diagnostic): when <file> exists (up to 4 guest addresses in he
 
 **When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/mkw_glue.c:1247`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/mkw_glue.c:1249`.
 
 #### `HOS_WATCH_SECONDS` - diagnostic
 
@@ -13377,7 +13447,7 @@ HOS_WATCH=<file> (diagnostic): when <file> exists (up to 4 guest addresses in he
 
 **When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/mkw_glue.c:1244`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/mkw_glue.c:1246`.
 
 #### `HOS_WATCH_STACK` - diagnostic
 
@@ -13387,7 +13457,7 @@ HOS_WATCH=<file> (diagnostic): when <file> exists (up to 4 guest addresses in he
 
 **When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/mkw_glue.c:1399`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/mkw_glue.c:1401`.
 
 #### `HOS_WIDE_UI_LOG` - diagnostic
 
@@ -15561,7 +15631,7 @@ Every interval, the busiest threads in the log; it also starts the samplers belo
 
 **When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/mkw_glue.c:972` and 3 more places.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/mkw_glue.c:974` and 3 more places.
 
 #### `HOS_PROFILE_GATE` - diagnostic
 
@@ -15581,7 +15651,7 @@ One thread's stacks, sampled every millisecond (needs `HOS_PROFILE`); `python -I
 
 **When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/mkw_glue.c:1393` and 1 more place.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/mkw_glue.c:1395` and 1 more place.
 
 #### `HOS_SAMPLE_ALL` - diagnostic
 
@@ -15591,7 +15661,7 @@ Every game and renderer thread every 2 ms while `<file>.go` exists (needs `HOS_P
 
 **When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/mkw_glue.c:1395` and 1 more place.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/mkw_glue.c:1397` and 1 more place.
 
 #### `HOS_SAMPLE_FILE` - diagnostic
 
@@ -15601,7 +15671,7 @@ One thread's stacks, sampled every millisecond (needs `HOS_PROFILE`); `python -I
 
 **When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
 
-**Set it:** In the process environment (or in a file named by `HOS_ENV_FILE`); `hookshot_env.txt` refuses this one. **Read at:** `host/mkw_glue.c:1002` and 1 more place.
+**Set it:** In the process environment (or in a file named by `HOS_ENV_FILE`); `hookshot_env.txt` refuses this one. **Read at:** `host/mkw_glue.c:1004` and 1 more place.
 
 #### `HOS_SAMPLE_NS` - diagnostic
 
@@ -15611,7 +15681,7 @@ One thread's stacks, sampled every millisecond (needs `HOS_PROFILE`); `python -I
 
 **When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/mkw_glue.c:1380`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/mkw_glue.c:1382`.
 
 #### `HOS_STATS_AFTER` - diagnostic
 
@@ -15621,7 +15691,7 @@ HOS_STATS_AFTER=<seconds> (with HOS_HOSTCALL_STATS=1): the host call counts and 
 
 **When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/mkw_glue.c:896`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/mkw_glue.c:897`.
 
 #### `HOS_THREAD_TIMES` - diagnostic
 
@@ -15631,7 +15701,7 @@ Every interval, the threads that used over 5% of a core.
 
 **When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/mkw_glue.c:1389` and 1 more place.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/mkw_glue.c:1391` and 1 more place.
 
 #### `RX_GPU_TIMING` - diagnostic
 

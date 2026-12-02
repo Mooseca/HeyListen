@@ -220,7 +220,8 @@ const std::vector<Overlap>& overlap_spec() {
 
 void Stages::overlap_graph(GuestAddr s_at) {
     const auto& spec = overlap_spec();
-    if (spec.empty() && !std::getenv("HL_PHASE_LOG")) return;
+    static const bool wset = std::getenv("HL_PHASE_WSET") != nullptr;   // (JOBS9: the write-set tool needs to know the frame graph)
+    if (spec.empty() && !std::getenv("HL_PHASE_LOG") && !wset) return;
     constexpr GuestAddr kFence = 0x83ad04e0;
     const int32_t used = ld(at<int32_t>(s_at + 0x130));
     const GuestAddr records = ld(at<GuestAddr>(s_at + 0x08));
@@ -251,6 +252,10 @@ void Stages::overlap_graph(GuestAddr s_at) {
         }
     }
     if (fences.size() != 24) return;   // (only the frame's long chain: the game also makes small graphs)
+    if (wset) {   // (JOBS9: this scheduler is the frame graph, and these are its fences' objects, by ordinal; hos_wset.c)
+        runtime_.job_mark(0, 0, s_at, 4);
+        for (size_t k = 0; k < fences.size(); k++) runtime_.job_mark(ld(&at<guest::Job>(fences[k])->object) & ~(GuestAddr)1, (GuestAddr)k, s_at, 5);
+    }
     for (const Overlap& o : spec) {
         if (o.a < 0 || o.b < 0 || (size_t)o.a >= fences.size() || (size_t)o.b >= fences.size() || o.a == o.b) continue;
         guest::Job* from = at<guest::Job>(fences[o.b]);
@@ -281,7 +286,7 @@ void Stages::overlap_graph(GuestAddr s_at) {
 
 void Stages::register_workers(GuestThread as, GuestAddr set, uint64_t send) {
     stats_.registrations.fetch_add(1, std::memory_order_relaxed);
-    if (!overlap_spec().empty() || std::getenv("HL_PHASE_LOG")) {
+    if (!overlap_spec().empty() || std::getenv("HL_PHASE_LOG") || std::getenv("HL_PHASE_WSET")) {
         if (const GuestAddr sch = ld(&at<guest::WorkerSet>(set)->scheduler)) overlap_graph(sch);
     }
     if (!options_.check) {

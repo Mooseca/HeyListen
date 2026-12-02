@@ -2,7 +2,7 @@
  "schema": 1,
  "generated_by": "engine/scripts/list_switches.py",
  "scope": "C, C++ and headers under engine/ (engine/tests and vendored trees other than a64-kit excluded) and the Python the builder, the lifter and the scripts run: getenv, std::getenv, _wgetenv, the code's own env helpers and table-driven reads, and os.environ.",
- "count": 1700,
+ "count": 1707,
  "switches": [
   {
    "name": "A64_",
@@ -3342,15 +3342,15 @@
    "files": [
     {
      "path": "native/src/bridge/Stages.cpp",
-     "line": 223
+     "line": 224
     },
     {
      "path": "native/src/bridge/Stages.cpp",
-     "line": 240
+     "line": 241
     },
     {
      "path": "native/src/bridge/Stages.cpp",
-     "line": 284
+     "line": 289
     }
    ],
    "default": "unset",
@@ -3380,6 +3380,161 @@
    "comment": "HL_PHASE_OVERLAP=a>b,c>d (JOBS6, off by default): in the actors' stage graph the game chains its phases with sync jobs (fences: the job function 0x83ad04e0): every job of a phase is a dependent of the fence before it, and a dependency of the fence after. The fences are numbered by their record's address (the graph is laid out the same every frame). \"a>b\": the jobs that depend on fence b (the fences themselves excepted) depend on fence a instead, so the phase after b starts together with the phase after a, and the phase between them overlaps it.",
    "documented_in": null,
    "source": "comment at native/src/bridge/Stages.cpp",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_PHASE_WSET",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hos_wset.c",
+     "line": 418
+    },
+    {
+     "path": "native/src/bridge/Stages.cpp",
+     "line": 223
+    },
+    {
+     "path": "native/src/bridge/Stages.cpp",
+     "line": 289
+    }
+   ],
+   "default": "unset",
+   "values": "text (`1` named)",
+   "explanation": "(HeyListen, JOBS9, 3 Dec 2026) HL_PHASE_WSET=1 (off by default; a tool for one run of one scene): which guest pages each phase of the game's frame graph reads and writes. What it measures. The game's frame graph (the 24-fence graph of docs/native-engine/game-cpu.md, eighth session) is a chain of phases: the jobs between two fences. From HL_PHASE_WSET_AT seconds on (default 80, in play), at the next frame graph the page protection of every committed read-write page of the guest window (but the guest threads' and fibers' stacks) is set to no access. The first access of a job to a page then faults; the handler records (phase, job function, page, read or write), gives the page the access it needs (read-only for a read, read-write for a write) and goes on.",
+   "comment": "(HeyListen, JOBS9, 3 Dec 2026) HL_PHASE_WSET=1 (off by default; a tool for one run of one scene): which guest pages each phase of the game's frame graph reads and writes. What it measures. The game's frame graph (the 24-fence graph of docs/native-engine/game-cpu.md, eighth session) is a chain of phases: the jobs between two fences. From HL_PHASE_WSET_AT seconds on (default 80, in play), at the next frame graph the page protection of every committed read-write page of the guest window (but the guest threads' and fibers' stacks) is set to no access. The first access of a job to a page then faults; the handler records (phase, job function, page, read or write), gives the page the access it needs (read-only for a read, read-write for a write) and goes on.",
+   "documented_in": null,
+   "source": "comment at host/hos_wset.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_PHASE_WSET_AT",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hos_wset.c",
+     "line": 420
+    }
+   ],
+   "default": "unset",
+   "values": "text",
+   "explanation": "From HL_PHASE_WSET_AT seconds on (default 80, in play), at the next frame graph the page protection of every committed read-write page of the guest window (but the guest threads' and fibers' stacks) is set to no access. The first access of a job to a page then faults; the handler records (phase, job function, page, read or write), gives the page the access it needs (read-only for a read, read-write for a write) and goes on. When the job that took the fault ends (the dispatcher's job marks, hl_host.c cb_job_mark), the pages it opened are closed again, so that the next job to touch a page, in the same phase or another, faults and is recorded too.",
+   "comment": "From HL_PHASE_WSET_AT seconds on (default 80, in play), at the next frame graph the page protection of every committed read-write page of the guest window (but the guest threads' and fibers' stacks) is set to no access. The first access of a job to a page then faults; the handler records (phase, job function, page, read or write), gives the page the access it needs (read-only for a read, read-write for a write) and goes on. When the job that took the fault ends (the dispatcher's job marks, hl_host.c cb_job_mark), the pages it opened are closed again, so that the next job to touch a page, in the same phase or another, faults and is recorded too.",
+   "documented_in": null,
+   "source": "comment at host/hos_wset.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_PHASE_WSET_FINE",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hos_wset.c",
+     "line": 422
+    }
+   ],
+   "default": "unset",
+   "values": "text (`0` named)",
+   "explanation": "undocumented: host/hos_wset.c:422 (in `hos_wset_init()`) reads it as a text value: `if ((e = getenv(\"HL_PHASE_WSET_FINE\"))) fine_on = atoi(e) != 0;`. No comment in the source says what it changes.",
+   "comment": null,
+   "documented_in": null,
+   "source": "undocumented",
+   "documented": false,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_PHASE_WSET_FINE_S",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hos_wset.c",
+     "line": 424
+    }
+   ],
+   "default": "unset",
+   "values": "text",
+   "explanation": "undocumented: host/hos_wset.c:424 (in `hos_wset_init()`) reads it as a text value: `if ((e = getenv(\"HL_PHASE_WSET_FINE_S\")) && atof(e) > 0) fine_s = atof(e);`. No comment in the source says what it changes.",
+   "comment": null,
+   "documented_in": null,
+   "source": "undocumented",
+   "documented": false,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_PHASE_WSET_FRAMES",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hos_wset.c",
+     "line": 421
+    }
+   ],
+   "default": "unset",
+   "values": "text",
+   "explanation": "After HL_PHASE_WSET_FRAMES frames (default 4, a frame being 24 fences of the frame graph) every page gets its access back and the sets are written to HL_PHASE_WSET_OUT. A group is the number of fences finished in the frame (0 to 23) for the jobs of the frame graph, 100 for the jobs of any other graph (the physics graphs, the module group, the other schedulers: their job function is in the record), 200 for code that is in no job. What it does not see. (1) A page a thread has open (the job that first touched it has not ended) can be accessed by another thread unseen: two jobs running at once are recorded only if they do not overlap on the page.",
+   "comment": "After HL_PHASE_WSET_FRAMES frames (default 4, a frame being 24 fences of the frame graph) every page gets its access back and the sets are written to HL_PHASE_WSET_OUT. A group is the number of fences finished in the frame (0 to 23) for the jobs of the frame graph, 100 for the jobs of any other graph (the physics graphs, the module group, the other schedulers: their job function is in the record), 200 for code that is in no job. What it does not see. (1) A page a thread has open (the job that first touched it has not ended) can be accessed by another thread unseen: two jobs running at once are recorded only if they do not overlap on the page.",
+   "documented_in": null,
+   "source": "comment at host/hos_wset.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_PHASE_WSET_MAXG",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hos_wset.c",
+     "line": 423
+    }
+   ],
+   "default": "unset",
+   "values": "text",
+   "explanation": "undocumented: host/hos_wset.c:423 (in `hos_wset_init()`) reads it as a text value: `if ((e = getenv(\"HL_PHASE_WSET_MAXG\")) && atoi(e) > 1) max_groups = atoi(e);`. No comment in the source says what it changes.",
+   "comment": null,
+   "documented_in": null,
+   "source": "undocumented",
+   "documented": false,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_PHASE_WSET_OUT",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hos_wset.c",
+     "line": 425
+    }
+   ],
+   "default": "unset",
+   "values": "text",
+   "explanation": "After HL_PHASE_WSET_FRAMES frames (default 4, a frame being 24 fences of the frame graph) every page gets its access back and the sets are written to HL_PHASE_WSET_OUT. A group is the number of fences finished in the frame (0 to 23) for the jobs of the frame graph, 100 for the jobs of any other graph (the physics graphs, the module group, the other schedulers: their job function is in the record), 200 for code that is in no job. What it does not see. (1) A page a thread has open (the job that first touched it has not ended) can be accessed by another thread unseen: two jobs running at once are recorded only if they do not overlap on the page.",
+   "comment": "After HL_PHASE_WSET_FRAMES frames (default 4, a frame being 24 fences of the frame graph) every page gets its access back and the sets are written to HL_PHASE_WSET_OUT. A group is the number of fences finished in the frame (0 to 23) for the jobs of the frame graph, 100 for the jobs of any other graph (the physics graphs, the module group, the other schedulers: their job function is in the record), 200 for code that is in no job. What it does not see. (1) A page a thread has open (the job that first touched it has not ended) can be accessed by another thread unseen: two jobs running at once are recorded only if they do not overlap on the page.",
+   "documented_in": null,
+   "source": "comment at host/hos_wset.c",
    "documented": true,
    "set_via": "In `hookshot_env.txt`, or in the environment.",
    "use": null
@@ -8514,7 +8669,7 @@
    "files": [
     {
      "path": "host/mkw_glue.c",
-     "line": 1462
+     "line": 1464
     }
    ],
    "default": "off (unset)",
@@ -10308,11 +10463,11 @@
    "files": [
     {
      "path": "host/mkw_glue.c",
-     "line": 972
+     "line": 974
     },
     {
      "path": "host/mkw_glue.c",
-     "line": 1391
+     "line": 1393
     },
     {
      "path": "host/posix/prof.c",
@@ -10664,7 +10819,7 @@
    "files": [
     {
      "path": "host/mkw_glue.c",
-     "line": 1393
+     "line": 1395
     },
     {
      "path": "host/posix/prof.c",
@@ -10689,7 +10844,7 @@
    "files": [
     {
      "path": "host/mkw_glue.c",
-     "line": 1395
+     "line": 1397
     },
     {
      "path": "host/posix/prof.c",
@@ -10714,7 +10869,7 @@
    "files": [
     {
      "path": "host/mkw_glue.c",
-     "line": 1002
+     "line": 1004
     },
     {
      "path": "host/posix/prof.c",
@@ -10739,7 +10894,7 @@
    "files": [
     {
      "path": "host/mkw_glue.c",
-     "line": 1380
+     "line": 1382
     }
    ],
    "default": "off (unset)",
@@ -11078,7 +11233,7 @@
    "files": [
     {
      "path": "host/mkw_glue.c",
-     "line": 896
+     "line": 897
     }
    ],
    "default": "unset",
@@ -11204,7 +11359,7 @@
    "files": [
     {
      "path": "host/mkw_glue.c",
-     "line": 291
+     "line": 292
     }
    ],
    "default": "0 (unset)",
@@ -11313,7 +11468,7 @@
    "files": [
     {
      "path": "host/mkw_glue.c",
-     "line": 1389
+     "line": 1391
     },
     {
      "path": "host/posix/prof.c",
@@ -11888,7 +12043,7 @@
    "files": [
     {
      "path": "host/mkw_glue.c",
-     "line": 1397
+     "line": 1399
     },
     {
      "path": "host/posix/prof.c",
@@ -11913,7 +12068,7 @@
    "files": [
     {
      "path": "host/mkw_glue.c",
-     "line": 1189
+     "line": 1191
     }
    ],
    "default": "off (unset)",
@@ -11934,7 +12089,7 @@
    "files": [
     {
      "path": "host/mkw_glue.c",
-     "line": 1247
+     "line": 1249
     }
    ],
    "default": "unset",
@@ -11955,7 +12110,7 @@
    "files": [
     {
      "path": "host/mkw_glue.c",
-     "line": 1244
+     "line": 1246
     }
    ],
    "default": "unset",
@@ -11976,7 +12131,7 @@
    "files": [
     {
      "path": "host/mkw_glue.c",
-     "line": 1399
+     "line": 1401
     }
    ],
    "default": "off (unset)",

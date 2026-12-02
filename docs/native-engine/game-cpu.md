@@ -602,3 +602,68 @@ In `Stages::register_workers` (native, before any worker of the stage is started
 - Proven by a measurement: the fence structure and the stage table; no parallel flag in the records; wave 2 of 0x800b3ce0 depends on wave 1 (crash); `7>10` ran without failure in 100 s of play.
 - Inferred: that `7>10` is independent; that the real lever is the physics driver (about 1.1 ms of serial work in front of the two physics graphs, the 3050's measure), since the stretch's critical path, not the executors, holds the time.
 - Next: (1) a write-set check of a pair: arm page guards (the mechanism hos_coldwatch.c uses counts the first access of a page by a thread) on the pages the cloth stretch writes in one frame, see whether the late actors' jobs touch them, on the four scenes; (2) the overlap that matters is the physics graphs with the actors, chained through the 0x80048090 driver jobs on another scheduler: it needs the driver's read set (the 3050's agent profiles 0x804f5030); (3) A B A B with frame counts matched, on the PC 3050 (no request file written).
+
+# Tenth session (JOBS9, 3 December 2026): which phases of the frame graph can overlap (the write-set tool)
+
+Order: prove which phases of the 24-fence frame graph can run together, by the pages and bytes they write and read in a frame, and overlap what can. Builds ph2a to ph2c (this PC, every game run through a slot lease, keyboard-deaf, with its save; maps confirmed: Market_Child, KakarikoVillage_Child, KokiriForest_Child, HyruleField_Child). No game code is quoted.
+
+## 1. The tool: `HL_PHASE_WSET=1` (off by default; engine/host/hos_wset.c)
+
+From `HL_PHASE_WSET_AT` seconds (default 80) at the next frame graph, every committed read-write page of the guest window (but the guest threads' and fibers' stacks) is set to no access. The first access of a job to a page faults; a vectored handler records (group, job function, page, read or write), gives the page the access it needs (read-only for a read, read-write for a write) and goes on; **when the job ends (the dispatcher's job marks) the pages it opened are closed again**, so every job that touches a page is recorded, not only the first of the frame. Pages opened by code in no job are closed at the next fence; a file read's destination is opened first (hos_commit calls `hos_wset_release`). The group of a frame-graph job is the number of fences finished when it started (read from the fences' job objects, which `Stages::overlap_graph` hands over, so inline-completed fences do not shift it); other graphs' jobs (physics, module group) are group 100 with their job function; code in no job is 200. After `HL_PHASE_WSET_FRAMES` executions of the graph (default 4) **stage 2** (`HL_PHASE_WSET_FINE`, default on with the tool): the pages that two groups touch and one writes keep no access for good, and each access to them is recorded with its 16-byte cell (the handler opens the page, sets the trap flag, closes it again after the instruction) for as many executions; then the sets are written to `HL_PHASE_WSET_OUT`. Local analysis scripts (not in the repository): `wtab.py` (page sets), `wfine.py` (cells).
+
+Limits, all measured or by construction: a page another thread has open (its job has not ended) is not seen when a second job touches it at once, so a physics job beside a phase can hide behind a long job of the phase; pages committed after a frame's scan are armed at the next; the table's frames run many times slower than the game's own (a fault costs several microseconds). The run is not play-speed but the game kept running: 100 s, 115 to 120 fps in Market before and after the window.
+
+## 2. Stage 1 result: page level (4 executions each, four scenes)
+
+Groups (fences finished) and what runs in them, the same in the four scenes: 3 actors 0x800b3ce0 first wave (with the 0x800c0920 helpers), 4 its second wave, 6 the four short list runners, 8 the cloth and Havok stretch (0x80166100, 0x82bcfae0, 0x80048090, 0x8004fe90), 11 and 12 the late actors 0x83af59c0, 14 the three list runners 0x80038b40 / 0x82bd0090 / 0x80117320, 19 and 20 the tail 0x83af6150, 24 the jobs after the last fence (0x800b73d0 and the helpers), 100 the other graphs (0x80083960, 0x83b78d80, 0x802ca820, 0x8011a450, the physics driver 0x80048090 and pieces 0x8004fe90 when outside the frame graph). A phase touches 1,000 to 7,000 pages a frame.
+
+**No pair of phases has an empty page intersection in any of the four scenes** (pages one writes that the other reads or writes: Market / Field, smallest: 12 x 14 10 / 16, 6 x 12 11 / 15, 4 x 14 14 / 14, 14 x 20 10 / 9, 6 x 20 19 / 8, 12 x 19 12 / 16; 3 x 4 176 / 73, 8 x 11 599 / 315, 3 x 11 807 / 385). The first wave against the second (3 x 4) conflicts on 176 pages mostly written by the same job function on both sides (the helper 0x800c0920 and the actor job): it is the dependency that crashed `2>3`. The cloth and Havok stretch against the late actors (8 x 11, the pair `7>10` tried) conflicts on 599 pages in Market: the physics driver 0x80048090 writes pages the late actors' helper 0x800aff80 and 0x83af59c0 read, and the cloth jobs write pages 0x83af59c0 writes: **at page level they are not independent**. The physics graph's pieces 0x8004fe90 against the late phases (12, 14, 19, 20) touch almost nothing in common (26, 1, 4, 0 pages in Market; 13, 1, 3, 0 in Field), the driver 0x80048090 against 12, 14, 20: 3, 1, 1 (Market), 5, 5, 2 (Field).
+
+## 3. Stage 2 result: 16-byte cells (the table that decides)
+
+Stage 2 traces the pages that two to five groups touch and one of them writes (Market 5,530 pages; Kakariko 2,792; Kokiri 3,204; Field 2,855), 20 s of the game running under it (1.9 to 3.5 million accesses recorded a scene, 0 dropped, 1 to 61 single-steps lost and recovered). Pages that more than five groups touch (161 to 278 a scene: the job system's own records, rings and counters, the allocator) are **not traced**: the dispatcher writes them in every phase by design, and they are the same under any overlap. Cells touched a scene (Kakariko / Kokiri / Field / Market): actors' first wave (3) 37 k / 20 k / 44 k / 89 k, late actors' first wave (11) 22 k / 19 k / 16 k / 49 k, the cloth and Havok stretch (8) 10 k / 9 k / 16 k / 27 k, the actors' second wave (4) 3 k to 4 k, the late second wave (12) 1.5 k to 1.9 k, the list runners (6, 14) 1 k to 4.4 k, the tail (19, 20) 3 k to 12 k.
+
+Conflict cells (a cell one group writes that the other reads or writes), Kakariko / Kokiri / Field / Market (groups 1, 2 and 18 are the helper 0x82bcee20 and the fences themselves and are left out):
+
+| pair | cells | verdict |
+|---|---|---|
+| 3 x 4 (the actors' two waves) | 39 / 38 / 26 / 21 | depends (the crash of `2>3`) |
+| 3 x 8, 3 x 11, 3 x 19 | 161 to 3,509; 252 to 13,718; 986 to 2,339 | depend |
+| 4 x 8 | 78 / 63 / 41 / 34 | depends (actor 0x800b3ce0 with the physics driver 0x80048090, 0x82bcfae0, 0x8073a4a0) |
+| 6 x 8, 6 x 14, 8 x 11, 8 x 14, 11 x 14 | 18 to 1,070 | depend |
+| 8 x 12 | 10 / 9 / 8 / 7 | depends (cloth 0x82bcfae0 and 0x8073a4a0 write what the late second wave 0x83af59c0 reads) |
+| 11 x 12, 14 x 19, 19 x 20 | 26; 34 to 55; 1 to 6 | depend (few cells) |
+| **4 x 14, 4 x 19, 6 x 12, 6 x 20, 12 x 14, 12 x 19, 14 x 20** | **0 in all four scenes** | **independent in the four scenes** |
+| 8 x 20, 11 x 20, 4 x 6, 3 x 12 | 3 / 1 / 1 / 0; 2 / 2 / 3 / 1; 2 / 2 / 0 / 1; 2 / 3 / 3 / 2 | one to three cells: the same helper on both sides, or the actor job and 0x83af59c0; not independent as shown, probably a counter or a list each side touches (not examined) |
+
+What binds the pairs that are not independent: the two waves of the actors share what the first wave makes (21 to 39 cells); the cloth and Havok stretch writes what the late actors read (the driver 0x80048090's write-back and 0x82bcfae0 / 0x8073a4a0: 1,070 cells in Market against 0x83af59c0 and the helper 0x800aff80); the first wave of the actors reads what the physics driver writes (338 cells in Market, 121 pages).
+
+## 4. The overlaps (step 2)
+
+A phase can start with an earlier one only if it is independent of every group in between, so the table gives exactly one chain: **group 14 (0x80038b40, 0x82bd0090, 0x80117320) with group 12 (the late actors' second wave)**, group 13 being fences only: `HL_PHASE_OVERLAP=11>13`. Run in Market (build ph2e, A B A B, two pairs, `HL_PHASE_LOG=1`): 2 runs of 100 s in play with the switch, no crash, no hang; a picture of the scene with it on and one of the control looked at (Link, the two dancers' hair and clothes, the villagers, the plants and the water drawn the same way). **Exactness is not proven by a hash, and the 5 x 100 s on each scene were not run** (2 runs, Market only). The cell table is the argument: no cell of the overlapped pair is written by one and touched by the other in 4 scenes x 4 executions (the pages that more than five groups touch excepted); it holds for the frames sampled, not for frames that take other branches.
+
+Why no state hash: a hash taken at the last fence over the pages the phases write needs the same page list in both arms, and the heap's layout is not the same from run to run (two Market runs of the same scene: the pages the first wave writes coincide for 246 of 1,835 pages); the game's own step also follows the wall clock, so a state at frame N is not comparable across runs. The comparison that fits is the one the tool makes: the cells the two phases touch, measured serially, are disjoint. A race check inside an overlapped run (the tool armed while the overlap is on) needs each job's phase from its object, not from the fences finished: not written.
+
+What it removes: the list runners (about 0.1 to 0.3 ms of span) start with the late second wave, itself short: at most a few tenths of a millisecond a frame. **No ms is claimed**: the A B traces taken (Market, ph2e) are not usable (two are cut, the others hold 13 and 67 frames in their 3 s window: the machine was loaded by other builds and runs).
+
+## 5. Where the time goes, and priorities (step 3): not done
+
+Not measured. What the tables say: the phases that carry the wait (3 and 11, the actors' first waves; 8, the cloth and Havok stretch) are the ones that conflict with everything else; the independent pairs are between small phases (4, 6, 12, 14, 19, 20). Overlapping what is independent cannot reach 2 ms: the dependent big phases are the chain, and the lever is inside them (what makes 3 x 11 share 13,000 cells in Market).
+
+## 6. The physics graphs against the actors (step 4)
+
+The driver jobs 0x80048090 and the pieces 0x8004fe90 (group 100), cells in conflict with the frame-graph groups, Kakariko / Kokiri / Field / Market:
+
+| | 3 (actors, wave 1) | 4 | 6 | 8 | 11 (late, wave 1) | 12 | 14 | 19 | 20 |
+|---|---|---|---|---|---|---|---|---|---|
+| 0x80048090 | 168 / 87 / 584 / 338 | 11 / 21 / 11 / 12 | 3 / 1 / 3 / 0 | 935 / 1,397 / 1,063 / 1,335 | 75 / 100 / 95 / 207 | **0** | **0** | 21 / 6 / 29 / 10 | **0** |
+| 0x8004fe90 | 222 / 119 / 611 / 225 | 32 / 23 / 4 / 39 | **0** | 231 / 361 / 322 / 483 | 43 / 4 / 110 / 148 | **0** | **0** | **0** | **0** |
+
+**The first physics graph cannot run under the actors' first wave (3), nor the second under the late actors' first wave (11)**: the driver's per-body write-back writes cells the actor job 0x800b3ce0 reads (337 of the 338 cells in Market are written by the driver) and 0x83af59c0 reads 206 cells the driver writes. That is a data flow, not false sharing: the actors read the physics results of the same frame; run beside them they would read last frame's (a one-frame lag, a different game). **They are independent of phases 12, 14 and 20** (the pieces also of 6 and 19) in the four scenes. Limit: only physics jobs that ran in the window are seen, and a physics job that runs beside a long job of a phase can hide behind it.
+
+## 7. Proven, inferred, next
+
+- **Proven by a measurement** (this PC, four scenes): the tool; the page sets of every phase (no pair empty at page level); the cell table of section 3 (zero pairs: 4 x 14, 4 x 19, 6 x 12, 6 x 20, 12 x 14, 12 x 19, 14 x 20; the dependency of the physics driver's write-back and the actors); `11>13` ran 2 x 100 s in Market without a crash and drew as the control.
+- **Inferred**: that the zero pairs are independent in every frame; that the one-to-three-cell pairs are counters; that `11>13` gains a few tenths of a millisecond.
+- **Not done**: the A B traces of the stage wait in play at the same load, 5 x 100 s on each scene, pictures of three scenes, the priorities (step 3), the state hash (and why).
+- **Next**: (1) request `E:\OOT\scratch-phases\requests\01.md` on the PC 3050 (one build, `11>13` against nothing, job traces only); (2) what 3 x 11 shares (13,000 cells in Market) and 8 x 11: if the late actors' first wave read only part of what the first wave and the physics write, a split could make 11 independent of 3; (3) where the game posts the physics driver jobs, and whether the graph could start under phase 12.

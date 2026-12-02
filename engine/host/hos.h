@@ -254,5 +254,10 @@ enum {
 /* (TICK-042) the job marks: called around f_8004ab40's indirect calls in a diagnostic build only (the patched lifted C); one
    load and a branch outside the trace window */
 void hos_jt_job(uint64_t obj, uint64_t target, uint64_t site, int begin);
+/* (JOBS9) HL_PHASE_WSET, hos_wset.c: the page write / read sets of the frame graph's phases; begin 4 = the 24-fence frame graph registered */
+extern int hos_wset_on;
+void hos_wset_job(uint64_t obj, uint64_t fn, uint64_t sched, int kind);
+void hos_wset_release(uint64_t addr, uint64_t size);
+void hos_wset_init(void);
 #define HOS_JT(t, a, b) do { if (__builtin_expect(hos_jt_on, 0)) hos_jt_rec((t), (uint64_t)(a), (uint64_t)(b)); } while (0)
 #endif
