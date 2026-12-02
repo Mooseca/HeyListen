@@ -2,7 +2,7 @@
  "schema": 1,
  "generated_by": "engine/scripts/list_switches.py",
  "scope": "C, C++ and headers under engine/ (engine/tests and vendored trees other than a64-kit excluded) and the Python the builder, the lifter and the scripts run: getenv, std::getenv, _wgetenv, the code's own env helpers and table-driven reads, and os.environ.",
- "count": 1682,
+ "count": 1687,
  "switches": [
   {
    "name": "A64_",
@@ -1781,7 +1781,7 @@
    "files": [
     {
      "path": "host/hl_mem.c",
-     "line": 947
+     "line": 948
     }
    ],
    "default": "unset",
@@ -1802,7 +1802,7 @@
    "files": [
     {
      "path": "host/hos_main.c",
-     "line": 1940
+     "line": 1945
     }
    ],
    "default": "unset",
@@ -1823,7 +1823,7 @@
    "files": [
     {
      "path": "host/hos_main.c",
-     "line": 1576
+     "line": 1581
     }
    ],
    "default": "unset",
@@ -2536,7 +2536,7 @@
    "files": [
     {
      "path": "host/hl_mem.c",
-     "line": 943
+     "line": 944
     }
    ],
    "default": "unset",
@@ -2561,7 +2561,7 @@
     },
     {
      "path": "host/hl_mem.c",
-     "line": 950
+     "line": 951
     }
    ],
    "default": "unset",
@@ -2582,7 +2582,7 @@
    "files": [
     {
      "path": "host/hl_mem.c",
-     "line": 963
+     "line": 964
     }
    ],
    "default": "unset",
@@ -2603,7 +2603,7 @@
    "files": [
     {
      "path": "host/hl_mem.c",
-     "line": 963
+     "line": 964
     }
    ],
    "default": "unset",
@@ -2624,7 +2624,7 @@
    "files": [
     {
      "path": "host/hl_mem.c",
-     "line": 980
+     "line": 981
     }
    ],
    "default": "unset",
@@ -2645,7 +2645,7 @@
    "files": [
     {
      "path": "host/hl_mem.c",
-     "line": 545
+     "line": 546
     }
    ],
    "default": "unset",
@@ -2666,7 +2666,7 @@
    "files": [
     {
      "path": "host/hl_mem.c",
-     "line": 985
+     "line": 986
     }
    ],
    "default": "unset",
@@ -2691,7 +2691,7 @@
     },
     {
      "path": "host/hl_mem.c",
-     "line": 535
+     "line": 536
     }
    ],
    "default": "0 (unset)",
@@ -2712,7 +2712,7 @@
    "files": [
     {
      "path": "host/hl_mem.c",
-     "line": 543
+     "line": 544
     }
    ],
    "default": "unset",
@@ -2733,7 +2733,7 @@
    "files": [
     {
      "path": "host/hl_mem.c",
-     "line": 530
+     "line": 531
     }
    ],
    "default": "unset",
@@ -2922,7 +2922,7 @@
    "files": [
     {
      "path": "host/hl_mem.c",
-     "line": 941
+     "line": 942
     }
    ],
    "default": "unset",
@@ -3069,7 +3069,7 @@
    "files": [
     {
      "path": "host/hos_main.c",
-     "line": 619
+     "line": 624
     }
    ],
    "default": "unset",
@@ -3090,7 +3090,7 @@
    "files": [
     {
      "path": "host/hos_main.c",
-     "line": 740
+     "line": 745
     }
    ],
    "default": "off (unset)",
@@ -3589,7 +3589,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 7149
+     "line": 7153
     }
    ],
    "default": "unset",
@@ -3610,7 +3610,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 7164
+     "line": 7168
     }
    ],
    "default": "off (unset)",
@@ -3631,7 +3631,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 7155
+     "line": 7159
     }
    ],
    "default": "unset",
@@ -3652,7 +3652,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 7165
+     "line": 7169
     }
    ],
    "default": "off (unset)",
@@ -4321,7 +4321,7 @@
     },
     {
      "path": "host/hl_mem.c",
-     "line": 585
+     "line": 586
     }
    ],
    "default": "unset",
@@ -4438,7 +4438,7 @@
     },
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 9749
+     "line": 9753
     },
     {
      "path": "host/hl_trace.c",
@@ -4672,7 +4672,7 @@
     },
     {
      "path": "host/hos_main.c",
-     "line": 402
+     "line": 407
     },
     {
      "path": "host/hos_update.c",
@@ -5275,7 +5275,7 @@
    "files": [
     {
      "path": "host/hos_main.c",
-     "line": 2031
+     "line": 2036
     }
    ],
    "default": "unset",
@@ -5750,7 +5750,7 @@
    "files": [
     {
      "path": "host/hos_main.c",
-     "line": 2364
+     "line": 2369
     }
    ],
    "default": "unset",
@@ -6090,7 +6090,7 @@
    "files": [
     {
      "path": "host/hos_thread.c",
-     "line": 1514
+     "line": 1544
     }
    ],
    "default": "unset",
@@ -6111,7 +6111,7 @@
    "files": [
     {
      "path": "host/hos_thread.c",
-     "line": 1514
+     "line": 1544
     }
    ],
    "default": "unset",
@@ -6132,7 +6132,7 @@
    "files": [
     {
      "path": "host/hos_thread.c",
-     "line": 2047
+     "line": 2077
     }
    ],
    "default": "unset",
@@ -6153,7 +6153,7 @@
    "files": [
     {
      "path": "host/hos_thread.c",
-     "line": 1514
+     "line": 1544
     }
    ],
    "default": "unset",
@@ -6175,14 +6175,18 @@
     {
      "path": "host/hos_coldwatch.c",
      "line": 156
+    },
+    {
+     "path": "host/hos_guestlarge.c",
+     "line": 95
     }
    ],
    "default": "unset",
    "values": "text (`1` named)",
-   "explanation": "(HeyListen, REFONTE step M3, 1 Dec 2026) HOS_COLD_WATCH=1 (off by default): the static pools' write marks are not read while the processor guarantees nothing was written there. The renderer reads the write marks of the ranges the GPU can reach at every submit (host/rx_backend.c collect_in): about 5 GB of pools in the Market, 1.2 M mark bytes, for the pages written since the last submit. Nearly all the writes land in the per-frame pools (flags 0x022, about 100 MB); the static pools (0x024: decoded textures and geometry, 3.35 GB; 0x064: shader code, 316 MB) took under 1 MB of writes in 35 s of play (docs/native-engine/memory-boundary.md section 7).",
-   "comment": "(HeyListen, REFONTE step M3, 1 Dec 2026) HOS_COLD_WATCH=1 (off by default): the static pools' write marks are not read while the processor guarantees nothing was written there. The renderer reads the write marks of the ranges the GPU can reach at every submit (host/rx_backend.c collect_in): about 5 GB of pools in the Market, 1.2 M mark bytes, for the pages written since the last submit. Nearly all the writes land in the per-frame pools (flags 0x022, about 100 MB); the static pools (0x024: decoded textures and geometry, 3.35 GB; 0x064: shader code, 316 MB) took under 1 MB of writes in 35 s of play (docs/native-engine/memory-boundary.md section 7).",
+   "explanation": "Not combined with HOS_GUEST_PAGES, HOS_COLD_WATCH or HOS_POOL_TRAP (they reprotect or split the window by pages): the option is then refused with a line. (HeyListen, GAMECPU3, 2 Dec 2026) HOS_GUEST_LARGE=1 (off by default): parts of the guest window backed by Windows large pages (2 MB, MEM_LARGE_PAGES), for fewer data-TLB misses in the game's own CPU frame: half of the samples of the translated game code wait on a load from guest memory (docs/native-engine/game-cpu.md), and the window is 4 KB pages. What it takes: the account right \"Lock pages in memory\" (SeLockMemoryPrivilege), enabled in the process token here. A large page is committed whole, at the allocation, as one allocation of its own: it cannot be committed into an existing reservation, cannot be decommitted, discarded or reprotected in part (nor is it ever trimmed from the working set).",
+   "comment": "Not combined with HOS_GUEST_PAGES, HOS_COLD_WATCH or HOS_POOL_TRAP (they reprotect or split the window by pages): the option is then refused with a line. (HeyListen, GAMECPU3, 2 Dec 2026) HOS_GUEST_LARGE=1 (off by default): parts of the guest window backed by Windows large pages (2 MB, MEM_LARGE_PAGES), for fewer data-TLB misses in the game's own CPU frame: half of the samples of the translated game code wait on a load from guest memory (docs/native-engine/game-cpu.md), and the window is 4 KB pages. What it takes: the account right \"Lock pages in memory\" (SeLockMemoryPrivilege), enabled in the process token here. A large page is committed whole, at the allocation, as one allocation of its own: it cannot be committed into an existing reservation, cannot be decommitted, discarded or reprotected in part (nor is it ever trimmed from the working set).",
    "documented_in": null,
-   "source": "comment at host/hos_coldwatch.c",
+   "source": "comment at host/hos_guestlarge.c",
    "documented": true,
    "set_via": "In `hookshot_env.txt`, or in the environment.",
    "use": null
@@ -6237,7 +6241,7 @@
    "files": [
     {
      "path": "host/hos_thread.c",
-     "line": 1103
+     "line": 1133
     }
    ],
    "default": "off (unset)",
@@ -6321,7 +6325,7 @@
    "files": [
     {
      "path": "host/hos_main.c",
-     "line": 559
+     "line": 564
     },
     {
      "path": "host/nn_os_sync.c",
@@ -6367,7 +6371,7 @@
    "files": [
     {
      "path": "host/hos_mem.c",
-     "line": 246
+     "line": 247
     }
    ],
    "default": "off (unset)",
@@ -6434,7 +6438,7 @@
     },
     {
      "path": "host/hos_main.c",
-     "line": 2193
+     "line": 2198
     }
    ],
    "default": "off (unset)",
@@ -6476,7 +6480,7 @@
    "files": [
     {
      "path": "host/hos_main.c",
-     "line": 687
+     "line": 692
     }
    ],
    "default": "unset",
@@ -6539,7 +6543,7 @@
    "files": [
     {
      "path": "host/hos_main.c",
-     "line": 2388
+     "line": 2393
     }
    ],
    "default": "unset",
@@ -7163,7 +7167,7 @@
    "files": [
     {
      "path": "host/hos_main.c",
-     "line": 246
+     "line": 251
     }
    ],
    "default": "off (unset)",
@@ -7172,6 +7176,69 @@
    "comment": "(Issue 136) HOS_GUEST_HUGE=1 (Linux, off by default): ask for huge pages on the memfd guest window (MADV_HUGEPAGE), so a shmem_enabled of \"advise\" or \"inherit\" under /sys/kernel/mm/transparent_hugepage gives it 64 KB or 2 MB folios: about 4 to 5 times fewer page faults a session on RADV (RX 9070 XT), with no longer submissions (the re-pinning of issue 312 did not show). The window's MADV_NOHUGEPAGE (issue 312, HOS_THP) is never reached on this path.",
    "documented_in": null,
    "source": "comment at host/hos_main.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HOS_GUEST_LARGE",
+   "area": "memory",
+   "group": "Guest memory and captures",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hos_guestlarge.c",
+     "line": 38
+    }
+   ],
+   "default": "unset",
+   "values": "text (`1` named)",
+   "explanation": "(HeyListen, GAMECPU3, 2 Dec 2026) HOS_GUEST_LARGE=1 (off by default): parts of the guest window backed by Windows large pages (2 MB, MEM_LARGE_PAGES), for fewer data-TLB misses in the game's own CPU frame: half of the samples of the translated game code wait on a load from guest memory (docs/native-engine/game-cpu.md), and the window is 4 KB pages. What it takes: the account right \"Lock pages in memory\" (SeLockMemoryPrivilege), enabled in the process token here. A large page is committed whole, at the allocation, as one allocation of its own: it cannot be committed into an existing reservation, cannot be decommitted, discarded or reprotected in part (nor is it ever trimmed from the working set).",
+   "comment": "(HeyListen, GAMECPU3, 2 Dec 2026) HOS_GUEST_LARGE=1 (off by default): parts of the guest window backed by Windows large pages (2 MB, MEM_LARGE_PAGES), for fewer data-TLB misses in the game's own CPU frame: half of the samples of the translated game code wait on a load from guest memory (docs/native-engine/game-cpu.md), and the window is 4 KB pages. What it takes: the account right \"Lock pages in memory\" (SeLockMemoryPrivilege), enabled in the process token here. A large page is committed whole, at the allocation, as one allocation of its own: it cannot be committed into an existing reservation, cannot be decommitted, discarded or reprotected in part (nor is it ever trimmed from the working set).",
+   "documented_in": null,
+   "source": "comment at host/hos_guestlarge.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HOS_GUEST_LARGE_MB",
+   "area": "memory",
+   "group": "Guest memory and captures",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hos_guestlarge.c",
+     "line": 116
+    }
+   ],
+   "default": "unset",
+   "values": "text",
+   "explanation": "Parts (HOS_GUEST_LARGE_PARTS, a list of the words sys, image, heap; default all three): sys the system region (HOS_SYSTEM_BASE..HOS_SYSTEM_END, 96 MB): the guest threads' stacks, TLS, thread regions image the program image (hos_image_base..hos_image_end, rounded up to 2 MB): the game's globals, singletons, rodata heap the first HOS_GUEST_LARGE_MB (default 1024) of the heap (HOS_HEAP_BASE...): the game's own objects live there Everything that reprotects, decommits or discards guest pages steps aside for these ranges (hos_gl_overlap): the cold page passes (hl_mem.c), the freed-page discard and decommit (hos_mem.c, hos_svc.c), the kept regions, the write-back guard (vk_memory.cpp); commits go around them (hos_gl_commit).",
+   "comment": "Parts (HOS_GUEST_LARGE_PARTS, a list of the words sys, image, heap; default all three): sys the system region (HOS_SYSTEM_BASE..HOS_SYSTEM_END, 96 MB): the guest threads' stacks, TLS, thread regions image the program image (hos_image_base..hos_image_end, rounded up to 2 MB): the game's globals, singletons, rodata heap the first HOS_GUEST_LARGE_MB (default 1024) of the heap (HOS_HEAP_BASE...): the game's own objects live there Everything that reprotects, decommits or discards guest pages steps aside for these ranges (hos_gl_overlap): the cold page passes (hl_mem.c), the freed-page discard and decommit (hos_mem.c, hos_svc.c), the kept regions, the write-back guard (vk_memory.cpp); commits go around them (hos_gl_commit).",
+   "documented_in": null,
+   "source": "comment at host/hos_guestlarge.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HOS_GUEST_LARGE_PARTS",
+   "area": "memory",
+   "group": "Guest memory and captures",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hos_guestlarge.c",
+     "line": 115
+    }
+   ],
+   "default": "unset",
+   "values": "text",
+   "explanation": "Parts (HOS_GUEST_LARGE_PARTS, a list of the words sys, image, heap; default all three): sys the system region (HOS_SYSTEM_BASE..HOS_SYSTEM_END, 96 MB): the guest threads' stacks, TLS, thread regions image the program image (hos_image_base..hos_image_end, rounded up to 2 MB): the game's globals, singletons, rodata heap the first HOS_GUEST_LARGE_MB (default 1024) of the heap (HOS_HEAP_BASE...): the game's own objects live there Everything that reprotects, decommits or discards guest pages steps aside for these ranges (hos_gl_overlap): the cold page passes (hl_mem.c), the freed-page discard and decommit (hos_mem.c, hos_svc.c), the kept regions, the write-back guard (vk_memory.cpp); commits go around them (hos_gl_commit).",
+   "comment": "Parts (HOS_GUEST_LARGE_PARTS, a list of the words sys, image, heap; default all three): sys the system region (HOS_SYSTEM_BASE..HOS_SYSTEM_END, 96 MB): the guest threads' stacks, TLS, thread regions image the program image (hos_image_base..hos_image_end, rounded up to 2 MB): the game's globals, singletons, rodata heap the first HOS_GUEST_LARGE_MB (default 1024) of the heap (HOS_HEAP_BASE...): the game's own objects live there Everything that reprotects, decommits or discards guest pages steps aside for these ranges (hos_gl_overlap): the cold page passes (hl_mem.c), the freed-page discard and decommit (hos_mem.c, hos_svc.c), the kept regions, the write-back guard (vk_memory.cpp); commits go around them (hos_gl_commit).",
+   "documented_in": null,
+   "source": "comment at host/hos_guestlarge.c",
    "documented": true,
    "set_via": "In `hookshot_env.txt`, or in the environment.",
    "use": null
@@ -7205,7 +7272,7 @@
    "files": [
     {
      "path": "host/hos_main.c",
-     "line": 205
+     "line": 210
     }
    ],
    "default": "unset",
@@ -7225,17 +7292,21 @@
    "audience": "developer",
    "files": [
     {
+     "path": "host/hos_guestlarge.c",
+     "line": 95
+    },
+    {
      "path": "host/hos_guestpages.c",
      "line": 46
     }
    ],
    "default": "unset",
-   "values": "text",
-   "explanation": "undocumented: host/hos_guestpages.c:46 (in `hos_gp_wanted()`) reads it as a text value: `const char *e = getenv(\"HOS_GUEST_PAGES\");`. No comment in the source says what it changes.",
-   "comment": null,
+   "values": "text (`1` named)",
+   "explanation": "Not combined with HOS_GUEST_PAGES, HOS_COLD_WATCH or HOS_POOL_TRAP (they reprotect or split the window by pages): the option is then refused with a line. (HeyListen, GAMECPU3, 2 Dec 2026) HOS_GUEST_LARGE=1 (off by default): parts of the guest window backed by Windows large pages (2 MB, MEM_LARGE_PAGES), for fewer data-TLB misses in the game's own CPU frame: half of the samples of the translated game code wait on a load from guest memory (docs/native-engine/game-cpu.md), and the window is 4 KB pages. What it takes: the account right \"Lock pages in memory\" (SeLockMemoryPrivilege), enabled in the process token here. A large page is committed whole, at the allocation, as one allocation of its own: it cannot be committed into an existing reservation, cannot be decommitted, discarded or reprotected in part (nor is it ever trimmed from the working set).",
+   "comment": "Not combined with HOS_GUEST_PAGES, HOS_COLD_WATCH or HOS_POOL_TRAP (they reprotect or split the window by pages): the option is then refused with a line. (HeyListen, GAMECPU3, 2 Dec 2026) HOS_GUEST_LARGE=1 (off by default): parts of the guest window backed by Windows large pages (2 MB, MEM_LARGE_PAGES), for fewer data-TLB misses in the game's own CPU frame: half of the samples of the translated game code wait on a load from guest memory (docs/native-engine/game-cpu.md), and the window is 4 KB pages. What it takes: the account right \"Lock pages in memory\" (SeLockMemoryPrivilege), enabled in the process token here. A large page is committed whole, at the allocation, as one allocation of its own: it cannot be committed into an existing reservation, cannot be decommitted, discarded or reprotected in part (nor is it ever trimmed from the working set).",
    "documented_in": null,
-   "source": "undocumented",
-   "documented": false,
+   "source": "comment at host/hos_guestlarge.c",
+   "documented": true,
    "set_via": "In `hookshot_env.txt`, or in the environment.",
    "use": null
   },
@@ -7351,15 +7422,15 @@
     },
     {
      "path": "host/hos_main.c",
-     "line": 2069
+     "line": 2074
     },
     {
      "path": "host/hos_main.c",
-     "line": 2115
+     "line": 2120
     },
     {
      "path": "host/hos_main.c",
-     "line": 2148
+     "line": 2153
     },
     {
      "path": "host/mkw_glue.c",
@@ -7404,7 +7475,7 @@
    "files": [
     {
      "path": "host/hl_mem.c",
-     "line": 980
+     "line": 981
     },
     {
      "path": "host/hos_heapsplit.c",
@@ -7429,7 +7500,7 @@
    "files": [
     {
      "path": "host/hl_mem.c",
-     "line": 980
+     "line": 981
     },
     {
      "path": "host/hos_heapsplit.c",
@@ -7986,7 +8057,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 6210
+     "line": 6214
     },
     {
      "path": "host/hos_main.c",
@@ -8011,7 +8082,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 6209
+     "line": 6213
     },
     {
      "path": "host/mkw_glue.c",
@@ -8020,7 +8091,7 @@
    ],
    "default": "unset",
    "values": "text",
-   "explanation": "undocumented: gpu/vk/vk_memory.cpp:6209 (in `noaccess_ram_on()`) reads it as a text value: `const char* lazy = getenv(\"HOS_LAZY_COMMIT\");`. No comment in the source says what it changes.",
+   "explanation": "undocumented: gpu/vk/vk_memory.cpp:6213 (in `noaccess_ram_on()`) reads it as a text value: `const char* lazy = getenv(\"HOS_LAZY_COMMIT\");`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -8162,7 +8233,7 @@
    "files": [
     {
      "path": "host/hos_mem.c",
-     "line": 416
+     "line": 417
     }
    ],
    "default": "unset",
@@ -8183,7 +8254,7 @@
    "files": [
     {
      "path": "host/hos_mem.c",
-     "line": 427
+     "line": 428
     }
    ],
    "default": "off (unset)",
@@ -8225,7 +8296,7 @@
    "files": [
     {
      "path": "host/mkw_glue.c",
-     "line": 1461
+     "line": 1462
     }
    ],
    "default": "off (unset)",
@@ -8246,13 +8317,34 @@
    "files": [
     {
      "path": "host/hos_memsplit.c",
-     "line": 776
+     "line": 798
     }
    ],
    "default": "unset",
    "values": "text",
    "explanation": "(HeyListen) HOS_MEM_SPLIT=<seconds>: once, that long after the start, where the game's memory in RAM is: the pages of the guest window that are resident (in the working set), by part of the window (system region, image, heap, address regions), and of them, those inside an NVN memory pool with storage (what the GPU reads: textures, vertex and index data, uniform blocks), by the pool's flags. A measurement for docs/native-engine/memory-boundary.md: RAM is the resident pages, not the committed ones. Windows only.",
    "comment": "(HeyListen) HOS_MEM_SPLIT=<seconds>: once, that long after the start, where the game's memory in RAM is: the pages of the guest window that are resident (in the working set), by part of the window (system region, image, heap, address regions), and of them, those inside an NVN memory pool with storage (what the GPU reads: textures, vertex and index data, uniform blocks), by the pool's flags. A measurement for docs/native-engine/memory-boundary.md: RAM is the resident pages, not the committed ones. Windows only.",
+   "documented_in": null,
+   "source": "comment at host/hos_memsplit.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HOS_MEM_SPLIT_MAP",
+   "area": "memory",
+   "group": "Guest memory and captures",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hos_memsplit.c",
+     "line": 113
+    }
+   ],
+   "default": "unset",
+   "values": "text (`1` named)",
+   "explanation": "(GAMECPU3) HOS_MEM_SPLIT_MAP=1: where in the heap the resident pages are, by chunk of 2 MB: those in no GPU pool and those in a pool. A line per 64 MB band; the choice of the ranges HOS_GUEST_LARGE puts in large pages rests on it (4 KB pages per 2 MB chunk of the heap, 512 at most).",
+   "comment": "(GAMECPU3) HOS_MEM_SPLIT_MAP=1: where in the heap the resident pages are, by chunk of 2 MB: those in no GPU pool and those in a pool. A line per 64 MB band; the choice of the ranges HOS_GUEST_LARGE puts in large pages rests on it (4 KB pages per 2 MB chunk of the heap, 512 at most).",
    "documented_in": null,
    "source": "comment at host/hos_memsplit.c",
    "documented": true,
@@ -8267,12 +8359,12 @@
    "files": [
     {
      "path": "host/hos_main.c",
-     "line": 761
+     "line": 766
     }
    ],
    "default": "unset",
    "values": "text",
-   "explanation": "undocumented: host/hos_main.c:761 (in `submit_thread_at_start()`) reads it as a text value: `const char *user = hos_submit_thread_user_value(mesa, getenv(HOS_SUBMIT_THREAD_MARK));`. No comment in the source says what it changes.",
+   "explanation": "undocumented: host/hos_main.c:766 (in `submit_thread_at_start()`) reads it as a text value: `const char *user = hos_submit_thread_user_value(mesa, getenv(HOS_SUBMIT_THREAD_MARK));`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -8643,11 +8735,11 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 6208
+     "line": 6212
     },
     {
      "path": "host/hos_memsplit.c",
-     "line": 664
+     "line": 686
     }
    ],
    "default": "unset",
@@ -8840,7 +8932,7 @@
    "files": [
     {
      "path": "host/hos_main.c",
-     "line": 269
+     "line": 274
     }
    ],
    "default": "off (unset)",
@@ -9390,7 +9482,7 @@
    "files": [
     {
      "path": "host/hos_thread.c",
-     "line": 887
+     "line": 917
     }
    ],
    "default": "unset",
@@ -9436,7 +9528,7 @@
     },
     {
      "path": "host/hos_main.c",
-     "line": 2185
+     "line": 2190
     }
    ],
    "default": "unset",
@@ -9457,12 +9549,12 @@
    "files": [
     {
      "path": "host/hos_main.c",
-     "line": 1219
+     "line": 1224
     }
    ],
    "default": "unset",
    "values": "text",
-   "explanation": "undocumented: host/hos_main.c:1219 (in `oot_teleport()`) reads it as a text value: `const char *event_env = getenv(\"HOS_OOT_TELEPORT_EVENT\");`. No comment in the source says what it changes.",
+   "explanation": "undocumented: host/hos_main.c:1224 (in `oot_teleport()`) reads it as a text value: `const char *event_env = getenv(\"HOS_OOT_TELEPORT_EVENT\");`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -9478,12 +9570,12 @@
    "files": [
     {
      "path": "host/hos_main.c",
-     "line": 1221
+     "line": 1226
     }
    ],
    "default": "unset",
    "values": "text",
-   "explanation": "undocumented: host/hos_main.c:1221 (in `oot_teleport()`) reads it as a text value: `const char *starter_env = getenv(\"HOS_OOT_TELEPORT_STARTER\");`. No comment in the source says what it changes.",
+   "explanation": "undocumented: host/hos_main.c:1226 (in `oot_teleport()`) reads it as a text value: `const char *starter_env = getenv(\"HOS_OOT_TELEPORT_STARTER\");`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -9520,7 +9612,7 @@
    "files": [
     {
      "path": "host/hos_thread.c",
-     "line": 939
+     "line": 969
     }
    ],
    "default": "unset",
@@ -9566,7 +9658,7 @@
    "files": [
     {
      "path": "host/hos_mem.c",
-     "line": 470
+     "line": 471
     }
    ],
    "default": "off (unset)",
@@ -9637,7 +9729,7 @@
    "files": [
     {
      "path": "host/hos_thread.c",
-     "line": 877
+     "line": 907
     }
    ],
    "default": "off (unset)",
@@ -9679,7 +9771,7 @@
    "files": [
     {
      "path": "host/hos_thread.c",
-     "line": 1146
+     "line": 1176
     }
    ],
    "default": "unset",
@@ -9699,17 +9791,21 @@
    "audience": "developer",
    "files": [
     {
+     "path": "host/hos_guestlarge.c",
+     "line": 95
+    },
+    {
      "path": "host/hos_memsplit.c",
-     "line": 610
+     "line": 632
     }
    ],
    "default": "unset",
-   "values": "text",
-   "explanation": "undocumented: host/hos_memsplit.c:610 (in `trap_init()`) reads it as a text value: `const char *e = getenv(\"HOS_POOL_TRAP\");`. No comment in the source says what it changes.",
-   "comment": null,
+   "values": "text (`1` named)",
+   "explanation": "Not combined with HOS_GUEST_PAGES, HOS_COLD_WATCH or HOS_POOL_TRAP (they reprotect or split the window by pages): the option is then refused with a line. (HeyListen, GAMECPU3, 2 Dec 2026) HOS_GUEST_LARGE=1 (off by default): parts of the guest window backed by Windows large pages (2 MB, MEM_LARGE_PAGES), for fewer data-TLB misses in the game's own CPU frame: half of the samples of the translated game code wait on a load from guest memory (docs/native-engine/game-cpu.md), and the window is 4 KB pages. What it takes: the account right \"Lock pages in memory\" (SeLockMemoryPrivilege), enabled in the process token here. A large page is committed whole, at the allocation, as one allocation of its own: it cannot be committed into an existing reservation, cannot be decommitted, discarded or reprotected in part (nor is it ever trimmed from the working set).",
+   "comment": "Not combined with HOS_GUEST_PAGES, HOS_COLD_WATCH or HOS_POOL_TRAP (they reprotect or split the window by pages): the option is then refused with a line. (HeyListen, GAMECPU3, 2 Dec 2026) HOS_GUEST_LARGE=1 (off by default): parts of the guest window backed by Windows large pages (2 MB, MEM_LARGE_PAGES), for fewer data-TLB misses in the game's own CPU frame: half of the samples of the translated game code wait on a load from guest memory (docs/native-engine/game-cpu.md), and the window is 4 KB pages. What it takes: the account right \"Lock pages in memory\" (SeLockMemoryPrivilege), enabled in the process token here. A large page is committed whole, at the allocation, as one allocation of its own: it cannot be committed into an existing reservation, cannot be decommitted, discarded or reprotected in part (nor is it ever trimmed from the working set).",
    "documented_in": null,
-   "source": "undocumented",
-   "documented": false,
+   "source": "comment at host/hos_guestlarge.c",
+   "documented": true,
    "set_via": "In `hookshot_env.txt`, or in the environment.",
    "use": null
   },
@@ -9721,7 +9817,7 @@
    "files": [
     {
      "path": "host/hos_memsplit.c",
-     "line": 587
+     "line": 609
     }
    ],
    "default": "unset",
@@ -9742,7 +9838,7 @@
    "files": [
     {
      "path": "host/hos_memsplit.c",
-     "line": 614
+     "line": 636
     }
    ],
    "default": "unset",
@@ -9763,7 +9859,7 @@
    "files": [
     {
      "path": "host/hos_memsplit.c",
-     "line": 611
+     "line": 633
     }
    ],
    "default": "unset",
@@ -9784,7 +9880,7 @@
    "files": [
     {
      "path": "host/hos_memsplit.c",
-     "line": 449
+     "line": 471
     }
    ],
    "default": "unset",
@@ -9805,12 +9901,12 @@
    "files": [
     {
      "path": "host/hos_memsplit.c",
-     "line": 624
+     "line": 646
     }
    ],
    "default": "unset",
    "values": "text",
-   "explanation": "undocumented: host/hos_memsplit.c:624 (in `trap_init()`) reads it as a text value: `const char *r = getenv(\"HOS_POOL_TRAP_RANGE\");`. No comment in the source says what it changes.",
+   "explanation": "undocumented: host/hos_memsplit.c:646 (in `trap_init()`) reads it as a text value: `const char *r = getenv(\"HOS_POOL_TRAP_RANGE\");`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -9826,7 +9922,7 @@
    "files": [
     {
      "path": "host/hos_memsplit.c",
-     "line": 587
+     "line": 609
     }
    ],
    "default": "unset",
@@ -9889,7 +9985,7 @@
    "files": [
     {
      "path": "host/hos_mem.c",
-     "line": 311
+     "line": 312
     }
    ],
    "default": "unset",
@@ -9931,7 +10027,7 @@
    "files": [
     {
      "path": "host/hos_thread.c",
-     "line": 1196
+     "line": 1226
     }
    ],
    "default": "off (unset)",
@@ -9973,7 +10069,7 @@
    "files": [
     {
      "path": "host/hos_thread.c",
-     "line": 878
+     "line": 908
     }
    ],
    "default": "off (unset)",
@@ -9994,11 +10090,11 @@
    "files": [
     {
      "path": "host/mkw_glue.c",
-     "line": 971
+     "line": 972
     },
     {
      "path": "host/mkw_glue.c",
-     "line": 1390
+     "line": 1391
     },
     {
      "path": "host/posix/prof.c",
@@ -10153,7 +10249,7 @@
    "files": [
     {
      "path": "host/hos_mem.c",
-     "line": 203
+     "line": 204
     }
    ],
    "default": "unset",
@@ -10220,7 +10316,7 @@
    "files": [
     {
      "path": "host/hos_main.c",
-     "line": 2201
+     "line": 2206
     }
    ],
    "default": "unset",
@@ -10287,7 +10383,7 @@
    "files": [
     {
      "path": "host/hos_main.c",
-     "line": 2111
+     "line": 2116
     }
    ],
    "default": "unset",
@@ -10350,7 +10446,7 @@
    "files": [
     {
      "path": "host/mkw_glue.c",
-     "line": 1392
+     "line": 1393
     },
     {
      "path": "host/posix/prof.c",
@@ -10375,7 +10471,7 @@
    "files": [
     {
      "path": "host/mkw_glue.c",
-     "line": 1394
+     "line": 1395
     },
     {
      "path": "host/posix/prof.c",
@@ -10400,7 +10496,7 @@
    "files": [
     {
      "path": "host/mkw_glue.c",
-     "line": 1001
+     "line": 1002
     },
     {
      "path": "host/posix/prof.c",
@@ -10425,7 +10521,7 @@
    "files": [
     {
      "path": "host/mkw_glue.c",
-     "line": 1379
+     "line": 1380
     }
    ],
    "default": "off (unset)",
@@ -10467,7 +10563,7 @@
    "files": [
     {
      "path": "host/hos_main.c",
-     "line": 2387
+     "line": 2392
     }
    ],
    "default": "off (unset)",
@@ -10576,11 +10672,11 @@
    "files": [
     {
      "path": "host/hos_main.c",
-     "line": 559
+     "line": 564
     },
     {
      "path": "host/hos_thread.c",
-     "line": 1007
+     "line": 1037
     }
    ],
    "default": "on (set at the start by host/hos_main.c; =0: off)",
@@ -10601,11 +10697,11 @@
    "files": [
     {
      "path": "host/hos_thread.c",
-     "line": 991
+     "line": 1021
     },
     {
      "path": "host/hos_thread.c",
-     "line": 993
+     "line": 1023
     }
    ],
    "default": "off (unset)",
@@ -10647,11 +10743,11 @@
    "files": [
     {
      "path": "host/hos_thread.c",
-     "line": 1151
+     "line": 1181
     },
     {
      "path": "host/hos_thread.c",
-     "line": 1223
+     "line": 1253
     }
    ],
    "default": "off (unset)",
@@ -10711,6 +10807,27 @@
    "use": null
   },
   {
+   "name": "HOS_SPIN_AUTO",
+   "area": "host",
+   "group": "Threads and scheduling",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hos_thread.c",
+     "line": 884
+    }
+   ],
+   "default": "unset",
+   "values": "text (`1` named)",
+   "explanation": "(GAMECPU3, HOS_SPIN_AUTO=<n>, off by default) The game's busy threads: the guest cores it runs at once (six), the presenting thread and the renderer's ordering thread: eight. A wait that spins keeps its virtual core and a logical processor for up to HOS_SPIN_US (20 us) before it blocks; with fewer physical cores for the game than busy threads that logical processor is the sibling of a thread that works, and the spinner's issue slots are taken from it (and its virtual core from a runnable guest thread). So with HOS_SPIN_AUTO=1 (n = 8) or =<n> the default spin is 0 when the PC has fewer than n physical cores for the game (the cores of the PC less the one hos_reserved_cpus keeps for the replay), and 20 us otherwise. HOS_SPIN_US, when set, is the answer.",
+   "comment": "(GAMECPU3, HOS_SPIN_AUTO=<n>, off by default) The game's busy threads: the guest cores it runs at once (six), the presenting thread and the renderer's ordering thread: eight. A wait that spins keeps its virtual core and a logical processor for up to HOS_SPIN_US (20 us) before it blocks; with fewer physical cores for the game than busy threads that logical processor is the sibling of a thread that works, and the spinner's issue slots are taken from it (and its virtual core from a runnable guest thread). So with HOS_SPIN_AUTO=1 (n = 8) or =<n> the default spin is 0 when the PC has fewer than n physical cores for the game (the cores of the PC less the one hos_reserved_cpus keeps for the replay), and 20 us otherwise. HOS_SPIN_US, when set, is the answer.",
+   "documented_in": null,
+   "source": "comment at host/hos_thread.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
    "name": "HOS_SPIN_US",
    "area": "host",
    "group": "Threads and scheduling",
@@ -10743,7 +10860,7 @@
    "files": [
     {
      "path": "host/mkw_glue.c",
-     "line": 895
+     "line": 896
     }
    ],
    "default": "unset",
@@ -10932,7 +11049,7 @@
    "files": [
     {
      "path": "host/hos_main.c",
-     "line": 265
+     "line": 270
     }
    ],
    "default": "unset",
@@ -10953,7 +11070,7 @@
    "files": [
     {
      "path": "host/hos_main.c",
-     "line": 559
+     "line": 564
     },
     {
      "path": "host/hos_thread.c",
@@ -10978,7 +11095,7 @@
    "files": [
     {
      "path": "host/mkw_glue.c",
-     "line": 1388
+     "line": 1389
     },
     {
      "path": "host/posix/prof.c",
@@ -11003,7 +11120,7 @@
    "files": [
     {
      "path": "host/hos_thread.c",
-     "line": 1296
+     "line": 1326
     }
    ],
    "default": "off (unset)",
@@ -11024,7 +11141,7 @@
    "files": [
     {
      "path": "host/hos_thread.c",
-     "line": 1282
+     "line": 1312
     }
    ],
    "default": "off (unset)",
@@ -11066,7 +11183,7 @@
    "files": [
     {
      "path": "host/hos_main.c",
-     "line": 2318
+     "line": 2323
     }
    ],
    "default": "off (unset)",
@@ -11087,7 +11204,7 @@
    "files": [
     {
      "path": "host/hos_thread.c",
-     "line": 1479
+     "line": 1509
     }
    ],
    "default": "unset",
@@ -11108,7 +11225,7 @@
    "files": [
     {
      "path": "host/hos_thread.c",
-     "line": 1814
+     "line": 1844
     }
    ],
    "default": "unset",
@@ -11129,7 +11246,7 @@
    "files": [
     {
      "path": "host/hos_thread.c",
-     "line": 1815
+     "line": 1845
     }
    ],
    "default": "unset",
@@ -11150,7 +11267,7 @@
    "files": [
     {
      "path": "host/hos_thread.c",
-     "line": 1627
+     "line": 1657
     }
    ],
    "default": "off (unset)",
@@ -11171,7 +11288,7 @@
    "files": [
     {
      "path": "host/hos_thread.c",
-     "line": 1816
+     "line": 1846
     }
    ],
    "default": "unset",
@@ -11192,7 +11309,7 @@
    "files": [
     {
      "path": "host/hos_thread.c",
-     "line": 1817
+     "line": 1847
     }
    ],
    "default": "unset",
@@ -11213,7 +11330,7 @@
    "files": [
     {
      "path": "host/hos_thread.c",
-     "line": 1765
+     "line": 1795
     }
    ],
    "default": "off (unset)",
@@ -11234,7 +11351,7 @@
    "files": [
     {
      "path": "host/hos_thread.c",
-     "line": 1981
+     "line": 2011
     }
    ],
    "default": "unset",
@@ -11553,7 +11670,7 @@
    "files": [
     {
      "path": "host/mkw_glue.c",
-     "line": 1396
+     "line": 1397
     },
     {
      "path": "host/posix/prof.c",
@@ -11578,7 +11695,7 @@
    "files": [
     {
      "path": "host/mkw_glue.c",
-     "line": 1188
+     "line": 1189
     }
    ],
    "default": "off (unset)",
@@ -11599,7 +11716,7 @@
    "files": [
     {
      "path": "host/mkw_glue.c",
-     "line": 1246
+     "line": 1247
     }
    ],
    "default": "unset",
@@ -11620,7 +11737,7 @@
    "files": [
     {
      "path": "host/mkw_glue.c",
-     "line": 1243
+     "line": 1244
     }
    ],
    "default": "unset",
@@ -11641,7 +11758,7 @@
    "files": [
     {
      "path": "host/mkw_glue.c",
-     "line": 1398
+     "line": 1399
     }
    ],
    "default": "off (unset)",
@@ -11662,7 +11779,7 @@
    "files": [
     {
      "path": "host/hos_thread.c",
-     "line": 971
+     "line": 1001
     }
    ],
    "default": "off (unset)",
@@ -11854,7 +11971,7 @@
    "files": [
     {
      "path": "host/hos_mem.c",
-     "line": 487
+     "line": 488
     }
    ],
    "default": "off (unset)",
@@ -12004,12 +12121,12 @@
    "files": [
     {
      "path": "host/hos_main.c",
-     "line": 760
+     "line": 765
     }
    ],
    "default": "unset",
    "values": "text",
-   "explanation": "undocumented: host/hos_main.c:760 (in `submit_thread_at_start()`) reads it as a text value: `const char *mesa = getenv(\"MESA_VK_ENABLE_SUBMIT_THREAD\");`. No comment in the source says what it changes.",
+   "explanation": "undocumented: host/hos_main.c:765 (in `submit_thread_at_start()`) reads it as a text value: `const char *mesa = getenv(\"MESA_VK_ENABLE_SUBMIT_THREAD\");`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -12176,7 +12293,7 @@
    "files": [
     {
      "path": "host/hos_main.c",
-     "line": 798
+     "line": 803
     }
    ],
    "default": "unset",
@@ -17314,7 +17431,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8864
+     "line": 8868
     }
    ],
    "default": "off (unset)",
@@ -17335,7 +17452,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8886
+     "line": 8890
     }
    ],
    "default": "1200",
@@ -17356,7 +17473,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8856
+     "line": 8860
     }
    ],
    "default": "unset",
@@ -17482,7 +17599,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 6352
+     "line": 6356
     }
    ],
    "default": "off (unset)",
@@ -17755,7 +17872,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 6639
+     "line": 6643
     },
     {
      "path": "gpu/vk/vk_replay.cpp",
@@ -17780,7 +17897,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 7928
+     "line": 7932
     }
    ],
    "default": "0 (unset)",
@@ -18590,7 +18707,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 7614
+     "line": 7618
     }
    ],
    "default": "off (unset)",
@@ -18632,12 +18749,12 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 7814
+     "line": 7818
     }
    ],
    "default": "unset",
    "values": "text",
-   "explanation": "undocumented: gpu/vk/vk_memory.cpp:7814 (in `probe_prefix()`) reads it as a text value: `static const char* v = getenv(\"RX_VK_BIND_PROBE\");`. No comment in the source says what it changes.",
+   "explanation": "undocumented: gpu/vk/vk_memory.cpp:7818 (in `probe_prefix()`) reads it as a text value: `static const char* v = getenv(\"RX_VK_BIND_PROBE\");`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -18874,7 +18991,7 @@
     },
     {
      "path": "host/hos_main.c",
-     "line": 559
+     "line": 564
     }
    ],
    "default": "on (set at the start by host/hos_main.c; =0: off)",
@@ -18962,7 +19079,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 6637
+     "line": 6641
     }
    ],
    "default": "unset",
@@ -19306,7 +19423,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 6130
+     "line": 6134
     }
    ],
    "default": "off (unset)",
@@ -19348,7 +19465,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 7807
+     "line": 7811
     }
    ],
    "default": "off (unset)",
@@ -19520,7 +19637,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 6034
+     "line": 6038
     }
    ],
    "default": "unset",
@@ -19541,7 +19658,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 6042
+     "line": 6046
     }
    ],
    "default": "20000",
@@ -19905,7 +20022,7 @@
    "files": [
     {
      "path": "host/hos_main.c",
-     "line": 559
+     "line": 564
     },
     {
      "path": "host/rx_backend.c",
@@ -21455,7 +21572,7 @@
     },
     {
      "path": "host/hos_main.c",
-     "line": 559
+     "line": 564
     }
    ],
    "default": "on (set at the start by host/hos_main.c; =0: off)",
@@ -22542,7 +22659,7 @@
     },
     {
      "path": "host/hos_main.c",
-     "line": 559
+     "line": 564
     }
    ],
    "default": "on (set at the start by host/hos_main.c; =0: off)",
@@ -23061,7 +23178,7 @@
     },
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 7442
+     "line": 7446
     }
    ],
    "default": "off (unset)",
@@ -23954,7 +24071,7 @@
    "files": [
     {
      "path": "host/hos_main.c",
-     "line": 801
+     "line": 806
     }
    ],
    "default": "unset",
@@ -24427,7 +24544,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8263
+     "line": 8267
     }
    ],
    "default": "unset",
@@ -24448,7 +24565,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8623
+     "line": 8627
     }
    ],
    "default": "unset",
@@ -24469,11 +24586,11 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8630
+     "line": 8634
     },
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8633
+     "line": 8637
     }
    ],
    "default": "75",
@@ -24578,7 +24695,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 9276
+     "line": 9280
     }
    ],
    "default": "off (unset)",
@@ -24733,7 +24850,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8558
+     "line": 8562
     }
    ],
    "default": "off (unset)",
@@ -24775,19 +24892,19 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8233
+     "line": 8237
     },
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8264
+     "line": 8268
     },
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8312
+     "line": 8316
     },
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8315
+     "line": 8319
     }
    ],
    "default": "unset",
@@ -25206,11 +25323,11 @@
     },
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8073
+     "line": 8077
     },
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 9212
+     "line": 9216
     }
    ],
    "default": "off (unset)",
@@ -25512,7 +25629,7 @@
     },
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 9302
+     "line": 9306
     }
    ],
    "default": "off (unset)",
@@ -25554,7 +25671,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 6951
+     "line": 6955
     }
    ],
    "default": "unset",
@@ -26112,7 +26229,7 @@
     },
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 10536
+     "line": 10540
     }
    ],
    "default": "off (unset)",
@@ -26825,7 +26942,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 7961
+     "line": 7965
     }
    ],
    "default": "off (unset)",
@@ -26846,7 +26963,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8997
+     "line": 9001
     }
    ],
    "default": "0 (unset)",
@@ -26888,7 +27005,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8984
+     "line": 8988
     }
    ],
    "default": "64",
@@ -26909,7 +27026,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8510
+     "line": 8514
     }
    ],
    "default": "off (unset)",
@@ -26955,7 +27072,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8989
+     "line": 8993
     }
    ],
    "default": "unset",
@@ -26976,7 +27093,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8046
+     "line": 8050
     }
    ],
    "default": "unset",
@@ -26997,7 +27114,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 9169
+     "line": 9173
     }
    ],
    "default": "off (unset)",
@@ -27018,7 +27135,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8526
+     "line": 8530
     }
    ],
    "default": "unset",
@@ -27211,7 +27328,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 6615
+     "line": 6619
     }
    ],
    "default": "unset",
@@ -27232,7 +27349,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 6647
+     "line": 6651
     }
    ],
    "default": "1",
@@ -27253,11 +27370,11 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 6712
+     "line": 6716
     },
     {
      "path": "host/hos_main.c",
-     "line": 559
+     "line": 564
     }
    ],
    "default": "on (set at the start by host/hos_main.c; =0: off)",
@@ -27278,7 +27395,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 6422
+     "line": 6426
     }
    ],
    "default": "on (unless set to 0, false, off or no)",
@@ -27299,7 +27416,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 6651
+     "line": 6655
     }
    ],
    "default": "off (unset)",
@@ -27646,7 +27763,7 @@
     },
     {
      "path": "host/hos_main.c",
-     "line": 229
+     "line": 234
     }
    ],
    "default": "unset",
@@ -27914,7 +28031,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8405
+     "line": 8409
     }
    ],
    "default": "unset",
@@ -27956,7 +28073,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 6372
+     "line": 6376
     }
    ],
    "default": "off (unset)",
@@ -28191,7 +28308,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 9103
+     "line": 9107
     }
    ],
    "default": "off (unset)",
@@ -28283,7 +28400,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 7111
+     "line": 7115
     }
    ],
    "default": "off (unset)",
@@ -28517,7 +28634,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 10416
+     "line": 10420
     }
    ],
    "default": "off (unset)",
@@ -28693,7 +28810,7 @@
     },
     {
      "path": "host/hos_main.c",
-     "line": 559
+     "line": 564
     }
    ],
    "default": "on (set at the start by host/hos_main.c; =0: off)",
@@ -29179,7 +29296,7 @@
     },
     {
      "path": "host/hos_main.c",
-     "line": 741
+     "line": 746
     },
     {
      "path": "host/nvn_native.c",
@@ -30076,20 +30193,20 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 7703
+     "line": 7707
     },
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 7721
+     "line": 7725
     },
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 7734
+     "line": 7738
     }
    ],
    "default": "off (unset)",
    "values": "on or off (0, false, off, no and empty are off)",
-   "explanation": "undocumented: gpu/vk/vk_memory.cpp:7703 (in `guest_span_cached()`) reads it as an on/off switch: `static const bool imported_only = getenv(\"RX_VK_POOL_END_IMPORTED\") != nullptr;`. No comment in the source says what it changes.",
+   "explanation": "undocumented: gpu/vk/vk_memory.cpp:7707 (in `guest_span_cached()`) reads it as an on/off switch: `static const bool imported_only = getenv(\"RX_VK_POOL_END_IMPORTED\") != nullptr;`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -30105,7 +30222,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8741
+     "line": 8745
     }
    ],
    "default": "unset",
@@ -30147,7 +30264,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8109
+     "line": 8113
     }
    ],
    "default": "unset",
@@ -30168,7 +30285,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 11331
+     "line": 11335
     }
    ],
    "default": "on (unless set to 0, false, off or no)",
@@ -30747,7 +30864,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 6701
+     "line": 6705
     }
    ],
    "default": "off (unset)",
@@ -31170,7 +31287,7 @@
    "files": [
     {
      "path": "host/hos_main.c",
-     "line": 767
+     "line": 772
     },
     {
      "path": "host/hos_submit_thread.h",
@@ -31367,7 +31484,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 7089
+     "line": 7093
     }
    ],
    "default": "off (unset)",
@@ -31388,7 +31505,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 7441
+     "line": 7445
     }
    ],
    "default": "off (unset)",
@@ -31409,7 +31526,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 7237
+     "line": 7241
     }
    ],
    "default": "off (unset)",
@@ -31518,7 +31635,7 @@
     },
     {
      "path": "host/hos_main.c",
-     "line": 559
+     "line": 564
     }
    ],
    "default": "on (set at the start by host/hos_main.c; =0: off)",
@@ -31933,12 +32050,12 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8245
+     "line": 8249
     }
    ],
    "default": "unset",
    "values": "text",
-   "explanation": "undocumented: gpu/vk/vk_memory.cpp:8245 (in `retired_bound_settings()`) reads it as a text value: `r.cfg.age = env_u64(\"RX_VK_RETIRED_BOUND_AGE\", 600);`. No comment in the source says what it changes.",
+   "explanation": "undocumented: gpu/vk/vk_memory.cpp:8249 (in `retired_bound_settings()`) reads it as a text value: `r.cfg.age = env_u64(\"RX_VK_RETIRED_BOUND_AGE\", 600);`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -31954,7 +32071,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8246
+     "line": 8250
     }
    ],
    "default": "unset",
@@ -31975,7 +32092,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8235
+     "line": 8239
     }
    ],
    "default": "unset",
@@ -31996,7 +32113,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8242
+     "line": 8246
     }
    ],
    "default": "unset",
@@ -32017,7 +32134,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8244
+     "line": 8248
     }
    ],
    "default": "unset",
@@ -32038,7 +32155,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 6316
+     "line": 6320
     }
    ],
    "default": "on (unless set to 0, false, off or no)",
@@ -32059,7 +32176,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8953
+     "line": 8957
     }
    ],
    "default": "0",
@@ -32080,7 +32197,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8954
+     "line": 8958
     }
    ],
    "default": "2",
@@ -32247,7 +32364,7 @@
     },
     {
      "path": "host/hos_main.c",
-     "line": 559
+     "line": 564
     }
    ],
    "default": "on (set at the start by host/hos_main.c; =0: off)",
@@ -32314,7 +32431,7 @@
     },
     {
      "path": "host/hos_main.c",
-     "line": 559
+     "line": 564
     }
    ],
    "default": "on (set at the start by host/hos_main.c; =0: off)",
@@ -32402,7 +32519,7 @@
     },
     {
      "path": "host/hos_main.c",
-     "line": 559
+     "line": 564
     }
    ],
    "default": "on (set at the start by host/hos_main.c; =0: off)",
@@ -33362,7 +33479,7 @@
     },
     {
      "path": "host/hos_main.c",
-     "line": 559
+     "line": 564
     }
    ],
    "default": "on (set at the start by host/hos_main.c; =0: off)",
@@ -35177,7 +35294,7 @@
     },
     {
      "path": "host/hos_main.c",
-     "line": 668
+     "line": 673
     }
    ],
    "default": "unset",
@@ -35202,7 +35319,7 @@
     },
     {
      "path": "host/hos_main.c",
-     "line": 668
+     "line": 673
     }
    ],
    "default": "unset",
@@ -35829,7 +35946,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 9410
+     "line": 9414
     }
    ],
    "default": "on (unless set to 0, false, off or no)",
@@ -35892,7 +36009,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 7781
+     "line": 7785
     }
    ],
    "default": "unset",
@@ -35913,7 +36030,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 9677
+     "line": 9681
     }
    ],
    "default": "unset",
@@ -35976,12 +36093,12 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 9851
+     "line": 9855
     }
    ],
    "default": "off (unset)",
    "values": "on or off (0, false, off, no and empty are off)",
-   "explanation": "undocumented: gpu/vk/vk_memory.cpp:9851 (in `wbl_put_off()`) reads it as an on/off switch: `static const uint32_t hot_need = wb_defer::hot_frames(getenv(\"RX_VK_WB_LAZY_HOT\"));`. No comment in the source says what it changes.",
+   "explanation": "undocumented: gpu/vk/vk_memory.cpp:9855 (in `wbl_put_off()`) reads it as an on/off switch: `static const uint32_t hot_need = wb_defer::hot_frames(getenv(\"RX_VK_WB_LAZY_HOT\"));`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -35997,12 +36114,12 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 9848
+     "line": 9852
     }
    ],
    "default": "off (unset)",
    "values": "on or off (0, false, off, no and empty are off)",
-   "explanation": "undocumented: gpu/vk/vk_memory.cpp:9848 (in `wbl_put_off()`) reads it as an on/off switch: `static const uint64_t min_run = wb_defer::min_run_bytes(getenv(\"RX_VK_WB_LAZY_MIN_KB\"));`. No comment in the source says what it changes.",
+   "explanation": "undocumented: gpu/vk/vk_memory.cpp:9852 (in `wbl_put_off()`) reads it as an on/off switch: `static const uint64_t min_run = wb_defer::min_run_bytes(getenv(\"RX_VK_WB_LAZY_MIN_KB\"));`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -36085,7 +36202,7 @@
     },
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 5894
+     "line": 5898
     }
    ],
    "default": "off (unset)",
@@ -36110,7 +36227,7 @@
     },
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 11096
+     "line": 11100
     }
    ],
    "default": "on (unless set to 0, false, off or no)",
@@ -36131,7 +36248,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8009
+     "line": 8013
     }
    ],
    "default": "unset",
@@ -36173,7 +36290,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 6253
+     "line": 6257
     }
    ],
    "default": "off (unset)",
@@ -36194,7 +36311,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 9429
+     "line": 9433
     }
    ],
    "default": "0 (unset)",
@@ -36215,7 +36332,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 9565
+     "line": 9569
     }
    ],
    "default": "on (unless set to 0, false, off or no)",
@@ -36282,7 +36399,7 @@
     },
     {
      "path": "host/hos_main.c",
-     "line": 559
+     "line": 564
     }
    ],
    "default": "on (set at the start by host/hos_main.c; =0: off)",
@@ -36324,7 +36441,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 10066
+     "line": 10070
     }
    ],
    "default": "unset",
@@ -37039,7 +37156,7 @@
     },
     {
      "path": "host/hos_main.c",
-     "line": 402
+     "line": 407
     },
     {
      "path": "host/hos_update.c",
@@ -37114,16 +37231,16 @@
    "files": [
     {
      "path": "host/hos_main.c",
-     "line": 625
+     "line": 630
     },
     {
      "path": "host/hos_main.c",
-     "line": 626
+     "line": 631
     }
    ],
    "default": "unset",
    "values": "a path (text)",
-   "explanation": "undocumented: host/hos_main.c:625 (in `nv_cache_env()`) reads it as a path: `if (getenv(\"__GL_SHADER_DISK_CACHE_PATH\")) {`. No comment in the source says what it changes.",
+   "explanation": "undocumented: host/hos_main.c:630 (in `nv_cache_env()`) reads it as a path: `if (getenv(\"__GL_SHADER_DISK_CACHE_PATH\")) {`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -37139,7 +37256,7 @@
    "files": [
     {
      "path": "host/hos_main.c",
-     "line": 645
+     "line": 650
     }
    ],
    "default": "unset",
@@ -37160,12 +37277,12 @@
    "files": [
     {
      "path": "host/hos_main.c",
-     "line": 649
+     "line": 654
     }
    ],
    "default": "unset",
    "values": "text",
-   "explanation": "undocumented: host/hos_main.c:649 (in `nv_cache_env()`) reads it as a text value: `if (!getenv(\"__GL_SHADER_DISK_CACHE_SKIP_CLEANUP\")) {`. No comment in the source says what it changes.",
+   "explanation": "undocumented: host/hos_main.c:654 (in `nv_cache_env()`) reads it as a text value: `if (!getenv(\"__GL_SHADER_DISK_CACHE_SKIP_CLEANUP\")) {`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",

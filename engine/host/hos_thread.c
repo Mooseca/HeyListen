@@ -862,6 +862,36 @@ uint64_t hos_reserved_cpus(void) {
     return mask;
 }
 
+/* (GAMECPU3, HOS_SPIN_AUTO=<n>, off by default) The game's busy threads: the guest cores it runs at once (six), the presenting thread and
+   the renderer's ordering thread: eight. A wait that spins keeps its virtual core and a logical processor for up to HOS_SPIN_US
+   (20 us) before it blocks; with fewer physical cores for the game than busy threads that logical processor is the sibling of a
+   thread that works, and the spinner's issue slots are taken from it (and its virtual core from a runnable guest thread). So with
+   HOS_SPIN_AUTO=1 (n = 8) or =<n> the default spin is 0 when the PC has fewer than n physical cores for the game (the cores of
+   the PC less the one hos_reserved_cpus keeps for the replay), and 20 us otherwise. HOS_SPIN_US, when set, is the answer */
+static int game_physical_cores(void) {
+    SYSTEM_LOGICAL_PROCESSOR_INFORMATION info[256];
+    DWORD len = sizeof info;
+    if (!GetLogicalProcessorInformation(info, &len)) return 0;
+    int n = 0;
+    for (DWORD i = 0; i < len / sizeof info[0]; i++)
+        if (info[i].Relationship == RelationProcessorCore) n++;
+    return n - (hos_reserved_cpus() ? 1 : 0);
+}
+int64_t hos_spin_default_us(void) {
+    static volatile int64_t done = -1;
+    if (done >= 0) return done;
+    int64_t us = 20;   /* (decided in a local: a thread racing this one never reads 20 before the rule's 0) */
+    const char *e = getenv("HOS_SPIN_AUTO");
+    if (e && atoi(e) > 0) {
+        const int need = atoi(e) == 1 ? 8 : atoi(e), have = game_physical_cores();
+        if (have > 0 && have < need) us = 0;
+        hos_log("threads: HOS_SPIN_AUTO=%s: %d physical cores for the game, %d wanted for spinning: waits spin %lld us", e, have, need,
+                (long long)us);
+    }
+    done = us;
+    return us;
+}
+
 void hos_thread_pin(void *h, const char *name) {
     const uint64_t reserved = hos_reserved_cpus();
     if (reserved) {

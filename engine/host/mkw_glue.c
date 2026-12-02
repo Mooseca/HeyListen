@@ -78,7 +78,7 @@ int hos_lazy_commit(void) {
 /* (HOS_GUEST_PAGES: not while a drop splits the reservation; the error kept for the caller) */
 static int hos_plain_commit(void *p, size_t n) {
     hos_gp_hold(1);
-    const int ok = VirtualAlloc(p, (SIZE_T)n, MEM_COMMIT, PAGE_READWRITE) != NULL;
+    const int ok = hos_gl_n ? hos_gl_commit(p, n) : VirtualAlloc(p, (SIZE_T)n, MEM_COMMIT, PAGE_READWRITE) != NULL;   /* (HOS_GUEST_LARGE: around the large parts) */
     const DWORD err = GetLastError();
     hos_gp_hold(0);
     SetLastError(err);
@@ -297,6 +297,7 @@ static int commit_refused_now(void) {
 }
 static int commit_try(uint8_t *a, SIZE_T n) {
     if (commit_refused_now()) return 0;
+    if (hos_gl_n) return hos_gl_commit(a, n);   /* (HOS_GUEST_LARGE: around the large parts) */
     return VirtualAlloc(a, n, MEM_COMMIT, PAGE_READWRITE) != NULL;
 }
 static int commit_retry(uint8_t *a, SIZE_T n, int held) {

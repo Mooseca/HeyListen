@@ -446,7 +446,7 @@ static int64_t spin_ns(void) {
     static int64_t ns = -1;
     if (ns < 0) {
         const char *e = getenv("HOS_SPIN_US");
-        ns = (e ? atoll(e) : 20) * 1000;
+        ns = (e ? atoll(e) : hos_spin_default_us()) * 1000;
     }
     return ns;
 }

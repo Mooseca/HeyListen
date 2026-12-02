@@ -174,7 +174,7 @@ def HOT_ORDER():
 # hos_guestpages.c and hos_memsplit.c are Windows-only) is exported as nothing and still not found, as before
 HOST_EXPORTS = ("hos_posix_*", "hos_jt_mark_ext",
                 "hos_gpu_live_pools", "hos_gpu_write_live", "hos_gran_take", "hos_lag_sub", "hos_lag_frames", "hos_lag_counts",
-                "hos_mem_tag", "hos_mem_untag", "hos_gp_hold", "hos_gp_dropped_in", "hos_pool_trap_release", "hos_noaccess_import",
+                "hos_mem_tag", "hos_mem_untag", "hos_gp_hold", "hos_gl_overlap", "hos_gp_dropped_in", "hos_pool_trap_release", "hos_noaccess_import",
                 "hos_noaccess_unimport", "hos_mirror_held", "hos_drop_spill_bytes", "hos_hostsplit_totals", "hos_ledger_pages")
 HOST_LIBS = ["-lpthread", "-ldl", "-lm"] if LINUX else \
     ["-lwinhttp", "-lws2_32", "-luser32", "-lwinmm", "-ladvapi32", "-lole32", "-lshell32", "-lgdi32", "-ldbghelp"]
