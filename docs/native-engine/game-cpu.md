@@ -242,7 +242,8 @@ gc1a itself: inside the noise. gc1a is not slower, the three cuts stay. (The 305
 - Built: `gc2gen` (instrumented, 809 s), `gc2a` (profile `hookshot_pieces_gc2.prof` + the switch, 271 s, hot code only). Gate lines of gc2gen = gc1a = rf1f (155): no gate hash moved.
 - Profile file not committed yet (23 MB, beside the old one in `profile/`): to commit if the 3050 finds gc2a not slower than gc1a.
 - Run here with gc2a, Market and Field: `HOS_NVN_CALL_REF=1 HOS_NVN_CALL_REF_CHECK=1` 14,000 expansions each, 0 differ; Market fps off/on 105.9/107.0 and 102.8/90.4 (this PC shares its load: no conclusion).
-- Request 02 (`E:\OOT\scratch-gamecpuequests.md`, gc2a already copied to `C:\OOT\pc3050s-kitin\gc2a`) was NOT sent: the 3050 session was not reachable by name from this session.
+- Request 02 (`E:\OOT\scratch-gamecpu
+equests.md`, gc2a already copied to `C:\OOT\pc3050s-kitin\gc2a`) was NOT sent: the 3050 session was not reachable by name from this session.
 - Next step: send request 02; if gc2a >= gc1a commit the profile and make it the default of `mkg`/builds; if the switch is not slower, default it on after a Field and a Kokiri check round.
 
 
@@ -543,3 +544,28 @@ equests.md`: one build, the unit off against on, interleaved).
 - The fixed cost of the capsule leaf (about 1,200 ticks a call, a third of an average call): the gate's two probes and the timers' counters under `HL_MATH_TIME` are part of it; the helper `0x81b50724` is now native inside the driver.
 - `0x8003dac0`: an instruction-level profile first.
 - Request `E:\OOT\scratch-jobs\requests\04.md` is for the PC 3050 (one build, the unit off against on).
+
+
+# Eighth session (JOBS5, 2 December 2026): collide mode 1 native, the capsule leaf's fixed cost
+
+Builds: jb5a (unit `collide1`, switched off by default there), jb5b (the same native by default, plus the capsule driver's part timers and its counters taken off the default path). Market (`market-mid`, `market-spin`, `Market_Child`), this PC, every game run through a slot lease, keyboard-deaf, with its save.
+
+## 1. Collide mode 1 (unit `collide1`, exact, native by default)
+
+What mode 1 does is physics-loops.md 37 (two push loops of the particles against the collidable's capsule, along triangle normals and along segments, between the mode's set-up and its frees). Proof and cost, **measured**: exact on 351,000 replay-checked calls of the four scenes (0 mismatches, 0 FPSR differences, nothing declined; the local interpreter of the instruction stream agrees on 4,800 synthetic cases); mode 1 calls cost **20,300 ticks translated against 9,900 native (0.49)**, three runs a side interleaved (HL_MATH_TIME, Market). About 230,000 such calls a Market run: about 2.4 G ticks saved. What stays in the 9,900: the callees the driver still calls translated (the candidate box function and the key lookup) and the loops themselves; not split further.
+
+Job-marked traces, interleaved A B A B A B (collide1 off against on, every other validated unit native, one slot lease, Market): longest cloth runner A 262 / 280 / 276 us, B 232 / 265 / 239 us; the player's wait for its cloth A 137 / 143 / 143, B 122 / 133 / 110. The B3 run was not play (74 draws a frame, 190 fps) and its numbers must be discarded: the two valid pairs give runner -30 and -15 us (-11 %, -5 %), wait -16 and -10 us. Same direction in every pair, small, two valid pairs: **suggestive, not proven**; request `E:\OOT\scratch-jobs\requests\05.md` asks the 3050.
+
+## 2. The capsule leaf's fixed cost (measured, nothing to cut)
+
+Part timers in the driver (HL_MATH_TIME, thread-local sums, jb5b, Market, 0.9 M calls): per call counters 36, input reads 38, ends and frame 463, argument block 57, kernel 3,348, epilogue 36 ticks (the sum includes about 25 ticks a timer read). So the shared counters' atomic operations were not the cost (taking them off the default path saves about 30 ticks), and the "about 1,200 ticks" is mostly the two end-point blocks (463: the twelve operations, a reciprocal square root chain and a division, on a record and transform that are cold in the cache) and the kernel's own set-up for small calls. A standalone benchmark of the same functions on warm data reads 120 + 130 ticks: the rest of the 463 is memory. Not cut.
+
+## 3. Pictures (jb5b defaults, one run a scene with RX_VK_SHOTS every 600 frames; the shots folder must exist before the run: that is why JOBS4's run wrote none)
+
+Market (Market_Child, 23 shots, the last at frame 13,800), Kakariko (31), Kokiri village (24), Hyrule Field (26), maps confirmed. What I looked at (the last shot of Market, Kakariko and Kokiri): Link's cap, tunic and sheath hang and sit normally, the Market's characters' dresses and vests are whole and in place, the awnings and banners are not torn, nothing black or missing. No flag was in view in those frames and I did not pick one out: the claim is only that no cloth looks wrong; the arithmetic is vouched for by the replay check, not by pictures. Hyrule Field's shots were not opened.
+
+## 4. Not done
+
+`0x8003dac0`'s instruction-level profile (item 5), and a cheaper mode 1 (the two translated callees of its prologue, the candidate box function and the key lookup, are called as the guest calls them).
+
+Windows suite: 602 passed, 3 failed (the three known), 65 skipped; Linux native test (`wsl`, g++ -Werror): ok.

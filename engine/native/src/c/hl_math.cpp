@@ -12,6 +12,7 @@
 #include "hl/math/Bounds.h"
 #include "hl/math/Capsule.h"
 #include "hl/math/Cloth.h"
+#include "hl/math/Collide1.h"
 #include "hl/math/Deact.h"
 #include "hl/math/Exact.h"
 #include "hl/math/MotionStep.h"
@@ -543,6 +544,38 @@ extern "C" int hl_math_cloth_capsule(const hl_math_capsule* c) {
     a.fz = c->fz != 0;
     return math::capsule_apply(a);
 }
+
+extern "C" int hl_math_collide1_apply(hl_math_collide1* c) {
+    math::Collide1Args a;
+    a.count = c->count;
+    a.list = static_cast<const uint16_t*>(c->list);
+    a.P = static_cast<uint8_t*>(c->particles);
+    a.data = static_cast<const uint8_t*>(c->data);
+    a.margin_scale = c->margin_scale;
+    std::memcpy(a.A, c->a, 16);
+    std::memcpy(a.B, c->b, 16);
+    a.radius = c->radius;
+    a.inv_l2 = c->inv_l2;
+    a.t310 = static_cast<const uint8_t*>(c->t310);
+    a.t2b0 = static_cast<const uint8_t*>(c->t2b0);
+    a.t2a0 = static_cast<const uint8_t*>(c->t2a0);
+    a.t270 = static_cast<const uint8_t*>(c->t270);
+    a.t260 = static_cast<const uint8_t*>(c->t260);
+    a.t300 = static_cast<const uint8_t*>(c->t300);
+    a.t290 = static_cast<const uint8_t*>(c->t290);
+    a.t280 = static_cast<const uint8_t*>(c->t280);
+    a.t250 = static_cast<const uint8_t*>(c->t250);
+    a.t240 = static_cast<const uint8_t*>(c->t240);
+    a.segments = c->segments != 0;
+    a.fz = c->fz != 0;
+    const int why = math::collide1_apply(a);
+    c->flags = a.flags;
+    c->pushed = a.pushed;
+    c->changed = a.particles;
+    return why;
+}
+
+extern "C" const uint32_t* hl_math_collide1_changed(int32_t* n) { return math::collide1_changed(n); }
 
 extern "C" int hl_math_capsule_ends(const void* record20, const void* transform20, int fz, float* a, float* b) {
     const auto* r = static_cast<const float*>(record20);

@@ -229,6 +229,28 @@ int hl_math_capsule_ends(const void *record20, const void *transform20, int fz, 
    declined) */
 int hl_math_capsule_frame(const float *a, const float *b, int fz, float *inv_l2);
 
+/* Havok Cloth's collide step, second mode: the two push loops (hl/math/Collide1.h). The candidates' indices, the particles
+   (16 bytes each, changed in place), the cloth data's 16-byte records, the thickness scale, the capsule's ends, radius and
+   one over its squared length, the ten tables (edge family: t310 t2b0 t2a0 t270 t260; segment family: t300 t290 t280 t250 t240),
+   segments (run the segment family), fz. Returns 0 when answered (flags: the FPSR bits the guest raises; pushed; changed:
+   how many distinct particles changed), else why it was declined (1: a value outside the rules, 2: a degenerate triangle);
+   nothing is changed then. */
+typedef struct {
+    int32_t count;
+    const void *list;
+    void *particles;
+    const void *data;
+    float margin_scale;
+    float a[4], b[4], radius, inv_l2;
+    const void *t310, *t2b0, *t2a0, *t270, *t260, *t300, *t290, *t280, *t250, *t240;
+    int segments, fz;
+    uint32_t flags;
+    int32_t pushed, changed;
+} hl_math_collide1;
+int hl_math_collide1_apply(hl_math_collide1 *c);
+/* the particles the last answered call changed (indices; n of them), valid until the next call on this thread */
+const uint32_t *hl_math_collide1_changed(int32_t *n);
+
 /* 0x81c88940's loop, one pass of a cloth's stretch link constraints (hl/math/Cloth.h), k the stiffness; returns as above */
 int hl_math_cloth_stretch(int32_t count, void *particles, const void *constraints, float k, const hl_math_exact *ex);
 
