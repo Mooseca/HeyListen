@@ -2,7 +2,7 @@
  "schema": 1,
  "generated_by": "engine/scripts/list_switches.py",
  "scope": "C, C++ and headers under engine/ (engine/tests and vendored trees other than a64-kit excluded) and the Python the builder, the lifter and the scripts run: getenv, std::getenv, _wgetenv, the code's own env helpers and table-driven reads, and os.environ.",
- "count": 1705,
+ "count": 1706,
  "switches": [
   {
    "name": "A64_",
@@ -2519,7 +2519,7 @@
    "files": [
     {
      "path": "host/hl_math.c",
-     "line": 350
+     "line": 358
     }
    ],
    "default": "unset",
@@ -2540,7 +2540,7 @@
    "files": [
     {
      "path": "host/hl_math.c",
-     "line": 366
+     "line": 374
     }
    ],
    "default": "unset",
@@ -2561,7 +2561,7 @@
    "files": [
     {
      "path": "host/hl_math.c",
-     "line": 350
+     "line": 358
     }
    ],
    "default": "unset",
@@ -2582,7 +2582,7 @@
    "files": [
     {
      "path": "host/hl_math.c",
-     "line": 370
+     "line": 378
     }
    ],
    "default": "unset",
@@ -2603,7 +2603,7 @@
    "files": [
     {
      "path": "host/hl_math.c",
-     "line": 353
+     "line": 361
     }
    ],
    "default": "off (unset)",
@@ -2624,7 +2624,7 @@
    "files": [
     {
      "path": "host/hl_math.c",
-     "line": 356
+     "line": 364
     }
    ],
    "default": "unset",
@@ -2645,7 +2645,7 @@
    "files": [
     {
      "path": "host/hl_math.c",
-     "line": 359
+     "line": 367
     }
    ],
    "default": "unset",
@@ -2666,7 +2666,7 @@
    "files": [
     {
      "path": "host/hl_math.c",
-     "line": 368
+     "line": 376
     }
    ],
    "default": "unset",
@@ -2687,13 +2687,34 @@
    "files": [
     {
      "path": "host/hl_math.c",
-     "line": 372
+     "line": 380
     }
    ],
    "default": "unset",
    "values": "text (`0` named)",
-   "explanation": "(HL_MATH_SINF=0: the sine unit's gate stays in and declines every call: the translation, timed the same way, for A / B).",
-   "comment": "(HL_MATH_SINF=0: the sine unit's gate stays in and declines every call: the translation, timed the same way, for A / B).",
+   "explanation": "(HL_MATH_SKIN=0: the skinning unit's gate stays in and declines every call, for A / B under HL_MATH_TIME) (HL_MATH_SINF=0: the sine unit's gate stays in and declines every call: the translation, timed the same way, for A / B).",
+   "comment": "(HL_MATH_SKIN=0: the skinning unit's gate stays in and declines every call, for A / B under HL_MATH_TIME) (HL_MATH_SINF=0: the sine unit's gate stays in and declines every call: the translation, timed the same way, for A / B).",
+   "documented_in": null,
+   "source": "comment at host/hl_math.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_MATH_SKIN",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_math.c",
+     "line": 382
+    }
+   ],
+   "default": "unset",
+   "values": "text (`0` named)",
+   "explanation": "(HL_MATH_SKIN=0: the skinning unit's gate stays in and declines every call, for A / B under HL_MATH_TIME) (HL_MATH_SINF=0: the sine unit's gate stays in and declines every call: the translation, timed the same way, for A / B).",
+   "comment": "(HL_MATH_SKIN=0: the skinning unit's gate stays in and declines every call, for A / B under HL_MATH_TIME) (HL_MATH_SINF=0: the sine unit's gate stays in and declines every call: the translation, timed the same way, for A / B).",
    "documented_in": null,
    "source": "comment at host/hl_math.c",
    "documented": true,
@@ -2708,7 +2729,7 @@
    "files": [
     {
      "path": "host/hl_math.c",
-     "line": 374
+     "line": 384
     }
    ],
    "default": "unset",
@@ -2729,7 +2750,7 @@
    "files": [
     {
      "path": "native/src/c/hl_math.cpp",
-     "line": 161
+     "line": 162
     }
    ],
    "default": "unset",
@@ -2750,7 +2771,7 @@
    "files": [
     {
      "path": "host/hl_math.c",
-     "line": 364
+     "line": 372
     }
    ],
    "default": "unset",
@@ -2771,12 +2792,12 @@
    "files": [
     {
      "path": "host/hl_math.c",
-     "line": 354
+     "line": 362
     }
    ],
    "default": "unset",
    "values": "text",
-   "explanation": "undocumented: host/hl_math.c:354 reads it as a text value: `chosen = getenv(\"HL_MATH_UNITS\");`. No comment in the source says what it changes.",
+   "explanation": "undocumented: host/hl_math.c:362 reads it as a text value: `chosen = getenv(\"HL_MATH_UNITS\");`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
