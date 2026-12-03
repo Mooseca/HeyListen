@@ -57,6 +57,7 @@ dead_flags.install()
 fastvec.install()   # (around the kit's hot_text, fpx_header and Lifter.emit_function: after the FP blocks)
 lift_fixes.install()
 nativefp.install()   # (ProjectReLink, pixl27) A64_NATIVE_FP, A64_FPX_EASY: around fpx_header, hot_text and emit_function, last
+local_regs.install_hot()   # (JOBS8) A64_HOT_LOCALS: after every pass that wraps hot_text
 
 
 def module_of(img, pc):
@@ -203,7 +204,9 @@ def main():
         print("locals: %d functions entered above their first block kept in the context" % local_regs.keep_entered_below(L))
         print("locals: %d functions that hold an address the text edits name kept in the context" % (
             local_regs.keep_mentioned(L, local_regs.mentioned_addresses())))
-        print("locals: %d hot functions kept in the context (FP blocks)" % local_regs.keep_hot(L))
+        _nh = local_regs.keep_hot(L)
+        print("locals: %d hot functions %s" % (_nh, "have general registers as locals (A64_HOT_LOCALS=1; the functions the edits name stay in the context)"
+                                               if local_regs.hot_locals() else "kept in the context (FP blocks)"))
         cold = local_regs.keep_not_ran(L)
         print("locals: every other function has them (A64_LOCAL_FUNCS=<file> lists the ones that may)" if cold is None else
               "locals: %d functions A64_LOCAL_FUNCS does not list kept in the context" % cold)

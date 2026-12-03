@@ -2,7 +2,7 @@
  "schema": 1,
  "generated_by": "engine/scripts/list_switches.py",
  "scope": "C, C++ and headers under engine/ (engine/tests and vendored trees other than a64-kit excluded) and the Python the builder, the lifter and the scripts run: getenv, std::getenv, _wgetenv, the code's own env helpers and table-driven reads, and os.environ.",
- "count": 1699,
+ "count": 1714,
  "switches": [
   {
    "name": "A64_",
@@ -244,6 +244,31 @@
    "use": null
   },
   {
+   "name": "A64_HOT_LOCALS",
+   "area": "build",
+   "group": "Lift (A64_*)",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "nx2/guest_locals.py",
+     "line": 88
+    },
+    {
+     "path": "nx2/guest_locals.py",
+     "line": 93
+    }
+   ],
+   "default": "0",
+   "values": "a whole number",
+   "explanation": "undocumented: nx2/guest_locals.py:88 reads it as a number: `v = os.environ.get(\"A64_HOT_LOCALS\", \"0\").strip().lower()`. No comment in the source says what it changes.",
+   "comment": null,
+   "documented_in": null,
+   "source": "undocumented",
+   "documented": false,
+   "set_via": "In the build's environment (the builder or the command line), before the build runs.",
+   "use": null
+  },
+  {
    "name": "A64_KEEP_FLAGS",
    "area": "build",
    "group": "Lift (A64_*)",
@@ -297,12 +322,12 @@
    "files": [
     {
      "path": "nx2/guest_locals.py",
-     "line": 95
+     "line": 113
     }
    ],
    "default": "",
    "values": "text",
-   "explanation": "undocumented: nx2/guest_locals.py:95 reads it as a text value: `v = os.environ.get(\"A64_LOCAL_FUNCS\", \"\").strip()`. No comment in the source says what it changes.",
+   "explanation": "undocumented: nx2/guest_locals.py:113 reads it as a text value: `v = os.environ.get(\"A64_LOCAL_FUNCS\", \"\").strip()`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -608,6 +633,27 @@
    "use": null
   },
   {
+   "name": "A64_VBYTES",
+   "area": "build",
+   "group": "Lift (A64_*)",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "nx2/guest_locals.py",
+     "line": 290
+    }
+   ],
+   "default": "unset",
+   "values": "text",
+   "explanation": "undocumented: nx2/guest_locals.py:290 reads it as a text value: `os.environ[\"A64_VBYTES\"] = os.environ[\"A64_VMOVES\"] = \"0\"`. No comment in the source says what it changes.",
+   "comment": null,
+   "documented_in": null,
+   "source": "undocumented",
+   "documented": false,
+   "set_via": "In the build's environment (the builder or the command line), before the build runs.",
+   "use": null
+  },
+  {
    "name": "A64_VECFP",
    "area": "build",
    "group": "Lift (A64_*)",
@@ -629,6 +675,27 @@
    "documented_in": null,
    "source": "comment at nx2/vecfp.py",
    "documented": true,
+   "set_via": "In the build's environment (the builder or the command line), before the build runs.",
+   "use": null
+  },
+  {
+   "name": "A64_VMOVES",
+   "area": "build",
+   "group": "Lift (A64_*)",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "nx2/guest_locals.py",
+     "line": 290
+    }
+   ],
+   "default": "unset",
+   "values": "text",
+   "explanation": "undocumented: nx2/guest_locals.py:290 reads it as a text value: `os.environ[\"A64_VBYTES\"] = os.environ[\"A64_VMOVES\"] = \"0\"`. No comment in the source says what it changes.",
+   "comment": null,
+   "documented_in": null,
+   "source": "undocumented",
+   "documented": false,
    "set_via": "In the build's environment (the builder or the command line), before the build runs.",
    "use": null
   },
@@ -1690,6 +1757,69 @@
    "use": null
   },
   {
+   "name": "HL_DRV_PROBE",
+   "area": "native",
+   "group": "Native engine diagnostics",
+   "audience": "diagnostic",
+   "files": [
+    {
+     "path": "host/hl_math.c",
+     "line": 4345
+    }
+   ],
+   "default": "unset",
+   "values": "text",
+   "explanation": "HL_DRV_PROBE=<file> (JOBS12, a measurement): the loop heads of the physics driver's queue runner 0x8037adc0 ---- A lift hook (HL_PROBE_HOOK on 0x8037adc0, ids from DRV_BASE) stamps each hit of the heads of its loops: id 0 the outer loop of the first queue, 1 the head that pops one controller and calls 0x804f5030 (one body), 2 to 5 the heads of its later loops; id 10 (0x803798c0, the per-entry clearing loop) once an entry. The records (the host clock in ns, the id, the thread) fill a ring from DRV_FROM_S seconds after the first hit until it is full, and are written to <file> at exit: tools read bodies a call, the stretch between hits, and the two graphs of a frame.",
+   "comment": "HL_DRV_PROBE=<file> (JOBS12, a measurement): the loop heads of the physics driver's queue runner 0x8037adc0 ---- A lift hook (HL_PROBE_HOOK on 0x8037adc0, ids from DRV_BASE) stamps each hit of the heads of its loops: id 0 the outer loop of the first queue, 1 the head that pops one controller and calls 0x804f5030 (one body), 2 to 5 the heads of its later loops; id 10 (0x803798c0, the per-entry clearing loop) once an entry. The records (the host clock in ns, the id, the thread) fill a ring from DRV_FROM_S seconds after the first hit until it is full, and are written to <file> at exit: tools read bodies a call, the stretch between hits, and the two graphs of a frame.",
+   "documented_in": null,
+   "source": "comment at host/hl_math.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_DRV_PROBE_FROM_S",
+   "area": "native",
+   "group": "Native engine diagnostics",
+   "audience": "diagnostic",
+   "files": [
+    {
+     "path": "host/hl_math.c",
+     "line": 4349
+    }
+   ],
+   "default": "unset",
+   "values": "text",
+   "explanation": "HL_DRV_PROBE_FROM_S=<s>: record from that many seconds after the first hit of a probe head (default 40); HL_DRV_PROBE_LEN_S=<s>: for that long, then write the file at once (default 25; a full ring writes it earlier).",
+   "comment": "HL_DRV_PROBE_FROM_S=<s>: record from that many seconds after the first hit of a probe head (default 40); HL_DRV_PROBE_LEN_S=<s>: for that long, then write the file at once (default 25; a full ring writes it earlier).",
+   "documented_in": null,
+   "source": "comment at host/hl_math.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_DRV_PROBE_LEN_S",
+   "area": "native",
+   "group": "Native engine diagnostics",
+   "audience": "diagnostic",
+   "files": [
+    {
+     "path": "host/hl_math.c",
+     "line": 4351
+    }
+   ],
+   "default": "unset",
+   "values": "text",
+   "explanation": "HL_DRV_PROBE_FROM_S=<s>: record from that many seconds after the first hit of a probe head (default 40); HL_DRV_PROBE_LEN_S=<s>: for that long, then write the file at once (default 25; a full ring writes it earlier).",
+   "comment": "HL_DRV_PROBE_FROM_S=<s>: record from that many seconds after the first hit of a probe head (default 40); HL_DRV_PROBE_LEN_S=<s>: for that long, then write the file at once (default 25; a full ring writes it earlier).",
+   "documented_in": null,
+   "source": "comment at host/hl_math.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
    "name": "HL_EXPO_GPU",
    "area": "native",
    "group": "Native engine",
@@ -2452,7 +2582,7 @@
    "files": [
     {
      "path": "host/hl_math.c",
-     "line": 343
+     "line": 359
     }
    ],
    "default": "unset",
@@ -2473,7 +2603,7 @@
    "files": [
     {
      "path": "host/hl_math.c",
-     "line": 359
+     "line": 375
     }
    ],
    "default": "unset",
@@ -2494,13 +2624,34 @@
    "files": [
     {
      "path": "host/hl_math.c",
-     "line": 343
+     "line": 359
     }
    ],
    "default": "unset",
    "values": "text",
    "explanation": "(The narrow-phase leaves of physics-loops.md section 12: HL_MATH_CHECK clean in kokiri-idle, castle-move and hyrule-walk on the PC 3050, 2026-11-17: 1.8 M support and 0.18 M relxf calls compared, no mismatch).",
    "comment": "(The narrow-phase leaves of physics-loops.md section 12: HL_MATH_CHECK clean in kokiri-idle, castle-move and hyrule-walk on the PC 3050, 2026-11-17: 1.8 M support and 0.18 M relxf calls compared, no mismatch).",
+   "documented_in": null,
+   "source": "comment at host/hl_math.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_MATH_COLLIDE1_PLAIN",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_math.c",
+     "line": 385
+    }
+   ],
+   "default": "unset",
+   "values": "text (`1`, `0` named)",
+   "explanation": "(HL_MATH_COLLIDE1_PLAIN=1: mode 1's loops take only the plain form, for A / B and the check) (HL_MATH_SKIN=0: the skinning unit's gate stays in and declines every call, for A / B under HL_MATH_TIME) (HL_MATH_SINF=0: the sine unit's gate stays in and declines every call: the translation, timed the same way, for A / B).",
+   "comment": "(HL_MATH_COLLIDE1_PLAIN=1: mode 1's loops take only the plain form, for A / B and the check) (HL_MATH_SKIN=0: the skinning unit's gate stays in and declines every call, for A / B under HL_MATH_TIME) (HL_MATH_SINF=0: the sine unit's gate stays in and declines every call: the translation, timed the same way, for A / B).",
    "documented_in": null,
    "source": "comment at host/hl_math.c",
    "documented": true,
@@ -2515,7 +2666,7 @@
    "files": [
     {
      "path": "host/hl_math.c",
-     "line": 363
+     "line": 379
     }
    ],
    "default": "unset",
@@ -2536,7 +2687,7 @@
    "files": [
     {
      "path": "host/hl_math.c",
-     "line": 346
+     "line": 362
     }
    ],
    "default": "off (unset)",
@@ -2557,7 +2708,7 @@
    "files": [
     {
      "path": "host/hl_math.c",
-     "line": 349
+     "line": 365
     }
    ],
    "default": "unset",
@@ -2578,7 +2729,7 @@
    "files": [
     {
      "path": "host/hl_math.c",
-     "line": 352
+     "line": 368
     }
    ],
    "default": "unset",
@@ -2599,13 +2750,55 @@
    "files": [
     {
      "path": "host/hl_math.c",
-     "line": 361
+     "line": 377
     }
    ],
    "default": "unset",
    "values": "text (`1`, `0` named)",
    "explanation": "HL_MATH_DEACT=1: sil answers the deactivation check 0x81830268 natively (exact, checked, but not cheaper than the translation on the laptop: off by default); 2: its named-scalar twin answers (PHYS-L3) HL_MATH_SWEPT_CAST=0: u3 leaves the swept cast (0x817d8c90) to the translation (native since PHYS-L2) HL_MATH_SHAPE_BOXES=0: u3 declines the shapes 0x81a011b0 and 0x818556f0 (native since PHYS-L) HL_MATH_BODY_SCALAR=1: u3's every operation tested one at a time (the exact path, the check's twin).",
    "comment": "HL_MATH_DEACT=1: sil answers the deactivation check 0x81830268 natively (exact, checked, but not cheaper than the translation on the laptop: off by default); 2: its named-scalar twin answers (PHYS-L3) HL_MATH_SWEPT_CAST=0: u3 leaves the swept cast (0x817d8c90) to the translation (native since PHYS-L2) HL_MATH_SHAPE_BOXES=0: u3 declines the shapes 0x81a011b0 and 0x818556f0 (native since PHYS-L) HL_MATH_BODY_SCALAR=1: u3's every operation tested one at a time (the exact path, the check's twin).",
+   "documented_in": null,
+   "source": "comment at host/hl_math.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_MATH_SINF",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_math.c",
+     "line": 381
+    }
+   ],
+   "default": "unset",
+   "values": "text (`1`, `0` named)",
+   "explanation": "(HL_MATH_COLLIDE1_PLAIN=1: mode 1's loops take only the plain form, for A / B and the check) (HL_MATH_SKIN=0: the skinning unit's gate stays in and declines every call, for A / B under HL_MATH_TIME) (HL_MATH_SINF=0: the sine unit's gate stays in and declines every call: the translation, timed the same way, for A / B).",
+   "comment": "(HL_MATH_COLLIDE1_PLAIN=1: mode 1's loops take only the plain form, for A / B and the check) (HL_MATH_SKIN=0: the skinning unit's gate stays in and declines every call, for A / B under HL_MATH_TIME) (HL_MATH_SINF=0: the sine unit's gate stays in and declines every call: the translation, timed the same way, for A / B).",
+   "documented_in": null,
+   "source": "comment at host/hl_math.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_MATH_SKIN",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_math.c",
+     "line": 383
+    }
+   ],
+   "default": "unset",
+   "values": "text (`1`, `0` named)",
+   "explanation": "(HL_MATH_COLLIDE1_PLAIN=1: mode 1's loops take only the plain form, for A / B and the check) (HL_MATH_SKIN=0: the skinning unit's gate stays in and declines every call, for A / B under HL_MATH_TIME) (HL_MATH_SINF=0: the sine unit's gate stays in and declines every call: the translation, timed the same way, for A / B).",
+   "comment": "(HL_MATH_COLLIDE1_PLAIN=1: mode 1's loops take only the plain form, for A / B and the check) (HL_MATH_SKIN=0: the skinning unit's gate stays in and declines every call, for A / B under HL_MATH_TIME) (HL_MATH_SINF=0: the sine unit's gate stays in and declines every call: the translation, timed the same way, for A / B).",
    "documented_in": null,
    "source": "comment at host/hl_math.c",
    "documented": true,
@@ -2620,7 +2813,7 @@
    "files": [
     {
      "path": "host/hl_math.c",
-     "line": 365
+     "line": 387
     }
    ],
    "default": "unset",
@@ -2641,7 +2834,7 @@
    "files": [
     {
      "path": "native/src/c/hl_math.cpp",
-     "line": 160
+     "line": 162
     }
    ],
    "default": "unset",
@@ -2662,13 +2855,13 @@
    "files": [
     {
      "path": "host/hl_math.c",
-     "line": 357
+     "line": 373
     }
    ],
    "default": "unset",
-   "values": "text (`1` named)",
-   "explanation": "The check is running the translated function on this thread: its gate says 0 ---- HL_MATH_TIME=1: what a unit's call costs, native or translated (a measurement, off by default) ---- Every unit's gate (or answer) is up; a call is timed whole (time stamp counter) from the gate's entry to its return: a unit answered natively counts in \"native\", a unit that is off (or a call it declined) runs the translated function under the gate and counts in \"translated\". Counts and mean ticks every 10 s with the other counters.",
-   "comment": "The check is running the translated function on this thread: its gate says 0 ---- HL_MATH_TIME=1: what a unit's call costs, native or translated (a measurement, off by default) ---- Every unit's gate (or answer) is up; a call is timed whole (time stamp counter) from the gate's entry to its return: a unit answered natively counts in \"native\", a unit that is off (or a call it declined) runs the translated function under the gate and counts in \"translated\". Counts and mean ticks every 10 s with the other counters.",
+   "values": "text",
+   "explanation": "(0: The sine's gate declines every call, for A / B under HL_MATH_TIME).",
+   "comment": "(0: The sine's gate declines every call, for A / B under HL_MATH_TIME).",
    "documented_in": null,
    "source": "comment at host/hl_math.c",
    "documented": true,
@@ -2683,12 +2876,12 @@
    "files": [
     {
      "path": "host/hl_math.c",
-     "line": 347
+     "line": 363
     }
    ],
    "default": "unset",
    "values": "text",
-   "explanation": "undocumented: host/hl_math.c:347 reads it as a text value: `chosen = getenv(\"HL_MATH_UNITS\");`. No comment in the source says what it changes.",
+   "explanation": "undocumented: host/hl_math.c:363 reads it as a text value: `chosen = getenv(\"HL_MATH_UNITS\");`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -4076,11 +4269,11 @@
    "files": [
     {
      "path": "host/hos_jobtrace.c",
-     "line": 243
+     "line": 277
     },
     {
      "path": "host/hos_jobtrace.c",
-     "line": 350
+     "line": 384
     }
    ],
    "default": "unset",
@@ -4101,7 +4294,7 @@
    "files": [
     {
      "path": "host/hos_jobtrace.c",
-     "line": 264
+     "line": 298
     }
    ],
    "default": "unset",
@@ -4122,7 +4315,7 @@
    "files": [
     {
      "path": "host/hos_jobtrace.c",
-     "line": 356
+     "line": 390
     }
    ],
    "default": "unset",
@@ -4143,7 +4336,7 @@
    "files": [
     {
      "path": "host/hos_jobtrace.c",
-     "line": 250
+     "line": 284
     }
    ],
    "default": "unset",
@@ -4164,7 +4357,7 @@
    "files": [
     {
      "path": "host/hos_jobtrace.c",
-     "line": 179
+     "line": 213
     }
    ],
    "default": "unset",
@@ -4215,6 +4408,48 @@
    "comment": "HL_STEP_SCAN=<s> (with HL_TRACE=1): which of the game's objects count frames and which count time ---- At <s> seconds every live block of 16 KB or less (512 MB at most) is copied; W seconds later (HL_STEP_SCAN_SECS, 5) each 32-bit word is compared with its copy. Over those W seconds P frames were presented: a word that went up by P (+-1) is a frame counter, one that went up by 60 W (+-3%) counts the game's time in 1/60 s; a float that went up by P, by 60 W or by W (+-3%) the same in floats.",
    "documented_in": null,
    "source": "comment at host/hl_trace.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_STORE_CHECK",
+   "area": "native",
+   "group": "Native engine diagnostics",
+   "audience": "diagnostic",
+   "files": [
+    {
+     "path": "host/hl_storelog.c",
+     "line": 250
+    }
+   ],
+   "default": "unset",
+   "values": "text (`1` named)",
+   "explanation": "HL_STORE_CHECK=1 (needs the check build): the physics driver's body update 0x804f5030(controller, owner) is run as translated, as always, but when the controller asks a driven update (flags +256 bit 7) and its target (three floats at +60) equals the owner's position (+0x8c, +0x9c, +0xac) bit for bit, the stores of the call are logged: (address, size, old, new). Afterwards every byte of the call whose last value is not its first (a net change) is classed by where it lies: the controller record, the owner record, the objects they point to (one more level), the call's own stack, the rest; and every store by whether it wrote the value that was there.",
+   "comment": "HL_STORE_CHECK=1 (needs the check build): the physics driver's body update 0x804f5030(controller, owner) is run as translated, as always, but when the controller asks a driven update (flags +256 bit 7) and its target (three floats at +60) equals the owner's position (+0x8c, +0x9c, +0xac) bit for bit, the stores of the call are logged: (address, size, old, new). Afterwards every byte of the call whose last value is not its first (a net change) is classed by where it lies: the controller record, the owner record, the objects they point to (one more level), the call's own stack, the rest; and every store by whether it wrote the value that was there.",
+   "documented_in": null,
+   "source": "comment at host/hl_storelog.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_STORE_CHECK_EVERY",
+   "area": "native",
+   "group": "Native engine diagnostics",
+   "audience": "diagnostic",
+   "files": [
+    {
+     "path": "host/hl_storelog.c",
+     "line": 252
+    }
+   ],
+   "default": "unset",
+   "values": "text",
+   "explanation": "The table is written to the game log every 10 s, cumulative. HL_STORE_CHECK_EVERY=<n>: log only one at-target call in n (default 1). Nothing the call writes is changed.",
+   "comment": "The table is written to the game log every 10 s, cumulative. HL_STORE_CHECK_EVERY=<n>: log only one at-target call in n (default 1). Nothing the call writes is changed.",
+   "documented_in": null,
+   "source": "comment at host/hl_storelog.c",
    "documented": true,
    "set_via": "In `hookshot_env.txt`, or in the environment.",
    "use": null
@@ -5190,12 +5425,12 @@
    "files": [
     {
      "path": "nx2/build.py",
-     "line": 1053
+     "line": 1056
     }
    ],
    "default": "off (unset)",
    "values": "on or off (0, false, off, no and empty are off)",
-   "explanation": "undocumented: nx2/build.py:1053 reads it as an on/off switch: `GATE = None if os.environ.get(\"HOOKSHOT_MEM_GATE\") == \"0\" else MemoryGate()`. No comment in the source says what it changes.",
+   "explanation": "undocumented: nx2/build.py:1056 reads it as an on/off switch: `GATE = None if os.environ.get(\"HOOKSHOT_MEM_GATE\") == \"0\" else MemoryGate()`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -5552,12 +5787,12 @@
    "files": [
     {
      "path": "nx2/build.py",
-     "line": 1132
+     "line": 1135
     }
    ],
    "default": "",
    "values": "text",
-   "explanation": "undocumented: nx2/build.py:1132 reads it as a text value: `sdl = os.environ.get(\"HOOKSHOT_SDL2\", \"\") # (libSDL2-2.0.so.0 beside it, when the AppImage brings one)`. No comment in the source says what it changes.",
+   "explanation": "undocumented: nx2/build.py:1135 reads it as a text value: `sdl = os.environ.get(\"HOOKSHOT_SDL2\", \"\") # (libSDL2-2.0.so.0 beside it, when the AppImage brings one)`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -5702,7 +5937,7 @@
    "files": [
     {
      "path": "nx2/build.py",
-     "line": 1055
+     "line": 1058
     },
     {
      "path": "nx2/make_game.py",
@@ -5711,7 +5946,7 @@
    ],
    "default": "unset",
    "values": "text",
-   "explanation": "undocumented: nx2/build.py:1055 reads it as a text value: `counted, expected, pending = os.environ.get(\"HOOKSHOT_TIMES\"), {}, []`. No comment in the source says what it changes.",
+   "explanation": "undocumented: nx2/build.py:1058 reads it as a text value: `counted, expected, pending = os.environ.get(\"HOOKSHOT_TIMES\"), {}, []`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -5826,7 +6061,7 @@
    "files": [
     {
      "path": "nx2/build.py",
-     "line": 924
+     "line": 927
     },
     {
      "path": "nx2/make_game.py",
@@ -5839,7 +6074,7 @@
    ],
    "default": "",
    "values": "text",
-   "explanation": "undocumented: nx2/build.py:924 reads it as a text value: `vk_prebuilt = os.environ.get(\"HOOKSHOT_VK_PREBUILT\", \"\")`. No comment in the source says what it changes.",
+   "explanation": "undocumented: nx2/build.py:927 reads it as a text value: `vk_prebuilt = os.environ.get(\"HOOKSHOT_VK_PREBUILT\", \"\")`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -7990,7 +8225,7 @@
    "files": [
     {
      "path": "host/hos_jobtrace.c",
-     "line": 367
+     "line": 401
     }
    ],
    "default": "unset",
@@ -8011,7 +8246,7 @@
    "files": [
     {
      "path": "host/hos_jobtrace.c",
-     "line": 103
+     "line": 137
     }
    ],
    "default": "unset",
@@ -8032,7 +8267,7 @@
    "files": [
     {
      "path": "host/hos_jobtrace.c",
-     "line": 103
+     "line": 137
     }
    ],
    "default": "unset",
@@ -8464,7 +8699,7 @@
    "files": [
     {
      "path": "host/mkw_glue.c",
-     "line": 1462
+     "line": 1476
     }
    ],
    "default": "off (unset)",
@@ -10262,7 +10497,7 @@
     },
     {
      "path": "host/mkw_glue.c",
-     "line": 1391
+     "line": 1405
     },
     {
      "path": "host/posix/prof.c",
@@ -10614,7 +10849,7 @@
    "files": [
     {
      "path": "host/mkw_glue.c",
-     "line": 1393
+     "line": 1407
     },
     {
      "path": "host/posix/prof.c",
@@ -10639,7 +10874,7 @@
    "files": [
     {
      "path": "host/mkw_glue.c",
-     "line": 1395
+     "line": 1409
     },
     {
      "path": "host/posix/prof.c",
@@ -10682,6 +10917,48 @@
    "use": null
   },
   {
+   "name": "HOS_SAMPLE_JOBS",
+   "area": "logging",
+   "group": "Profiling and timing",
+   "audience": "diagnostic",
+   "files": [
+    {
+     "path": "host/mkw_glue.c",
+     "line": 1307
+    }
+   ],
+   "default": "off (unset)",
+   "values": "on or off (0, false, off, no and empty are off); the description names `1`",
+   "explanation": "(JOBS7) HOS_SAMPLE_MS: the pause between two rounds (2); HOS_SAMPLE_ONLY=<text>: only threads whose name holds it; HOS_SAMPLE_JOBS=1: each line ends with the job the thread runs, \";#<function>:<object>\".",
+   "comment": "(JOBS7) HOS_SAMPLE_MS: the pause between two rounds (2); HOS_SAMPLE_ONLY=<text>: only threads whose name holds it; HOS_SAMPLE_JOBS=1: each line ends with the job the thread runs, \";#<function>:<object>\".",
+   "documented_in": null,
+   "source": "comment at host/mkw_glue.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HOS_SAMPLE_MS",
+   "area": "logging",
+   "group": "Profiling and timing",
+   "audience": "diagnostic",
+   "files": [
+    {
+     "path": "host/mkw_glue.c",
+     "line": 1305
+    }
+   ],
+   "default": "unset",
+   "values": "text (`1` named)",
+   "explanation": "(JOBS7) HOS_SAMPLE_MS: the pause between two rounds (2); HOS_SAMPLE_ONLY=<text>: only threads whose name holds it; HOS_SAMPLE_JOBS=1: each line ends with the job the thread runs, \";#<function>:<object>\".",
+   "comment": "(JOBS7) HOS_SAMPLE_MS: the pause between two rounds (2); HOS_SAMPLE_ONLY=<text>: only threads whose name holds it; HOS_SAMPLE_JOBS=1: each line ends with the job the thread runs, \";#<function>:<object>\".",
+   "documented_in": null,
+   "source": "comment at host/mkw_glue.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
    "name": "HOS_SAMPLE_NS",
    "area": "logging",
    "group": "Profiling and timing",
@@ -10689,13 +10966,34 @@
    "files": [
     {
      "path": "host/mkw_glue.c",
-     "line": 1380
+     "line": 1388
     }
    ],
    "default": "off (unset)",
    "values": "on or off (0, false, off, no and empty are off); the description names `1`",
    "explanation": "(TICK-039) HOS_SAMPLE_NS=1: the instant of this thread's sample in ns (hos_now_ns, the clock of HOS_JOBTRACE) as a last \";@<ns>\" frame, to match a sample to a trace's 50-200 us segments (the line's ms is 1 ms coarse).",
    "comment": "(TICK-039) HOS_SAMPLE_NS=1: the instant of this thread's sample in ns (hos_now_ns, the clock of HOS_JOBTRACE) as a last \";@<ns>\" frame, to match a sample to a trace's 50-200 us segments (the line's ms is 1 ms coarse).",
+   "documented_in": null,
+   "source": "comment at host/mkw_glue.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HOS_SAMPLE_ONLY",
+   "area": "logging",
+   "group": "Profiling and timing",
+   "audience": "diagnostic",
+   "files": [
+    {
+     "path": "host/mkw_glue.c",
+     "line": 1305
+    }
+   ],
+   "default": "unset",
+   "values": "text (`1` named)",
+   "explanation": "(JOBS7) HOS_SAMPLE_MS: the pause between two rounds (2); HOS_SAMPLE_ONLY=<text>: only threads whose name holds it; HOS_SAMPLE_JOBS=1: each line ends with the job the thread runs, \";#<function>:<object>\".",
+   "comment": "(JOBS7) HOS_SAMPLE_MS: the pause between two rounds (2); HOS_SAMPLE_ONLY=<text>: only threads whose name holds it; HOS_SAMPLE_JOBS=1: each line ends with the job the thread runs, \";#<function>:<object>\".",
    "documented_in": null,
    "source": "comment at host/mkw_glue.c",
    "documented": true,
@@ -11263,7 +11561,7 @@
    "files": [
     {
      "path": "host/mkw_glue.c",
-     "line": 1389
+     "line": 1403
     },
     {
      "path": "host/posix/prof.c",
@@ -11838,7 +12136,7 @@
    "files": [
     {
      "path": "host/mkw_glue.c",
-     "line": 1397
+     "line": 1411
     },
     {
      "path": "host/posix/prof.c",
@@ -11926,7 +12224,7 @@
    "files": [
     {
      "path": "host/mkw_glue.c",
-     "line": 1399
+     "line": 1413
     }
    ],
    "default": "off (unset)",
@@ -14380,12 +14678,12 @@
    "files": [
     {
      "path": "nx2/build.py",
-     "line": 825
+     "line": 828
     }
    ],
    "default": "100000",
    "values": "a whole number",
-   "explanation": "undocumented: nx2/build.py:825 reads it as a number: `_cap = \"-capture-tracking-max-uses-to-explore=\" + os.environ.get(\"RX_HOT_CAPTURE\", \"100000\").strip()`. No comment in the source says what it changes.",
+   "explanation": "undocumented: nx2/build.py:828 reads it as a number: `_cap = \"-capture-tracking-max-uses-to-explore=\" + os.environ.get(\"RX_HOT_CAPTURE\", \"100000\").strip()`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -14401,12 +14699,12 @@
    "files": [
     {
      "path": "nx2/build.py",
-     "line": 820
+     "line": 823
     }
    ],
    "default": "",
    "values": "text",
-   "explanation": "undocumented: nx2/build.py:820 reads it as a text value: `hot_fl = hot_fl + os.environ.get(\"RX_HOT_FLAGS\", \"\").split()`. No comment in the source says what it changes.",
+   "explanation": "undocumented: nx2/build.py:823 reads it as a text value: `hot_fl = hot_fl + os.environ.get(\"RX_HOT_FLAGS\", \"\").split()`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -14422,12 +14720,12 @@
    "files": [
     {
      "path": "nx2/build.py",
-     "line": 817
+     "line": 820
     }
    ],
    "default": "O2",
    "values": "text (`1` named)",
-   "explanation": "undocumented: nx2/build.py:817 reads it as a text value: `hot_fl = [(\"-\" + os.environ.get(\"RX_HOT_OPT\", \"O2\")) if f == \"-\" + a.opt else f for f in fl]`. No comment in the source says what it changes.",
+   "explanation": "undocumented: nx2/build.py:820 reads it as a text value: `hot_fl = [(\"-\" + os.environ.get(\"RX_HOT_OPT\", \"O2\")) if f == \"-\" + a.opt else f for f in fl]`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -14765,7 +15063,7 @@
    "files": [
     {
      "path": "nx2/build.py",
-     "line": 563
+     "line": 566
     },
     {
      "path": "nx2/make_game.py",
@@ -14794,9 +15092,9 @@
     }
    ],
    "default": "off (unset)",
-   "values": "on or off (0, false, off, no and empty are off)",
+   "values": "on or off (0, false, off, no and empty are off); the description names `1`",
    "explanation": "The lifted game's stores mark only pages the GPU can read (a bit per page, `host/mark_bitmap.c`, `nx2/rtgen.py`; Longshot 35a4a9fc, #1617). Off by default: measured on the main PC (Ryzen 7 7800X3D, RTX 5070, castle-move, 3 interleaved rounds against the same build without it) 87.0 -> 85.9 fps, inside the runs' spread either way and the 1% lows a little lower, because our mark grouping already removed the cost (Longshot's +11% was on an ungrouped build). Unset or `0` (also `off`, `false`, `no`): every lifted store marks its page, and none of the bitmap is built; the host's own writes mark every page either way.",
-   "comment": "Off by default (RX_MARK_BITMAP=1 turns it on): measured on the main PC # (Ryzen 7 7800X3D, RTX 5070, castle-move, 3 interleaved rounds against the same build without it) 87.0 -> 85.9 fps, # within the runs' spread either way, and the 1% lows a little lower: our mark grouping (A64_MARK_STACK/FRAME, # group_marks: 155k shared marks for 689k stores) already removed the cost Longshot measured on an ungrouped build # (a 5600X: 40.4 -> 46.1 fps). With it off the bitmap is not built either: no 16 MB table, and map_add sets no bits MARK_BITMAP = [\"-DA64_MARK_BITMAP\"] if os.environ.get(\"RX_MARK_BITMAP\", \"\").strip().lower() in (\"1\", \"on\", \"true\", \"yes\") else [] # (hookshot) the host CPU the lifted game and the runtime are built for: x86-64-v3 (AVX2, FMA, BMI1/2, LZCNT, # MOVBE; Haswell and Zen 1 on).",
+   "comment": "Off by default (RX_MARK_BITMAP=1 turns it on): measured on the main PC # (Ryzen 7 7800X3D, RTX 5070, castle-move, 3 interleaved rounds against the same build without it) 87.0 -> 85.9 fps, # within the runs' spread either way, and the 1% lows a little lower: our mark grouping (A64_MARK_STACK/FRAME, # group_marks: 155k shared marks for 689k stores) already removed the cost Longshot measured on an ungrouped build # (a 5600X: 40.4 -> 46.1 fps). With it off the bitmap is not built either: no 16 MB table, and map_add sets no bits MARK_BITMAP = [\"-DA64_MARK_BITMAP\"] if os.environ.get(\"RX_MARK_BITMAP\", \"\").strip().lower() in (\"1\", \"on\", \"true\", \"yes\") else [] # (JOBS13) RX_STORE_LOG=1: a CHECK build whose store helpers log (address, size, old, new) while a host flag is set # (nx2/rtgen.py A64_STORE_LOG, host/hl_storelog.c).",
    "documented_in": "development.md",
    "source": "development.md",
    "documented": true,
@@ -16622,11 +16920,11 @@
    "files": [
     {
      "path": "nx2/build.py",
-     "line": 951
+     "line": 954
     },
     {
      "path": "nx2/build.py",
-     "line": 1144
+     "line": 1147
     }
    ],
    "default": "off (unset)",
@@ -17111,6 +17409,31 @@
    "source": "comment at gpu/render/rx_core.cpp",
    "documented": true,
    "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "RX_STORE_LOG",
+   "area": "build",
+   "group": "Build behaviour and paths",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "nx2/build.py",
+     "line": 556
+    },
+    {
+     "path": "nx2/hl_gates.py",
+     "line": 580
+    }
+   ],
+   "default": "off (unset)",
+   "values": "on or off (0, false, off, no and empty are off); the description names `1`",
+   "explanation": "With it off the bitmap is not built either: no 16 MB table, and map_add sets no bits MARK_BITMAP = [\"-DA64_MARK_BITMAP\"] if os.environ.get(\"RX_MARK_BITMAP\", \"\").strip().lower() in (\"1\", \"on\", \"true\", \"yes\") else [] # (JOBS13) RX_STORE_LOG=1: a CHECK build whose store helpers log (address, size, old, new) while a host flag is set # (nx2/rtgen.py A64_STORE_LOG, host/hl_storelog.c). Off: the helpers and the lifted text are what they were. STORE_LOG = [\"-DA64_STORE_LOG\"] if os.environ.get(\"RX_STORE_LOG\", \"\").strip().lower() in (\"1\", \"on\", \"true\", \"yes\") else [] # (hookshot) the host CPU the lifted game and the runtime are built for: x86-64-v3 (AVX2, FMA, BMI1/2, LZCNT, # MOVBE; Haswell and Zen 1 on).",
+   "comment": "With it off the bitmap is not built either: no 16 MB table, and map_add sets no bits MARK_BITMAP = [\"-DA64_MARK_BITMAP\"] if os.environ.get(\"RX_MARK_BITMAP\", \"\").strip().lower() in (\"1\", \"on\", \"true\", \"yes\") else [] # (JOBS13) RX_STORE_LOG=1: a CHECK build whose store helpers log (address, size, old, new) while a host flag is set # (nx2/rtgen.py A64_STORE_LOG, host/hl_storelog.c). Off: the helpers and the lifted text are what they were. STORE_LOG = [\"-DA64_STORE_LOG\"] if os.environ.get(\"RX_STORE_LOG\", \"\").strip().lower() in (\"1\", \"on\", \"true\", \"yes\") else [] # (hookshot) the host CPU the lifted game and the runtime are built for: x86-64-v3 (AVX2, FMA, BMI1/2, LZCNT, # MOVBE; Haswell and Zen 1 on).",
+   "documented_in": null,
+   "source": "comment at nx2/build.py",
+   "documented": true,
+   "set_via": "In the build's environment (the builder or the command line), before the build runs.",
    "use": null
   },
   {
@@ -29133,15 +29456,15 @@
    "files": [
     {
      "path": "nx2/build.py",
-     "line": 771
+     "line": 774
     },
     {
      "path": "nx2/build.py",
-     "line": 808
+     "line": 811
     },
     {
      "path": "nx2/build.py",
-     "line": 1039
+     "line": 1042
     }
    ],
    "default": "off (unset)",

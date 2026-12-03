@@ -225,6 +225,14 @@ typedef struct {
 } hl_math_capsule;
 int hl_math_cloth_capsule(const hl_math_capsule *c);
 int hl_math_capsule_ends(const void *record20, const void *transform20, int fz, float *a, float *b);
+/* the guest's single-precision sine (hl/math/Sinf.h) from the 232-byte table at its sign table: 0 declined, 1 *out is the
+   answer, 2 the guest returns its argument unchanged; inexact: the narrowing lost a bit */
+int hl_math_sinf(const void *table, float y, float *out, int *inexact);
+/* the candidate box 0x81b507e0 makes (hl/math/Capsule.h capsule_box): the record's float4s at +0x20 .. +0x50, the transform's at
+   +0x20 and +0x30, the 16-byte start vector, the transform's radius and the margin; lo and hi (float4 each) written; 1, or
+   0: declined, nothing written */
+int hl_math_capsule_box(const void *record20, const void *transform20, const void *start, float radius, float margin, int fz,
+                        float *lo, float *hi);
 /* one over the capsule's squared length as the guest's helper 0x81b50724 makes it from the end points a and b (1, or 0:
    declined) */
 int hl_math_capsule_frame(const float *a, const float *b, int fz, float *inv_l2);
@@ -244,8 +252,11 @@ typedef struct {
     float a[4], b[4], radius, inv_l2;
     const void *t310, *t2b0, *t2a0, *t270, *t260, *t300, *t290, *t280, *t250, *t240;
     int segments, fz;
+    int plain;   /* 1: only the plain form (every operation NaN-carrying), for A / B */
     uint32_t flags;
     int32_t pushed, changed;
+    int fast;    /* out: the clean-operation form answered */
+    uint32_t fast_why, fast_word;   /* out: when it did not, why (hl/math/Collide1.h) and the odd fourth-lane word */
 } hl_math_collide1;
 int hl_math_collide1_apply(hl_math_collide1 *c);
 /* the particles the last answered call changed (indices; n of them), valid until the next call on this thread */
@@ -268,6 +279,11 @@ typedef struct {
     const void *global;
 } hl_math_bone;
 int hl_math_bone_deform(const hl_math_bone *b, const hl_math_exact *ex);
+
+/* the skinning matrix kernel 0x81cdff40 (hl/math/Skin.h): count matrices of 64 bytes at in, each times the palette matrix its 16-bit
+   index names, then times the post matrix, into out (which may be in itself). Returns 0 done, 1 the buffers overlap otherwise,
+   2 a value outside the rules; nothing is written for 1 and 2. */
+int hl_math_skin(int32_t count, const void *index, const void *in, const void *palette, const void *post, void *out, int fz);
 
 /* The calling thread's reason the last declining kernel gave up (hl::math::Why: 0 none; see hl/math/Exact.h), cleared
    by the call; values gets the operation's operands and result (bits). */
