@@ -269,6 +269,7 @@ static Unit units[UNITS] = {
 /* ---- switches ---- */
 static int mode = HL_MATH_DEFAULT, check = 0, log_on = 0;
 static int probe_cloth;
+static int col1_plain;   /* (HL_MATH_COLLIDE1_PLAIN=1: mode 1's loops take only the plain form, for A / B and the check) */
 static int skin_off;   /* (HL_MATH_SKIN=0: the skinning unit's gate stays in and declines every call, for A / B under HL_MATH_TIME) */
 static int sinf_off;   /* (HL_MATH_SINF=0: the sine unit's gate stays in and declines every call: the translation, timed the same way, for A / B) */
 static int probe_solver;
@@ -381,6 +382,8 @@ __attribute__((constructor)) static void hl_math_switches(void) {
         sinf_off = sf && atoi(sf) == 0;
         const char *sk = getenv("HL_MATH_SKIN");   /* (0: the skinning kernel's gate declines every call, for A / B under HL_MATH_TIME) */
         skin_off = sk && atoi(sk) == 0;
+        const char *cp1 = getenv("HL_MATH_COLLIDE1_PLAIN");
+        col1_plain = cp1 && atoi(cp1) != 0;
         const char *sw = getenv("HL_MATH_SWEPT_CAST");   /* (0: the swept cast stays with the translation) */
         swept_cast = !(sw && atoi(sw) == 0);
         hl_math_set_body_scalar(body_scalar);
@@ -3650,7 +3653,8 @@ static void col_time_report(void) {
    The arrays and the list are then freed. The driver finds the candidates and runs the loops FIRST on the particles in
    place (their old values kept: a value outside the rules puts them back and the translation runs, nothing else written),
    then does the guest's allocations, copies and frees from the guest's frame in the guest's order. */
-static volatile LONG64 col1_n[4];       /* (calls with candidates, candidates, pushes, calls with a push) */
+static volatile LONG64 col1_why[6];     /* (calls by the reason the clean-operation form was not taken: [0] taken, [1..5] as hl/math/Collide1.h) */
+static volatile LONG64 col1_n[5];       /* (calls with candidates, candidates, pushes, calls with a push, calls the clean-operation form answered) */
 static volatile LONG64 col1_decl[6];   /* [byte, inputs, value, degenerate, ends, check-uncompared] */
 static _Thread_local struct {
     uint8_t *before, *after;
@@ -3762,7 +3766,8 @@ static int col1_native(Ctx *c, int chk) {
                               .t250 = GP(G64(Dd + 0x250)),
                               .t240 = GP(G64(Dd + 0x240)),
                               .segments = G32(Dd + 0x298) != 0,
-                              .fz = fz};
+                              .fz = fz,
+                              .plain = col1_plain};
         memcpy(&k.margin_scale, GP(sim + 0x270), 4);
         memcpy(&k.radius, GP(T + 0x50), 4);
         memcpy(k.a, ea, 16);
@@ -3793,6 +3798,12 @@ static int col1_native(Ctx *c, int chk) {
             InterlockedAdd64(&col1_n[1], n);
             InterlockedAdd64(&col1_n[2], k.pushed);
             if (k.pushed) InterlockedIncrement64(&col1_n[3]);
+            if (k.fast) InterlockedIncrement64(&col1_n[4]);
+            InterlockedIncrement64(&col1_why[k.fast_why < 6 ? k.fast_why : 5]);
+            if (k.fast_why == 2 || k.fast_why == 3) {
+                static volatile LONG odd_logged;
+                if (InterlockedIncrement(&odd_logged) <= 12) hos_log("hl math: collide1: clean form not taken, reason %u, fourth lane word %08x", k.fast_why, k.fast_word);
+            }
         }
         if (chk) {
             memcpy(col1_chk.after, GP(P), col1_chk.len);
@@ -3946,8 +3957,9 @@ static void col1_report(void) {
                 (long long)col1_decl[0], (long long)col1_decl[4], (long long)col1_decl[2], (long long)col1_decl[3],
                 (long long)col1_decl[5]);
     if (col1_n[0])
-        hos_log("hl math: collide1: %lld calls with candidates, %.1f candidates a call, %lld pushes, %lld calls with a push",
-                (long long)col1_n[0], (double)col1_n[1] / col1_n[0], (long long)col1_n[2], (long long)col1_n[3]);
+        hos_log("hl math: collide1: %lld calls with candidates, %.1f candidates a call, %lld pushes, %lld calls with a push, %lld answered by the clean-operation form (not taken: call values %lld, candidate fourth lane %lld, other fourth lane %lld, loop values %lld, degenerate %lld)",
+                (long long)col1_n[0], (double)col1_n[1] / col1_n[0], (long long)col1_n[2], (long long)col1_n[3], (long long)col1_n[4],
+                (long long)col1_why[1], (long long)col1_why[2], (long long)col1_why[3], (long long)col1_why[4], (long long)col1_why[5]);
 }
 static int col_go(Unit *u, Ctx *c) {
     if (!u->native_on && !u->check_on) return 0;

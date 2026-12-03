@@ -2608,3 +2608,54 @@ upper halves of d8 .. d15 and the inexact flag. `HL_MATH_SKIN=0` makes the gate 
 **What it declines** (4.9 % of the calls, 16,400 a run of 335,000, at about 10,000 ticks each: the attempt then the translation): the first values the diagnostic names are a rotation whose row 0 holds a result near 1e-15 (a cosine that did not come out as zero); its products with the palette's small entries fall below the smallest normal number, which the kernel does not take (the translation flushes them to zero under FZ and raises UFC, on its slow path, hence the 10,000). **Tried and not kept, measured**: the flush done natively on the SIMD form (build jb10c: every call exact on 873,507 replayed calls of the four scenes, 0 declined, 0 mismatches, 0 FPSR differences with UFC) costs **10,170 ticks a call** (1,104 a matrix: a micro-benchmark gives 247 ns a matrix against 33 ns for the form without the flush, the selects and flags of every operation), and the same rule as scalar code is no cheaper than the translation (346 ns a matrix on the tiny calls): so the unit declines those calls as the committed form does; the 5 % of calls cost what they cost translated. Taking them natively and cheaply would need the flush to be decided once per block (declare the tiny operands, not each result), a different kernel.
 
 Native by default (`validated = 1`): exact on 0.81 M compared calls and 0.51 of the translation's ticks.
+
+## 40. Collide mode 1's push loops on the clean operations (unit `collide1`, stream JOBS11)
+
+Section 37's two push loops (the edge family and the segment family) ran every operation as a plain `Block` operation that carries NaN
+lanes. They now run, first, on the **clean operations** of section 26 (`addc`, `subc`, `mulc`, and a new `rsqrtsc` in `hl/math/Vec.h`
+for the reciprocal square root step), the plain form staying as the exact fallback (`collide1_apply`, `Collide1.cpp`: `fast_apply`
+first, then the plain form when it is not taken; `HL_MATH_COLLIDE1_PLAIN=1` takes only the plain form, for A / B).
+
+**40.1 What the fourth lane is (measured, and a correction).** The particle's fourth lane is **not** always a quiet NaN: on the four
+scenes it is the number 1.0 for most particles (in Kokiri village every candidate of a 60-second run: word `3f800000`) and a quiet NaN for
+a few. Section 37's wording ("the particles' NaN fourth lane") was true of some particles only. The plain form's lane masks were
+chosen so that both kinds are right. The clean form takes the candidate by its fourth lane's class, one candidate at a time:
+
+* **W (live)**: the candidate's and its neighbours' fourth lanes are finite. Every operation is tested on all four lanes where the plain
+  form tests four (the guest computes the fourth lane for real, and in the segment family it changes with each push), on lanes 0 to 2 elsewhere,
+  with the same masks as the plain form's; the operands are checked clean once when they come in (`chk`: finite, not subnormal under FZ).
+  The dot product's second compare lane (the guest's FCMGT on lanes 0 and 1) holds a finite value: it is tested like the first, and no
+  invalid-operation flag is raised.
+* **N (NaN)**: the candidate's fourth lane is a quiet NaN, whatever its payload and sign, and its neighbours' are not signalling NaNs
+  (finite, infinite or quiet). Every operation on that lane returns the candidate's own NaN: Arm gives the first operand's NaN when it
+  is quiet (and nothing is raised by a quiet NaN), and the candidate's value is the first operand of every operation that makes its new
+  value (`u = P[a] - p`, `X = p + ...`, `X - C`, `p - ...`), so the lane is the candidate's own word after any number of pushes, bit for
+  bit. The lane is therefore not computed at all (the lane mask of its operations drops it, the capsule's closest point keeps its four lanes tested: they
+  are finite numbers the guest rounds like the others), and the edge family's second compare lane, which holds that NaN, raises the
+  invalid-operation flag at every push (as the plain form's lane test did).
+* Any other mix (a NaN or an infinity among the neighbours of a live candidate: its lane would take the neighbour's payload in the segment family;
+  a signalling NaN anywhere, which the guest would raise the invalid-operation flag for; an infinite lane) ends the attempt, the particles are put
+  back and the plain form runs, which then decides as before. The same for any value a clean operation gives up on. A call's candidate loop is
+  also cheaper: the undo log keeps one entry a candidate and family instead of one a push, and the changed list is made with a bit set.
+
+**40.2 Proof.** (a) The committed test (`math_test.cpp`, `cloth_collide1_clean_form`, no local file): 9,000 random calls whose fourth lanes
+take every class (quiet NaNs of other payloads and signs, signalling NaNs, finite numbers, infinities), whose other lanes, weights, radius
+and capsule fourth lanes now and then hold a special value, in both FZ modes: **the clean form and the plain form answer the same cases with
+the same bytes, FPSR bits, push counts and changed lists (0 differences; clean form answered 2,876 calls, 11,837 pushes, by the kind of fourth
+lanes 755 / 770 / 760 quiet-NaN calls and 261 / 219 / 106 live ones); a quiet NaN's word is unchanged, payload and sign included**. The plain form is the one the replay check validated
+against the guest's instruction stream (section 37) and the existing `cloth_collide1` scalar twin still passes. (b) The replay check
+(`HL_MATH_CHECK=1 HL_MATH_UNITS=collide1`, build jb11c: the native pass first on the entry state, the particles put back, the translation
+run, particles, FPSR and the allocator compared), the four scenes with their saves, maps confirmed, draws a frame those of play (2,300 / 3,700 / 1,630 /
+1,590): Market (`market-spin`, `market-mid`: Market_Child) **121,889** calls compared, Kakariko (`castle-move`, `kakariko-village`: KakarikoVillage_Child)
+**207,642**, Kokiri village (`kokiri-idle`, `kokiri-village`: KokiriForest_Child) **331,107**, Hyrule Field (`hyrule-walk`, `hyrule-field`: HyruleField_Child)
+**308,964**: **0 mismatches, 0 FPSR differences, nothing declined**; the clean form answered 121,859 / 207,630 / 331,089 / 308,960 of them (the rest: a
+live candidate with a NaN neighbour, 30 / 12 / 18 / 4, taken by the plain form).
+
+**40.3 Cost** (HL_MATH_TIME=1, Market, build jb11c, three runs a side interleaved A B A B A B on one slot lease, 2,227 to 2,338 draws a frame: play; A
+`HL_MATH_COLLIDE1_PLAIN=1`, B the default): a mode 1 call **9,611 / 9,807 / 9,769 -> 6,433 / 6,402 / 6,505 ticks (medians 9,769 -> 6,433: 0.66, lower in every pair)**;
+the driver's loops part **7,959 / 8,146 / 8,030 -> 4,794 / 4,770 / 4,874 (0.60)**; the other parts did not move (candidate scan about 200, end points 327,
+set-up 81, candidate box 375, key 38, map look-up and argument block 90, guest allocations and frees 395 ticks, 36.2 candidates a call). Where the 8,000 went (measured in a standalone
+loop on warm data, the same sources): the undo log (a vector push a push) is under 3 % of the plain loops; the guest's allocations are the driver's own 395 ticks, outside
+the loops; the rest is the per-sample arithmetic, a dependent chain of about twenty block operations each with its NaN, subnormal and finite tests: on the clean operations the standalone loop
+costs 0.48 of the plain form's ticks, in the game 0.60 of the loops (the data is cold there). About 232,000 such calls a Market run: 3,300 ticks saved each, about 0.77 G ticks a run.
+**Native by default** (the clean form is the default path; `HL_MATH_COLLIDE1_PLAIN=1` gives the plain form back).
