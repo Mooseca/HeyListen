@@ -10,7 +10,7 @@ python -I engine/scripts/list_switches.py
 
 and commit both files. A test (`engine/tests/test_switches_documented.py`) fails when a switch read in the source is missing here or the data file is out of date.
 
-1707 switches: 56 players may be told to use, 419 diagnostic, 1232 developer-only; 1482 have a real explanation and 225 are marked `undocumented`.
+1710 switches: 56 players may be told to use, 422 diagnostic, 1232 developer-only; 1485 have a real explanation and 225 are marked `undocumented`.
 
 ## How to set a switch
 
@@ -69,7 +69,7 @@ The entries below say what each one does, its values and default, and when it is
 | [Memory and textures](#memory-and-textures) | 249 | 10 | 0 | 239 |
 | [Audio](#audio) | 15 | 5 | 10 | 0 |
 | [Input and controllers](#input-and-controllers) | 14 | 1 | 13 | 0 |
-| [Native engine (`HL_*`)](#native-engine-hl_) | 170 | 1 | 47 | 122 |
+| [Native engine (`HL_*`)](#native-engine-hl_) | 173 | 1 | 50 | 122 |
 | [Host and OS (`HOS_*` and the system's variables)](#host-and-os-hos_-and-the-systems-variables) | 146 | 10 | 0 | 136 |
 | [Telemetry and crash reports](#telemetry-and-crash-reports) | 12 | 0 | 12 | 0 |
 | [Diagnostics and logging](#diagnostics-and-logging) | 323 | 0 | 323 | 0 |
@@ -9639,7 +9639,7 @@ HOS_INPUT_SCRIPT_ONLY=1 (test runs): the player's keyboard, mouse and pads are n
 
 ## Native engine (`HL_*`)
 
-170 switches of the native engine (`HL_*`).
+173 switches of the native engine (`HL_*`).
 
 ### Main loop
 
@@ -9928,6 +9928,36 @@ HL_DISPATCH_ALL=0: only the worker message path is native, as before. HL_DISPATC
 **When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
 
 **Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_jobs.c:156`.
+
+#### `HL_DRV_PROBE` - diagnostic
+
+HL_DRV_PROBE=<file> (JOBS12, a measurement): the loop heads of the physics driver's queue runner 0x8037adc0 ---- A lift hook (HL_PROBE_HOOK on 0x8037adc0, ids from DRV_BASE) stamps each hit of the heads of its loops: id 0 the outer loop of the first queue, 1 the head that pops one controller and calls 0x804f5030 (one body), 2 to 5 the heads of its later loops; id 10 (0x803798c0, the per-entry clearing loop) once an entry. The records (the host clock in ns, the id, the thread) fill a ring from DRV_FROM_S seconds after the first hit until it is full, and are written to <file> at exit: tools read bodies a call, the stretch between hits, and the two graphs of a frame.
+
+**Values:** text. **Default:** unset.
+
+**When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_math.c:4345`.
+
+#### `HL_DRV_PROBE_FROM_S` - diagnostic
+
+HL_DRV_PROBE_FROM_S=<s>: record from that many seconds after the first hit of a probe head (default 40); HL_DRV_PROBE_LEN_S=<s>: for that long, then write the file at once (default 25; a full ring writes it earlier).
+
+**Values:** text. **Default:** unset.
+
+**When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_math.c:4349`.
+
+#### `HL_DRV_PROBE_LEN_S` - diagnostic
+
+HL_DRV_PROBE_FROM_S=<s>: record from that many seconds after the first hit of a probe head (default 40); HL_DRV_PROBE_LEN_S=<s>: for that long, then write the file at once (default 25; a full ring writes it earlier).
+
+**Values:** text. **Default:** unset.
+
+**When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_math.c:4351`.
 
 #### `HL_EXPO_LOG` - diagnostic
 

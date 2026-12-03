@@ -4296,8 +4296,65 @@ static volatile LONG64 ph_calls[3][PROBE_HEADS], ph_iters[3][PROBE_HEADS], ph_ne
 static _Thread_local LONG64 ph_call, ph_seen[PROBE_HEADS];
 static _Thread_local int ph_mode;
 static void ps_hit(unsigned i);
+/* ---- HL_DRV_PROBE=<file> (JOBS12, a measurement): the loop heads of the physics driver's queue runner 0x8037adc0 ----
+   A lift hook (HL_PROBE_HOOK on 0x8037adc0, ids from DRV_BASE) stamps each hit of the heads of its loops: id 0 the outer loop
+   of the first queue, 1 the head that pops one controller and calls 0x804f5030 (one body), 2 to 5 the heads of its later loops; id 10 (0x803798c0, the per-entry clearing loop) once an entry.
+   The records (the host clock in ns, the id, the thread) fill a ring from DRV_FROM_S seconds after the first hit until it is
+   full, and are written to <file> at exit: tools read bodies a call, the stretch between hits, and the two graphs of a frame.
+   Nothing is changed in what the game computes. */
+enum { DRV_BASE = 1400, DRV_RING = 1 << 21 };
+typedef struct { int64_t t; uint32_t id, th; uint64_t a, b, d, e, f, g; } drv_rec;
+static drv_rec *drv_ring;
+static const char *drv_path;
+static volatile LONG drv_n;
+static volatile LONG64 drv_t0;
+static int64_t drv_from_ns;
+static void drv_dump(void);
+static volatile LONG drv_closed;
+static int64_t drv_len_ns;
+static void drv_hit(Ctx *A64_NOESC c, unsigned i) {
+    if (!drv_ring || drv_closed) return;
+    const int64_t t = hos_now_ns();
+    if (!drv_t0) InterlockedCompareExchange64(&drv_t0, t, 0);
+    if (t - drv_t0 < drv_from_ns) return;
+    LONG k = 0;
+    if (t - drv_t0 >= drv_from_ns + drv_len_ns || (k = InterlockedIncrement(&drv_n) - 1) >= DRV_RING) {
+        if (!InterlockedExchange(&drv_closed, 1)) drv_dump();   /* (the window is over or the ring full: written once, here, for the run is ended without exit handlers) */
+        return;
+    }
+    drv_ring[k].t = t; drv_ring[k].id = i; drv_ring[k].th = GetCurrentThreadId();
+    drv_ring[k].a = drv_ring[k].b = drv_ring[k].d = drv_ring[k].e = drv_ring[k].f = drv_ring[k].g = 0;
+    if (i == 1 && c->x[24]) {   /* (a controller popped for 0x804f5030: its address, its flags +256, its owner's flags +112, its target +60 (three
+                                   floats), the owner's position +0x8c, +0x9c, +0xac as the driven path reads them: raw bits) */
+        const uint64_t o = G64(c->x[24] + 240);
+        drv_ring[k].a = c->x[24]; drv_ring[k].b = G64(c->x[24] + 256); drv_ring[k].d = o ? G64(o + 112) : 0;
+        drv_ring[k].e = G64(c->x[24] + 60);
+        drv_ring[k].f = G32(c->x[24] + 68) | (o ? (uint64_t)G32(o + 0x8c) << 32 : 0);
+        drv_ring[k].g = o ? (uint64_t)G32(o + 0x9c) | (uint64_t)G32(o + 0xac) << 32 : 0;
+    }
+}
+static void drv_dump(void) {
+    FILE *f = drv_path ? fopen(drv_path, "w") : NULL;
+    if (!f) return;
+    LONG n = drv_n < DRV_RING ? drv_n : DRV_RING;
+    for (LONG k = 0; k < n; k++) fprintf(f, "%lld %u %u %llx %llx %llx %llx %llx %llx\n", (long long)drv_ring[k].t, drv_ring[k].id, drv_ring[k].th, (unsigned long long)drv_ring[k].a, (unsigned long long)drv_ring[k].b, (unsigned long long)drv_ring[k].d, (unsigned long long)drv_ring[k].e, (unsigned long long)drv_ring[k].f, (unsigned long long)drv_ring[k].g);
+    fclose(f);
+    hos_log("hl drv probe: %ld records written to %s", (long)n, drv_path);
+}
+__attribute__((constructor)) static void hl_drv_switches(void) {
+    drv_path = getenv("HL_DRV_PROBE");
+    if (!drv_path || !drv_path[0]) { drv_path = NULL; return; }
+    /* HL_DRV_PROBE_FROM_S=<s>: record from that many seconds after the first hit of a probe head (default 40);
+       HL_DRV_PROBE_LEN_S=<s>: for that long, then write the file at once (default 25; a full ring writes it earlier) */
+    const char *fr = getenv("HL_DRV_PROBE_FROM_S");
+    drv_from_ns = (fr ? atoll(fr) : 40) * 1000000000LL;
+    const char *ln = getenv("HL_DRV_PROBE_LEN_S");
+    drv_len_ns = (ln ? atoll(ln) : 25) * 1000000000LL;
+    drv_ring = (drv_rec *)calloc(DRV_RING, sizeof(drv_rec));
+}
 void hl_math_probe_hit(Ctx *A64_NOESC c, unsigned i) {
     (void)c;
+    if (i >= DRV_BASE) { drv_hit(c, i - DRV_BASE); return; }
     if (i >= DP_BASE) {   /* (the deferred rows' and the Jacobian build's loop heads: their hooks start at 128) */
         if (i == 160) dl_arrive(c);   /* (0x81787ee4, where the deferred rows' search loop ends) */
         dp_hit(i - DP_BASE);
@@ -4540,6 +4597,8 @@ HL_PROBE_HOOK(81782ca8, "aee5c3569188c401", "81782d30 81782d34 8178307c 817830b8
 HL_PROBE_HOOK(817893a0, "02272c7b3652f818", "817894a8 81789c4c 81789cc4 81789cd0 81789cd4 8178a1e8 8178a5cc 8178a88c 8178ab4c 8178aea0 8178aefc 8178af30 8178af84 8178b484 8178b87c 8178b9a4 8178bb20 8178bb38 8178bb3c 8178bcac 8178be64 8178bf34 8178c248 8178c540 8178c568 8178c6a4 8178c704 8178c8a0 8178c8ec 8178c960 8178c9d0 8178cfa0 8178d000 8178d040 8178d0a0 8178d154 8178d270 8178d28c", 1104);
 HL_PROBE_HOOK(81785360, "57c77c80573049be", "817854b0 81785738 81785854 817858a0 81785900", 1168);
 HL_PROBE_HOOK(8177f720, "6556234d4d897b42", "8177f7ec 8177f840 8177fce0", 1232);
+HL_PROBE_HOOK(8037adc0, "e8c180fb186fe302", "8037ae84 8037b31c 8037b51c 8037b6a8 8037b838 8037b904", 1400);
+HL_PROBE_HOOK(803798c0, "d5fd6de39ba986ef", "80379950", 1410);
 
 /* ---- HL_MATH_PROBE_CLOTH=1: what Havok Cloth's collide and solve (0x81b5a3c0) is called with (a measurement) ----
    Gates on 0x81b5a3c0 and on 0x81b8c000 that only count and let the translation run: calls a second of each; the mode

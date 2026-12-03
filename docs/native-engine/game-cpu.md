@@ -801,3 +801,61 @@ Order: item 2 of the twelfth session's list, the 9,900 ticks of mode 1's native 
 5. **Gate hashes.** No lift change: jb11d is a build with a lift made here (`-Lift`, this worktree's hot list and profile) of the committed tree. Its mkg log: `f_81b5a3c0 in code_hot.c: gated` (and `code_hot_2.c: gated already`), `f_81b8c000 ... gated`, `f_81cdff40 in code_hot_7.c: gated`; **48** `NOT gated` lines, and that list of 48 is byte for byte the one of jb10a's log (same checksum). jb11a to jb11c were host-only builds without a lift (their logs hold no gate lines: the gates are idempotent).
 
 **Not done**: the rest of the 6,400 ticks of a mode 1 call: the loops' dependent chain (4,800: four samples across the lanes was not tried; each sample depends on the particle the last push moved, so only the weights of one entry could share a block), the candidate box (375) and the end points (327), the guest allocations and frees (395), the scan (200).
+
+
+# Fourteenth session (JOBS12, 3 December 2026): the physics driver job, profiled, and what is in its queue
+
+Order: nobody had profiled the serial job that posts each of the two physics task graphs of a frame (job function `0x80048090`, running `0x803749e0` > `0x8037adc0` > `0x804f5030`); say what it does per body, what its time sits on, why the second costs more, and cut what is redundant, independent or arithmetic, exactly. **Result: the table below; nothing cut, nothing switched on.** The one measurement that points at a cut (about half the driven bodies are already at their target) cannot be proven exact with what exists here: the next step says what is needed. Builds: jb12a / jb12b (probe hooks with a wrong, then the right hash), jb12c to jb12f (the same tree, host changes only, no lift after jb12b; jb12b's lift is `-Block -Lift -Pgo profile/hookshot_pieces.prof` of this tree). Samples: jb11d (the tip), executors only, 1 ms rounds (`HOS_SAMPLE_JOBS`, `HOS_SAMPLE_ONLY=BaseProcExecutor`), 150 s (Market) and 60 s (Field) of sampling. Traces and the probe: this PC (7800X3D), scripted runs with their saves, `map:` lines checked (`Market_Child`, `HyruleField_Child`), draws a frame 2,300 to 2,500 and 1,700 to 1,900 (play).
+
+## 0. What `0x80048090` is
+
+It is not the driver: it is the job entry of many objects (the sampler's job mark `#80048090:<object>` has 40 or more objects, the generic runner `0x80049280` and its callees among them). The driver is the one object whose stack holds `0x803749e0`: 828 samples (Market) and 810 (Field), 39 % and 41 % of all samples of job function `0x80048090`, 1.9 % and 2.7 % of every running executor sample. The same object runs both graphs of a frame (two instances, about 1.0 to 1.5 ms apart).
+
+## 1. The tree (measured: sampler, inclusive shares of the driver's samples)
+
+| | Market (828) | Field (810) |
+|---|---:|---:|
+| `0x8037adc0`: drains the queues of controllers waiting for a body update | 72.5 % | 43.2 % |
+| of it `0x804f5030` (one body's update, called once per controller popped) | 56.3 % | 31.9 % |
+| `0x804f5030` itself (self) | 22.1 % | 14.4 % |
+| its callee `0x817d0200` (a Havok routine; 119 / 81 samples; with its callee `0x817da900` 7.2 % in the Market) | 14.4 % | 10.0 % |
+| its callee `0x8014aad0` (floating point with the exact 64-bit fused helpers, 5 callees, locks) | 7.0 % | 4.0 % |
+| the SDK mutex lock / unlock under it (`0x851047f0` / `0x851048a0`, 14 pairs in the function) | 4.8 % | about 1 % |
+| `0x803799c0` (the per-world write-back of the previous step: `next_center_of_mass_local`) | 11.7 % | 38.3 % |
+| of it `0x803798c0` (a loop over every entry of a list, see 3) | 8.2 % | 6.9 % |
+| `0x80372000` (the collide task generation: `0x80372ad4`, `0x817ee880`, `0x819923b8`) | 14.0 % | 16.4 % |
+
+Where the samples sit (instruction at the sampled address, `ipc.py`, 808 classified in the Market): `0x804f5030` has 183 samples over 176 distinct addresses (the best ten hold 9 %), of which 23 % register moves, 13 % compares, 13 % branches, 13 % integer arithmetic, 10 % loads, 9 % stores, 5.5 % floating point or vector arithmetic: it is a flag-dispatching function (about fifteen paths chosen by the bits of the controller's word at +256), not an arithmetic one. The whole job: stores 21.5 %, integer arithmetic 20 %, register moves 14.5 %, loads 11 %, compares 11 %, floating point 4.6 % (the store share is the lifter's register-file traffic after a load: JOBS8's reading). The indirect calls under `0x804f5030` (48 sites) land in `0x817d0200` and the Havok routines below it, in `0x8014aad0`, `0x804f2620` (2.9 %), `0x804f8660` (1.8 %), `0x8574aad0`, `0x80159d80`: no one holds more than 15 %.
+
+## 2. What it does, and how many bodies (measured: the probe `HL_DRV_PROBE`)
+
+`0x8037adc0` pops controllers from queues in the world object (lists at +1032 and +896, popped by `0x838d8b30`), and for each one takes the owner's lock (+56), calls `0x804f5030(controller, owner)` and unlocks. A controller is a record with a word of request flags at +256 and, for a driven body, a target (three floats at +60) which the update drives the owner's body to; the owner's flags are at +112, its position at +0x8c, +0x9c, +0xac. The queue holds only the controllers the game asked an update of this step. The probe (host/hl_math.c, a lift hook on `0x8037adc0` and `0x803798c0`) stamps the heads of the loops (clock, thread) and the controller's words; 2.1 M records (20 s) in the Market, 1.3 M (25 s) in the Field, 2,100 and 3,470 frames; one burst of hits is one call.
+
+| per frame, this PC | Market, first graph | Market, second | Field, first | Field, second |
+|---|---:|---:|---:|---:|
+| the job's span (trace, 343 / 415 frames), median (p10 to p90) | 131 us (111 to 169) | 276 us (241 to 384) | 109 us (97 to 132) | 123 us (104 to 166) |
+| controllers popped (bodies), median | 39 | 117 | 17 | 27 |
+| time between two bodies' loop heads, mean (median) | 1.77 us (1.3) | 1.97 us (1.7) | 1.79 us (1.2) | 2.46 us (2.1) |
+| bodies' share of the span (bodies x mean / span) | 63 % | 81 % | 34 % | 62 % |
+| entries walked by `0x803798c0` (0.09 us each) | 215 (21 us) | 466 (40 us) | 111 (10 us) | 168 (12 us) |
+| gap between the two graphs of a frame | 1.49 ms | | 1.01 ms | |
+
+- **Cost of a body**: 1.8 to 2.5 us on average here (about 8,000 cycles), 80 % under 5 us in the Market's second graph, 3 % over 20 us (59 of 323,000 over 50 us): no long tail, a cheap body repeated.
+- **Why the second graph costs more** (Market, where it is 2.1 times the first on this PC, as on the 3050): it pops three times the bodies, 117 against 39; in the Field it pops 27 against 17 and costs 1.1 times. The second graph is a fixed set: 99.0 % (Market) and 94 % (Field) of its controllers were in the previous frame's second graph, 118 and 38 distinct controllers all along, and **none of them is in the first graph of the same frame**. Their request words are 0x380 (bits 7, 8, 9) in 96 % and 99 % of the pops: a body driven to a target every frame (kinematic bodies: the game moves them and Havok is told where). The first graph's mix: bit 7 alone 43 % (50 % Field), bits 7 to 9 39 % (30 %), bits 7 and 8 11 % (10 %).
+- **The driven bodies' targets** (probe, the controller's target against the owner's position, raw bits, bit 7 pops: 325,608 in the Market, 121,923 in the Field): for the persistent set (0x380) the target equals the body's position bit for bit in **61 % (Market) and 60 % (Field)** of the pops, within 1e-3 in 70 % and 78 %; the target equals the same controller's previous target in 31 % and 22 %. For bit 7 alone (the first graph's other bodies) the target never equals the position. As a share of all bit 7 pops: 53 % (Market), 39 % (Field) already at their target when popped.
+
+## 3. The three orders
+
+- **(a) Redundant work: not cut; the candidate is found, the exactness proof is not possible with the tools that exist.** About half of the pops are of bodies already at their target (up to 53 % of the Market's, about 160 us of the 400 us a frame here, so up to 0.4 ms of the 1.1 ms on the 3050: an upper bound, inferred, and only if such an update writes nothing different). Skipping is exact only when every byte written is what is already there. `0x804f5030` on the driven path also locks, calls virtual functions on the Havok body and the world (which may append to lists or set a moved mark even for an equal pose: not read), and clears bits in the controller's word; nothing here records the bytes a translated call writes (`A64_MARK` marks a page, after the store, with no old value). So no skip was written and no check mode: a check would have nothing to compare. The entries of `0x803798c0` (215 + 466 a frame, 0.09 us each, 61 us a frame in the Market, 22 in the Field: 15 % of the job there) are a second candidate: per entry the loop reads two words, clears them when they are not zero, stores a byte (+197) and clears two words (+152, +156) when set (read from the lift, not run); how often an entry actually changes is not measured, and the same check would be needed (a store of an equal value is exact in memory, but its page mark would go). Not written.
+- **(b) Parallel loop: not started, the table says it is not independent.** Every body takes its owner's lock (14 lock sites in `0x804f5030`), calls Havok virtuals on shared structures and is popped from one queue by a lock-free pop; the 118 persistent controllers are the game's own set but their updates write into the one Havok world. The job is 63 to 81 % bodies in the Market, and the two graphs are 1.0 to 1.5 ms apart with the actor jobs between them reading what the first wrote (the pilot's write-set study).
+- **(c) A native form: not worth it.** The self time is 22 % of the job in a function of 5,938 lines whose samples are flat over 176 addresses and are control flow; the two arithmetic callees are 7 % (`0x8014aad0`) and 14 % (`0x817d0200` with `0x817da900`) of the Market's job, 28 and 58 us a frame here at most, and a native twin of either would save about half: 0.1 ms on the 3050 at best for two units with Havok internals not read. Not started.
+
+## 4. Not measured / not proven
+
+- Measured here: the sampler tree, the probe (counts, spacing of loop heads, the controllers' flags and targets), the job spans. Inferred: the 3050's figures (357 / 730 us there against 131 / 276 here, the same ratio of two in the Market), that a body at its target does nothing different, the bound on the saving.
+- No fps and no interleaved A/B: nothing in the game's behaviour changed (the probe only reads; the hook is a call after a label, the records are written once at the end of the window). The Windows suite and the Linux native test ran on the commit (below).
+- Gate hashes: no gate was added or moved. The probe hooks (`0x8037adc0` e8c180fb186fe302, `0x803798c0` d5fd6de39ba986ef) are the hashes of the lift of this tree with `-Block -Lift -Pgo profile/hookshot_pieces.prof` (the text of the whole hot file before it is split: `code_hot.c.whole`); jb12b's lift gave 48 `NOT gated` lines (the same as jb11d), jb12c and later reused it. A lift of another configuration finds them "not hooked" and the probe stays silent.
+
+## 5. Next step
+
+The exact cut needs a way to see what a body's update writes. The cheapest is a check build of the runtime: `A64_STORE_LOG=1` (a lift-independent change of `nx2/rtgen.py`'s store helpers, compiled in only for a check build, a thread-local list of (address, size, old bytes) kept while a host flag is set) and a check switch in the new host unit that, for a driven body already at its target, runs the translated update on the real state with the log on, and reports the bytes whose value changed, by body and by field (controller word, owner flags, Havok body and motion, world lists). If every byte is unchanged over the four scenes with their saves, the skip is exact (still to keep: the call's lock and flag clears); if bytes change, they name the writes to keep. The probe stays (`HL_DRV_PROBE=<file> HL_DRV_PROBE_FROM_S=70 HL_DRV_PROBE_LEN_S=25`; its readers are in the session's scratch, E:\OOT\scratch-jobs12: `drvprobe.py`, `flags.py`, `moved.py`, `drvspan.py`).
