@@ -859,3 +859,49 @@ Where the samples sit (instruction at the sampled address, `ipc.py`, 808 classif
 ## 5. Next step
 
 The exact cut needs a way to see what a body's update writes. The cheapest is a check build of the runtime: `A64_STORE_LOG=1` (a lift-independent change of `nx2/rtgen.py`'s store helpers, compiled in only for a check build, a thread-local list of (address, size, old bytes) kept while a host flag is set) and a check switch in the new host unit that, for a driven body already at its target, runs the translated update on the real state with the log on, and reports the bytes whose value changed, by body and by field (controller word, owner flags, Havok body and motion, world lists). If every byte is unchanged over the four scenes with their saves, the skip is exact (still to keep: the call's lock and flag clears); if bytes change, they name the writes to keep. The probe stays (`HL_DRV_PROBE=<file> HL_DRV_PROBE_FROM_S=70 HL_DRV_PROBE_LEN_S=25`; its readers are in the session's scratch, E:\OOT\scratch-jobs12: `drvprobe.py`, `flags.py`, `moved.py`, `drvspan.py`).
+
+
+# Fifteenth session (JOBS13, 3 December 2026): what the physics driver's body update writes when the body is already at its target
+
+Order: JOBS12's next step: a store log for a CHECK build, then say which bytes the update `0x804f5030(controller, owner)` changes for a driven body whose target equals its position bit for bit, and cut it if nothing but bookkeeping changes. **Result: the log and the check are written and measured on the four scenes; the update DOES change real state in 1 % to 46 % of those calls, so no skip is written.** Builds: jb13a (the check build with a lift made here: `-Block -Lift -Pgo profile/hookshot_pieces.prof`, `RX_STORE_LOG=1`), jb13b and jb13c (host-only changes of the same lift). Runs: this PC, scripted, keyboard-deaf, every run through a slot lease under the owner name `jobs13`, with its save, `map:` lines checked (Market_Child, KokiriForest_Child, HyruleField_Child, KakarikoVillage_Child), 120 s each, the check reports every 10 s (cumulative; the last report is read).
+
+## 1. The store log (a check build only)
+
+- `nx2/rtgen.py`: the eight store helpers of the runtime header (`recomp_store8/16/32/64` and their `_sp` forms; the pair stores call the `_sp` ones) call `A64_SLOG(address, size, value)` before they write. With `-DA64_STORE_LOG` (build.py, `RX_STORE_LOG=1`) it keeps (address, size, old bytes, new bytes) in a per-thread list while the thread's flag `a64_slog_on` is set (host/hl_storelog.c); without it the macro is `((void)0)`.
+- **A normal build is unchanged.** The lifter is not touched (the lifted text does not contain the macro: it is in the helpers). The preprocessed runtime header of the old and the new `rtgen.py`, with the macro off, are identical once the `((void)0);` the macro leaves are removed (`clang -E -P` on a file that includes `a64.h`, same flags: diff empty). The gate on `0x804f5030` is a new `HL_CHECK_GATE`, which `nx2/hl_gates.py` asks for only when `RX_STORE_LOG=1`: a normal lift has no line for it. In jb13a's mkg log the `NOT gated` lines are the same 48 as jb12b's plus one line for `f_804f5030` in `code_hot.c`, which is the whole-file stage (its text hashes `4800f868b7ca20c0` before the file is split); in the split piece `code_hot_6.c` it is `gated` (hash `c502d681942b9169`, the one JOBS12 recorded for the drive hook of the same function, which is also `hooked`).
+- Not logged: bytes the host writes itself (the SDK mutex lock and unlock the update calls, host natives) and atomic read-modify-write operations. The log keeps 16,384 stores a call (no call overflowed: 0 overflow calls in all four scenes).
+
+## 2. The check (`HL_STORE_CHECK=1`, `HL_STORE_CHECK_EVERY=<n>`)
+
+For a controller with bit 7 of its word (+256) whose three target floats (+60, +64, +68) equal the owner's position words (+0x8c, +0x9c, +0xac) bit for bit, the gate runs the translated update with the log on (the pop, the lock and the rest of the driver are untouched) and then takes every byte whose LAST value is not its FIRST (a net change; a lock taken and released, or a value changed and restored, nets nothing). Bytes are classed by where they lie: the controller record, the owner record (each 0x400 bytes), the objects those point to (words of the first 0x200 / 0x400 bytes that look like heap pointers, one more level down), the call's own stack frame, and "other" (reported by 64 KB block). Stores are counted by whether the value written was the one there.
+
+## 3. The table (measured)
+
+Calls with the target equal to the position, by the request word's bits 7 to 9; "no net change" means no byte outside the call's own stack has a last value different from its first. `owner != x1` was 0 everywhere (the owner is the second argument).
+
+| scene | flags 0x380: calls | no net change | calls with a net change | net-changed bytes | bit 7 alone / other: calls | no net change |
+|---|---:|---:|---:|---:|---:|---:|
+| Market (market-spin) | 606,044 | 523,234 (86.3 %) | 82,810 (13.7 %) | 902,540 | 3,814 | 1,333 (35 %) |
+| Kokiri (kokiri-idle) | 65,825 | 64,953 (98.7 %) | 872 (1.3 %) | 21,009 | 363 | 160 (44 %) |
+| Hyrule Field (hyrule-walk) | 102,262 | 69,136 (67.6 %) | 33,126 (32.4 %) | 654,833 | 99 | 36 (36 %) |
+| Kakariko (castle-move) | 181,129 | 98,453 (54.4 %) | 82,676 (45.6 %) | 1,101,390 | 1,950 | 1,233 (63 %) |
+
+By field, over the four scenes:
+
+- **The controller record: nothing changes.** Its only stores are same-value stores (+0xe0: 38 stores in the Market, 0 net). The controller's request word is not cleared by the update in these calls.
+- **The owner's flags (+112): no store at all** in the rows reported.
+- **The owner's pose (+0x80 to +0xd8: the matrix words and the position the target was compared with): rewritten in 3 stores a call, mostly with the same value, but changed in a small number of calls** (Market 1 to 2 calls each, Hyrule 2 to 4, Kakariko 3 to 6): the last bit of a float or a sign of zero (for example 0x3d377631 to 0x3d377632, 0x80000000bf49484e): a recomputed transform that differs from the stored one by an ulp. A skip would keep the older value: not exact.
+- **The owner's +0xe8 / +0xf0 words** (44 to 312 stores a scene, almost all same value; net 3 to 58 calls: a flag word, for example 0 to 0x80000000) and **the list links at +0x188, +0x190, +0x1a0** (Market: 16 stores, all different, net in 64 to 68 calls, values pointer to 0): bookkeeping that does change, in a few calls.
+- **Everything else (99.96 % of the net-changed bytes, 902,180 of 902,540 in the Market): objects that are not reachable within two pointer levels of the controller or the owner**, written in the same words call after call (for example one word changed in 38,399 calls of the Market, 5,800 stores of 8 bytes of float pairs of the order 1e-5 with sign flips, which read as velocities or corrections of the body's motion; one byte array of 0x02 / 0x03 values changed in 19,937 calls). They are the Havok body and motion, and world arrays: the log does not name them (the map was not read: nothing of the game is copied here), but they are real state that the next step of the world reads.
+
+## 4. Verdict, and what is not known
+
+- **No skip is written.** The condition "target equals position" does not make the update a no-op: it leaves the call with nothing to change in 86 % (Market), 99 % (Kokiri), 68 % (Hyrule) and 54 % (Kakariko) of its calls, and in the rest it writes state of the Havok body and motion. A skip would be exact only for a condition that separates the two groups; JOBS13 did not find one (not measured: whether the previous step's velocity words, or the owner's +0xe8 flag, predict it).
+- **Not proven, only measured**: the log sees guest stores through the lifted helpers; native units called inside the update (the arithmetic gates of the physics work, off by default for this function) and host natives are not in it. The 14 % to 46 % of calls with a net change is therefore a lower bound of "calls that write something".
+- **Smallest exact change that would remain**: a skip guarded by a second predicate read from the pre-state (for example the body's motion velocity words equal to zero, to be read from the Havok object the owner points to; the log's "other" rows give its address for each scene) with the same check run again; the saving of the 86 % case in the Market would be about 0.3 ms a frame on the 3050 at best (JOBS12's bound times the share).
+- **Not done** (the rest of the order): the skip, its two-way check, the job-marked traces and the pictures: they only make sense after a skip is exact. Default of every switch: off (`HL_STORE_CHECK` needs the check build and the variable).
+- Cost: the check build is slower (a log on every store of one call in 20 000, plus the classification); no figure is quoted. The normal build is the one that ships: no cost, see 1.
+
+## 5. Next step
+
+Find the predicate: in the check, also keep, before each call, the words the "other" rows lie in, and print the pre-state of the owner's motion (velocity words) for calls with and without a net change; if "velocity words all zero" (or the owner's +0xe8 flag) separates the groups in the four scenes with zero exceptions, write the skip behind a switch with the lock, the pop and the bookkeeping of section 3 reproduced, and the two-way check. Otherwise drop the idea: the update is not redundant.

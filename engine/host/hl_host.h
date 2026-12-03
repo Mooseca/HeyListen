@@ -28,6 +28,10 @@ void hl_answer(uint64_t guest, A64Fn fn, HlOn on, const char *what);
     __attribute__((constructor)) static void hl_gate_decl_##addr(void) { hl_gate_declared(0x##addr##ULL); } \
     volatile int hl_gate_on_##addr; int hl_gate_##addr(Ctx *c)
 
+/* HL_CHECK_GATE(804f5030, "<hash>"): HL_GATE for a CHECK build only: nx2/hl_gates.py asks for it only when RX_STORE_LOG=1, so a normal
+   build's lifted code has no line for it (host/hl_storelog.c). */
+#define HL_CHECK_GATE(addr, hash) HL_GATE(addr, hash)
+
 /* HL_STEP_HOOK(80706be0, "<hash>", <vreg>, <probe>); a line nx2/hl_gates.py puts after f_80706be0's one float divide of a
    time step, making it base x hos_frame_seconds_bits when that is not 0 (host/hl_step.c). Nothing in C. */
 #define HL_STEP_HOOK(addr, hash, reg, probe) \
