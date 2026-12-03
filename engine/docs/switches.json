@@ -2,7 +2,7 @@
  "schema": 1,
  "generated_by": "engine/scripts/list_switches.py",
  "scope": "C, C++ and headers under engine/ (engine/tests and vendored trees other than a64-kit excluded) and the Python the builder, the lifter and the scripts run: getenv, std::getenv, _wgetenv, the code's own env helpers and table-driven reads, and os.environ.",
- "count": 1701,
+ "count": 1704,
  "switches": [
   {
    "name": "A64_",
@@ -244,6 +244,31 @@
    "use": null
   },
   {
+   "name": "A64_HOT_LOCALS",
+   "area": "build",
+   "group": "Lift (A64_*)",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "nx2/guest_locals.py",
+     "line": 88
+    },
+    {
+     "path": "nx2/guest_locals.py",
+     "line": 93
+    }
+   ],
+   "default": "0",
+   "values": "a whole number",
+   "explanation": "undocumented: nx2/guest_locals.py:88 reads it as a number: `v = os.environ.get(\"A64_HOT_LOCALS\", \"0\").strip().lower()`. No comment in the source says what it changes.",
+   "comment": null,
+   "documented_in": null,
+   "source": "undocumented",
+   "documented": false,
+   "set_via": "In the build's environment (the builder or the command line), before the build runs.",
+   "use": null
+  },
+  {
    "name": "A64_KEEP_FLAGS",
    "area": "build",
    "group": "Lift (A64_*)",
@@ -297,12 +322,12 @@
    "files": [
     {
      "path": "nx2/guest_locals.py",
-     "line": 95
+     "line": 113
     }
    ],
    "default": "",
    "values": "text",
-   "explanation": "undocumented: nx2/guest_locals.py:95 reads it as a text value: `v = os.environ.get(\"A64_LOCAL_FUNCS\", \"\").strip()`. No comment in the source says what it changes.",
+   "explanation": "undocumented: nx2/guest_locals.py:113 reads it as a text value: `v = os.environ.get(\"A64_LOCAL_FUNCS\", \"\").strip()`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -608,6 +633,27 @@
    "use": null
   },
   {
+   "name": "A64_VBYTES",
+   "area": "build",
+   "group": "Lift (A64_*)",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "nx2/guest_locals.py",
+     "line": 290
+    }
+   ],
+   "default": "unset",
+   "values": "text",
+   "explanation": "undocumented: nx2/guest_locals.py:290 reads it as a text value: `os.environ[\"A64_VBYTES\"] = os.environ[\"A64_VMOVES\"] = \"0\"`. No comment in the source says what it changes.",
+   "comment": null,
+   "documented_in": null,
+   "source": "undocumented",
+   "documented": false,
+   "set_via": "In the build's environment (the builder or the command line), before the build runs.",
+   "use": null
+  },
+  {
    "name": "A64_VECFP",
    "area": "build",
    "group": "Lift (A64_*)",
@@ -629,6 +675,27 @@
    "documented_in": null,
    "source": "comment at nx2/vecfp.py",
    "documented": true,
+   "set_via": "In the build's environment (the builder or the command line), before the build runs.",
+   "use": null
+  },
+  {
+   "name": "A64_VMOVES",
+   "area": "build",
+   "group": "Lift (A64_*)",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "nx2/guest_locals.py",
+     "line": 290
+    }
+   ],
+   "default": "unset",
+   "values": "text",
+   "explanation": "undocumented: nx2/guest_locals.py:290 reads it as a text value: `os.environ[\"A64_VBYTES\"] = os.environ[\"A64_VMOVES\"] = \"0\"`. No comment in the source says what it changes.",
+   "comment": null,
+   "documented_in": null,
+   "source": "undocumented",
+   "documented": false,
    "set_via": "In the build's environment (the builder or the command line), before the build runs.",
    "use": null
   },

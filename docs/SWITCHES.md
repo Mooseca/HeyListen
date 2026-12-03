@@ -10,7 +10,7 @@ python -I engine/scripts/list_switches.py
 
 and commit both files. A test (`engine/tests/test_switches_documented.py`) fails when a switch read in the source is missing here or the data file is out of date.
 
-1701 switches: 56 players may be told to use, 419 diagnostic, 1226 developer-only; 1479 have a real explanation and 222 are marked `undocumented`.
+1704 switches: 56 players may be told to use, 419 diagnostic, 1229 developer-only; 1479 have a real explanation and 225 are marked `undocumented`.
 
 ## How to set a switch
 
@@ -73,7 +73,7 @@ The entries below say what each one does, its values and default, and when it is
 | [Host and OS (`HOS_*` and the system's variables)](#host-and-os-hos_-and-the-systems-variables) | 146 | 10 | 0 | 136 |
 | [Telemetry and crash reports](#telemetry-and-crash-reports) | 12 | 0 | 12 | 0 |
 | [Diagnostics and logging](#diagnostics-and-logging) | 323 | 0 | 323 | 0 |
-| [Build and lift time (`A64_*`, `RX_*` and `HOOKSHOT_*` the builder reads)](#build-and-lift-time-a64_-rx_-and-hookshot_-the-builder-reads) | 102 | 0 | 0 | 102 |
+| [Build and lift time (`A64_*`, `RX_*` and `HOOKSHOT_*` the builder reads)](#build-and-lift-time-a64_-rx_-and-hookshot_-the-builder-reads) | 105 | 0 | 0 | 105 |
 
 ## Renderer: upscaling, frame generation, HDR, V-Sync and presentation
 
@@ -16167,7 +16167,7 @@ The Khronos validation layer.
 
 ## Build and lift time (`A64_*`, `RX_*` and `HOOKSHOT_*` the builder reads)
 
-102 switches read by the builder or the lifter, in their environment.
+105 switches read by the builder or the lifter, in their environment.
 
 ### Lift (A64_*)
 
@@ -16281,6 +16281,16 @@ undocumented: nx2/make_game.py:1751 reads it as a path: `env["A64_HOT_FUNCS"] = 
 
 **Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `nx2/make_game.py:1751` and 1 more place.
 
+#### `A64_HOT_LOCALS` - developer
+
+undocumented: nx2/guest_locals.py:88 reads it as a number: `v = os.environ.get("A64_HOT_LOCALS", "0").strip().lower()`. No comment in the source says what it changes.
+
+**Values:** a whole number. **Default:** 0.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `nx2/guest_locals.py:88` and 1 more place.
+
 #### `A64_KEEP_FLAGS` - developer
 
 undocumented: third_party/a64-kit/lift/a64_lift.py:2141 reads it as an on/off switch: `dead = {} if os.environ.get("A64_KEEP_FLAGS") else self.dead_flags(body, pcs, texts)`. No comment in the source says what it changes.
@@ -16303,13 +16313,13 @@ undocumented: nx2/guest_locals.py:59 reads it as a number: `return os.environ.ge
 
 #### `A64_LOCAL_FUNCS` - developer
 
-undocumented: nx2/guest_locals.py:95 reads it as a text value: `v = os.environ.get("A64_LOCAL_FUNCS", "").strip()`. No comment in the source says what it changes.
+undocumented: nx2/guest_locals.py:113 reads it as a text value: `v = os.environ.get("A64_LOCAL_FUNCS", "").strip()`. No comment in the source says what it changes.
 
 **Values:** text. **Default:** .
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `nx2/guest_locals.py:95`.
+**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `nx2/guest_locals.py:113`.
 
 #### `A64_LOCAL_REGS` - developer
 
@@ -16441,6 +16451,16 @@ undocumented: nx2/cmpflags.py:39 reads it as a number: `v = os.environ.get("A64_
 
 **Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `nx2/cmpflags.py:39` and 1 more place.
 
+#### `A64_VBYTES` - developer
+
+undocumented: nx2/guest_locals.py:290 reads it as a text value: `os.environ["A64_VBYTES"] = os.environ["A64_VMOVES"] = "0"`. No comment in the source says what it changes.
+
+**Values:** text. **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `nx2/guest_locals.py:290`.
+
 #### `A64_VECFP` - developer
 
 (Longshot) SSE fast paths for lane-by-lane float forms (A64_VECFP, nx2/vecfp.py) ---- Each a64_vfx_<form> writes its destination and returns 1 only when every lane's native result is provably Arm's (FPX1's rules, a64_suyu.h); else it writes nothing and returns 0, and the instruction's own C runs.
@@ -16450,6 +16470,16 @@ undocumented: nx2/cmpflags.py:39 reads it as a number: `v = os.environ.get("A64_
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
 **Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `nx2/vecfp.py:55` and 1 more place.
+
+#### `A64_VMOVES` - developer
+
+undocumented: nx2/guest_locals.py:290 reads it as a text value: `os.environ["A64_VBYTES"] = os.environ["A64_VMOVES"] = "0"`. No comment in the source says what it changes.
+
+**Values:** text. **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `nx2/guest_locals.py:290`.
 
 ### Builder and toolchain
 
