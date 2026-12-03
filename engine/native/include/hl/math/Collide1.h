@@ -34,10 +34,13 @@ struct Collide1Args {
     const uint8_t *t300, *t290, *t280, *t250, *t240;
     bool segments;   // run the segment family (the guest tests a count in the data)
     bool fz;
+    bool plain = false;   // run only the plain form (every operation NaN-carrying), for the check and the A / B measure
     // out
     uint32_t flags;      // the FPSR bits the guest raises (bit 0 IOC, bit 4 IXC)
     int32_t pushed;      // pushes made
     int32_t particles;   // distinct candidates changed (their indices in `changed`, at most `count`)
+    bool fast = false;   // out: the clean-operation form answered (false: the plain form did)
+    uint32_t fast_why = 0, fast_word = 0;   // out: when it did not (the plain form ran): the reason (1 a value of the call, 2 the candidate's fourth lane (its word in fast_word), 3 another particle's, 4 a value in the loops, 5 a degenerate triangle) and the odd word
 };
 
 // Why a call was declined (0: answered). Nothing is changed when it is declined.

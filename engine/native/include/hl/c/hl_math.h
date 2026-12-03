@@ -252,8 +252,11 @@ typedef struct {
     float a[4], b[4], radius, inv_l2;
     const void *t310, *t2b0, *t2a0, *t270, *t260, *t300, *t290, *t280, *t250, *t240;
     int segments, fz;
+    int plain;   /* 1: only the plain form (every operation NaN-carrying), for A / B */
     uint32_t flags;
     int32_t pushed, changed;
+    int fast;    /* out: the clean-operation form answered */
+    uint32_t fast_why, fast_word;   /* out: when it did not, why (hl/math/Collide1.h) and the odd fourth-lane word */
 } hl_math_collide1;
 int hl_math_collide1_apply(hl_math_collide1 *c);
 /* the particles the last answered call changed (indices; n of them), valid until the next call on this thread */

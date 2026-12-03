@@ -188,6 +188,14 @@ struct Block {
                              _mm_or_si128(notm(big(ib(h))), fz_operands(x, y))), l);
         return h;
     }
+    // FRSQRTS of clean operands (finite and, under FZ, not subnormal: chk() or results of the clean operations): the plain
+    // rsqrts' test of its operands goes, the result test stays
+    F4 rsqrtsc(F4 a, F4 b, M4 l) {
+        using namespace vec_detail;
+        const F4 h = _mm_mul_ps(_mm_fnmadd_ps(a, b, _mm_set1_ps(3.0f)), _mm_set1_ps(0.5f));
+        give_up(notm(big(ib(h))), l);
+        return h;
+    }
     // Arm's FMIN / FMAX by lane (NaN as above; zeros of both signs ordered; under FZ a subnormal operand gives up)
     F4 min(F4 a, F4 b, M4 l = lanes(15)) { return minmax(a, b, l, true); }
     F4 max(F4 a, F4 b, M4 l = lanes(15)) { return minmax(a, b, l, false); }
