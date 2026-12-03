@@ -10,7 +10,7 @@ python -I engine/scripts/list_switches.py
 
 and commit both files. A test (`engine/tests/test_switches_documented.py`) fails when a switch read in the source is missing here or the data file is out of date.
 
-1707 switches: 56 players may be told to use, 419 diagnostic, 1232 developer-only; 1482 have a real explanation and 225 are marked `undocumented`.
+1713 switches: 56 players may be told to use, 424 diagnostic, 1233 developer-only; 1488 have a real explanation and 225 are marked `undocumented`.
 
 ## How to set a switch
 
@@ -69,11 +69,11 @@ The entries below say what each one does, its values and default, and when it is
 | [Memory and textures](#memory-and-textures) | 249 | 10 | 0 | 239 |
 | [Audio](#audio) | 15 | 5 | 10 | 0 |
 | [Input and controllers](#input-and-controllers) | 14 | 1 | 13 | 0 |
-| [Native engine (`HL_*`)](#native-engine-hl_) | 170 | 1 | 47 | 122 |
+| [Native engine (`HL_*`)](#native-engine-hl_) | 175 | 1 | 52 | 122 |
 | [Host and OS (`HOS_*` and the system's variables)](#host-and-os-hos_-and-the-systems-variables) | 146 | 10 | 0 | 136 |
 | [Telemetry and crash reports](#telemetry-and-crash-reports) | 12 | 0 | 12 | 0 |
 | [Diagnostics and logging](#diagnostics-and-logging) | 323 | 0 | 323 | 0 |
-| [Build and lift time (`A64_*`, `RX_*` and `HOOKSHOT_*` the builder reads)](#build-and-lift-time-a64_-rx_-and-hookshot_-the-builder-reads) | 105 | 0 | 0 | 105 |
+| [Build and lift time (`A64_*`, `RX_*` and `HOOKSHOT_*` the builder reads)](#build-and-lift-time-a64_-rx_-and-hookshot_-the-builder-reads) | 106 | 0 | 0 | 106 |
 
 ## Renderer: upscaling, frame generation, HDR, V-Sync and presentation
 
@@ -9639,7 +9639,7 @@ HOS_INPUT_SCRIPT_ONLY=1 (test runs): the player's keyboard, mouse and pads are n
 
 ## Native engine (`HL_*`)
 
-170 switches of the native engine (`HL_*`).
+175 switches of the native engine (`HL_*`).
 
 ### Main loop
 
@@ -9929,6 +9929,36 @@ HL_DISPATCH_ALL=0: only the worker message path is native, as before. HL_DISPATC
 
 **Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_jobs.c:156`.
 
+#### `HL_DRV_PROBE` - diagnostic
+
+HL_DRV_PROBE=<file> (JOBS12, a measurement): the loop heads of the physics driver's queue runner 0x8037adc0 ---- A lift hook (HL_PROBE_HOOK on 0x8037adc0, ids from DRV_BASE) stamps each hit of the heads of its loops: id 0 the outer loop of the first queue, 1 the head that pops one controller and calls 0x804f5030 (one body), 2 to 5 the heads of its later loops; id 10 (0x803798c0, the per-entry clearing loop) once an entry. The records (the host clock in ns, the id, the thread) fill a ring from DRV_FROM_S seconds after the first hit until it is full, and are written to <file> at exit: tools read bodies a call, the stretch between hits, and the two graphs of a frame.
+
+**Values:** text. **Default:** unset.
+
+**When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_math.c:4345`.
+
+#### `HL_DRV_PROBE_FROM_S` - diagnostic
+
+HL_DRV_PROBE_FROM_S=<s>: record from that many seconds after the first hit of a probe head (default 40); HL_DRV_PROBE_LEN_S=<s>: for that long, then write the file at once (default 25; a full ring writes it earlier).
+
+**Values:** text. **Default:** unset.
+
+**When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_math.c:4349`.
+
+#### `HL_DRV_PROBE_LEN_S` - diagnostic
+
+HL_DRV_PROBE_FROM_S=<s>: record from that many seconds after the first hit of a probe head (default 40); HL_DRV_PROBE_LEN_S=<s>: for that long, then write the file at once (default 25; a full ring writes it earlier).
+
+**Values:** text. **Default:** unset.
+
+**When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_math.c:4351`.
+
 #### `HL_EXPO_LOG` - diagnostic
 
 HL_EXPO_GPU=1: the exposure meter's sums come to the game's CPU from the engine's ring, `HL_EXPO_LAG` dispatches back (default 2), with no wait for the GPU's write-back; =2: the old path runs and is compared with the ring (a check); 0 (the default): as before. HL_EXPO_LAG=<1..14>, HL_EXPO_WAIT_MS=<ms> (4: how long a read waits for a slot not done), HL_EXPO_LOG=<rows>: the check's rows.
@@ -10208,6 +10238,26 @@ HL_STALL_WATCH_STACK=<n> (diagnostic, JOBS1 27 Nov 2026; default 0: the top fram
 **When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
 
 **Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_jobtrace.c:213`.
+
+#### `HL_STORE_CHECK` - diagnostic
+
+HL_STORE_CHECK=1 (needs the check build): the physics driver's body update 0x804f5030(controller, owner) is run as translated, as always, but when the controller asks a driven update (flags +256 bit 7) and its target (three floats at +60) equals the owner's position (+0x8c, +0x9c, +0xac) bit for bit, the stores of the call are logged: (address, size, old, new). Afterwards every byte of the call whose last value is not its first (a net change) is classed by where it lies: the controller record, the owner record, the objects they point to (one more level), the call's own stack, the rest; and every store by whether it wrote the value that was there.
+
+**Values:** text (`1` named). **Default:** unset.
+
+**When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_storelog.c:250`.
+
+#### `HL_STORE_CHECK_EVERY` - diagnostic
+
+The table is written to the game log every 10 s, cumulative. HL_STORE_CHECK_EVERY=<n>: log only one at-target call in n (default 1). Nothing the call writes is changed.
+
+**Values:** text. **Default:** unset.
+
+**When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_storelog.c:252`.
 
 #### `HL_STREAM_CHECK` - diagnostic
 
@@ -16197,7 +16247,7 @@ The Khronos validation layer.
 
 ## Build and lift time (`A64_*`, `RX_*` and `HOOKSHOT_*` the builder reads)
 
-105 switches read by the builder or the lifter, in their environment.
+106 switches read by the builder or the lifter, in their environment.
 
 ### Lift (A64_*)
 
@@ -16645,13 +16695,13 @@ undocumented: builder/linux/linux_update.py:504 reads it as a text value: `overr
 
 #### `HOOKSHOT_MEM_GATE` - developer
 
-undocumented: nx2/build.py:1053 reads it as an on/off switch: `GATE = None if os.environ.get("HOOKSHOT_MEM_GATE") == "0" else MemoryGate()`. No comment in the source says what it changes.
+undocumented: nx2/build.py:1056 reads it as an on/off switch: `GATE = None if os.environ.get("HOOKSHOT_MEM_GATE") == "0" else MemoryGate()`. No comment in the source says what it changes.
 
 **Values:** on or off (0, false, off, no and empty are off). **Default:** off (unset).
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `nx2/build.py:1053`.
+**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `nx2/build.py:1056`.
 
 #### `HOOKSHOT_MEM_RESERVE_GB` - developer
 
@@ -16785,13 +16835,13 @@ undocumented: scripts/changelog.py:71 reads it as a text value: `value = value o
 
 #### `HOOKSHOT_SDL2` - developer
 
-undocumented: nx2/build.py:1132 reads it as a text value: `sdl = os.environ.get("HOOKSHOT_SDL2", "") # (libSDL2-2.0.so.0 beside it, when the AppImage brings one)`. No comment in the source says what it changes.
+undocumented: nx2/build.py:1135 reads it as a text value: `sdl = os.environ.get("HOOKSHOT_SDL2", "") # (libSDL2-2.0.so.0 beside it, when the AppImage brings one)`. No comment in the source says what it changes.
 
 **Values:** text. **Default:** .
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `nx2/build.py:1132`.
+**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `nx2/build.py:1135`.
 
 #### `HOOKSHOT_SETUP_BASE` - developer
 
@@ -16845,13 +16895,13 @@ undocumented: builder/py/hookshot_builder/window.py:855 reads it as an on/off sw
 
 #### `HOOKSHOT_TIMES` - developer
 
-undocumented: nx2/build.py:1055 reads it as a text value: `counted, expected, pending = os.environ.get("HOOKSHOT_TIMES"), {}, []`. No comment in the source says what it changes.
+undocumented: nx2/build.py:1058 reads it as a text value: `counted, expected, pending = os.environ.get("HOOKSHOT_TIMES"), {}, []`. No comment in the source says what it changes.
 
 **Values:** text. **Default:** unset.
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `nx2/build.py:1055` and 1 more place.
+**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `nx2/build.py:1058` and 1 more place.
 
 #### `HOOKSHOT_TOOLS` - developer
 
@@ -16885,13 +16935,13 @@ undocumented: nx2/test_version.py:35 reads it as a text value: `os.environ["HOOK
 
 #### `HOOKSHOT_VK_PREBUILT` - developer
 
-undocumented: nx2/build.py:924 reads it as a text value: `vk_prebuilt = os.environ.get("HOOKSHOT_VK_PREBUILT", "")`. No comment in the source says what it changes.
+undocumented: nx2/build.py:927 reads it as a text value: `vk_prebuilt = os.environ.get("HOOKSHOT_VK_PREBUILT", "")`. No comment in the source says what it changes.
 
 **Values:** text. **Default:** .
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `nx2/build.py:924` and 2 more places.
+**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `nx2/build.py:927` and 2 more places.
 
 ### Build behaviour and paths
 
@@ -17047,33 +17097,33 @@ The CPM cache (Vulkan and SPIR-V headers, VMA, FFmpeg) and wgpu-native.
 
 #### `RX_HOT_CAPTURE` - developer
 
-undocumented: nx2/build.py:825 reads it as a number: `_cap = "-capture-tracking-max-uses-to-explore=" + os.environ.get("RX_HOT_CAPTURE", "100000").strip()`. No comment in the source says what it changes.
+undocumented: nx2/build.py:828 reads it as a number: `_cap = "-capture-tracking-max-uses-to-explore=" + os.environ.get("RX_HOT_CAPTURE", "100000").strip()`. No comment in the source says what it changes.
 
 **Values:** a whole number. **Default:** 100000.
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `nx2/build.py:825`.
+**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `nx2/build.py:828`.
 
 #### `RX_HOT_FLAGS` - developer
 
-undocumented: nx2/build.py:820 reads it as a text value: `hot_fl = hot_fl + os.environ.get("RX_HOT_FLAGS", "").split()`. No comment in the source says what it changes.
+undocumented: nx2/build.py:823 reads it as a text value: `hot_fl = hot_fl + os.environ.get("RX_HOT_FLAGS", "").split()`. No comment in the source says what it changes.
 
 **Values:** text. **Default:** .
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `nx2/build.py:820`.
+**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `nx2/build.py:823`.
 
 #### `RX_HOT_OPT` - developer
 
-undocumented: nx2/build.py:817 reads it as a text value: `hot_fl = [("-" + os.environ.get("RX_HOT_OPT", "O2")) if f == "-" + a.opt else f for f in fl]`. No comment in the source says what it changes.
+undocumented: nx2/build.py:820 reads it as a text value: `hot_fl = [("-" + os.environ.get("RX_HOT_OPT", "O2")) if f == "-" + a.opt else f for f in fl]`. No comment in the source says what it changes.
 
 **Values:** text (`1` named). **Default:** O2.
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `nx2/build.py:817`.
+**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `nx2/build.py:820`.
 
 #### `RX_HOT_ORDER` - developer
 
@@ -17113,13 +17163,13 @@ The CPU level to build for (default this PC's: `x86-64-v3`, else `x86-64-v2`, el
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `nx2/build.py:563` and 1 more place.
+**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `nx2/build.py:566` and 1 more place.
 
 #### `RX_MARK_BITMAP` - developer
 
 The lifted game's stores mark only pages the GPU can read (a bit per page, `host/mark_bitmap.c`, `nx2/rtgen.py`; Longshot 35a4a9fc, #1617). Off by default: measured on the main PC (Ryzen 7 7800X3D, RTX 5070, castle-move, 3 interleaved rounds against the same build without it) 87.0 -> 85.9 fps, inside the runs' spread either way and the 1% lows a little lower, because our mark grouping already removed the cost (Longshot's +11% was on an ungrouped build). Unset or `0` (also `off`, `false`, `no`): every lifted store marks its page, and none of the bitmap is built; the host's own writes mark every page either way.
 
-**Values:** on or off (0, false, off, no and empty are off). **Default:** off (unset).
+**Values:** on or off (0, false, off, no and empty are off); the description names `1`. **Default:** off (unset).
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
@@ -17153,7 +17203,7 @@ A release build (`make_game.py` sets it): no console window, the shaders prepare
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `nx2/build.py:951` and 1 more place.
+**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `nx2/build.py:954` and 1 more place.
 
 #### `RX_SOFT_WRITE_WATCH` - developer
 
@@ -17164,6 +17214,16 @@ RX_SOFT_WRITE_WATCH=0: Windows' write watch (a full rebuild) WRITE_TRACK = [] if
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
 **Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `nx2/build.py:543`.
+
+#### `RX_STORE_LOG` - developer
+
+With it off the bitmap is not built either: no 16 MB table, and map_add sets no bits MARK_BITMAP = ["-DA64_MARK_BITMAP"] if os.environ.get("RX_MARK_BITMAP", "").strip().lower() in ("1", "on", "true", "yes") else [] # (JOBS13) RX_STORE_LOG=1: a CHECK build whose store helpers log (address, size, old, new) while a host flag is set # (nx2/rtgen.py A64_STORE_LOG, host/hl_storelog.c). Off: the helpers and the lifted text are what they were. STORE_LOG = ["-DA64_STORE_LOG"] if os.environ.get("RX_STORE_LOG", "").strip().lower() in ("1", "on", "true", "yes") else [] # (hookshot) the host CPU the lifted game and the runtime are built for: x86-64-v3 (AVX2, FMA, BMI1/2, LZCNT, # MOVBE; Haswell and Zen 1 on).
+
+**Values:** on or off (0, false, off, no and empty are off); the description names `1`. **Default:** off (unset).
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `nx2/build.py:556` and 1 more place.
 
 #### `RX_TARGET` - developer
 
@@ -17183,7 +17243,7 @@ Only the Vulkan back end, with no lift.
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `nx2/build.py:771` and 2 more places.
+**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `nx2/build.py:774` and 2 more places.
 
 #### `RX_VK_PGO` - developer
 
