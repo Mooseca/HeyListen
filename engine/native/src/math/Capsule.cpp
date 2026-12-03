@@ -167,19 +167,62 @@ int capsule_apply(const CapsuleArgs& a) {
     return kCapsuleOk;
 }
 
-bool capsule_ends(const float r20[4], const float r30[4], const float r40[4], const float r50[4], const float t20[4],
-                  const float t30[4], bool fz, float a[4], float b[4]) {
-    Block bk(fz, true);
+namespace {
+// the twelve vector operations the guest's two users (the capsule leaf's driver and the candidate box 0x81b507e0) share:
+// pa and pb are the record's two points moved by the transform's two columns
+struct EndsPair {
+    F4 pa, pb;
+};
+EndsPair ends_pair(Block& bk, const float r20[4], const float r30[4], const float r40[4], const float r50[4], const float t20[4],
+                   const float t30[4]) {
     const F4 v0 = load4(r20), v1 = load4(r30), v6 = load4(r40), v7 = load4(r50), v2 = load4(t20), v3 = load4(t30);
     const F4 x4 = bk.mul(v0, bcast<0>(v2), kL4), x5 = bk.mul(v1, bcast<1>(v2), kL4);
     const F4 y0 = bk.mul(v0, bcast<0>(v3), kL4), y1 = bk.mul(v1, bcast<1>(v3), kL4);
     const F4 x2 = bk.mul(v6, bcast<2>(v2), kL4), y3 = bk.mul(v6, bcast<2>(v3), kL4);
     const F4 s4 = bk.add(x4, x5, kL4), s0 = bk.add(y0, y1, kL4);
     const F4 s1 = bk.add(x2, s4, kL4), s0b = bk.add(y3, s0, kL4);
-    const F4 pa = bk.add(v7, s1, kL4), pb = bk.add(v7, s0b, kL4);
+    return {bk.add(v7, s1, kL4), bk.add(v7, s0b, kL4)};
+}
+// a signalling NaN in any of the n floats: the guest's operations would raise the invalid-operation flag (nothing here does)
+bool has_signalling_nan(const float* v, int n) {
+    for (int i = 0; i < n; i++) {
+        const uint32_t b = bits(v[i]);
+        if ((b & 0x7f800000u) == 0x7f800000u && (b & 0x007fffffu) && !(b & 0x00400000u)) return true;
+    }
+    return false;
+}
+}   // namespace
+
+bool capsule_ends(const float r20[4], const float r30[4], const float r40[4], const float r50[4], const float t20[4],
+                  const float t30[4], bool fz, float a[4], float b[4]) {
+    Block bk(fz, true);
+    const EndsPair e = ends_pair(bk, r20, r30, r40, r50, t20, t30);
     if (!bk.ok()) return false;
-    store4(a, pa);
-    store4(b, pb);
+    store4(a, e.pa);
+    store4(b, e.pb);
+    return true;
+}
+
+bool capsule_box(const float r20[4], const float r30[4], const float r40[4], const float r50[4], const float t20[4],
+                 const float t30[4], const float start[4], float radius, float margin, bool fz, float lo[4], float hi[4]) {
+    if (has_signalling_nan(r20, 4) || has_signalling_nan(r30, 4) || has_signalling_nan(r40, 4) || has_signalling_nan(r50, 4) ||
+        has_signalling_nan(t20, 4) || has_signalling_nan(t30, 4) || has_signalling_nan(start, 4) ||
+        has_signalling_nan(&radius, 1) || has_signalling_nan(&margin, 1))
+        return false;
+    Block bk(fz, true);
+    const EndsPair e = ends_pair(bk, r20, r30, r40, r50, t20, t30);
+    F4 mn = load4(start);
+    F4 mx = _mm_xor_ps(mn, _mm_set1_ps(-0.0f));
+    mn = bk.min(mn, e.pa, kL4);
+    mx = bk.max(mx, e.pa, kL4);
+    mn = bk.min(mn, e.pb, kL4);
+    mx = bk.max(mx, e.pb, kL4);
+    const F4 m = bcast<0>(bk.add(_mm_set_ss(radius), _mm_set_ss(margin), kL1));
+    mx = bk.add(mx, m, kL4);
+    mn = bk.sub(mn, m, kL4);
+    if (!bk.ok()) return false;
+    store4(lo, mn);
+    store4(hi, mx);
     return true;
 }
 
