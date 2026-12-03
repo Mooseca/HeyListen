@@ -2,7 +2,7 @@
  "schema": 1,
  "generated_by": "engine/scripts/list_switches.py",
  "scope": "C, C++ and headers under engine/ (engine/tests and vendored trees other than a64-kit excluded) and the Python the builder, the lifter and the scripts run: getenv, std::getenv, _wgetenv, the code's own env helpers and table-driven reads, and os.environ.",
- "count": 1716,
+ "count": 1717,
  "switches": [
   {
    "name": "A64_",
@@ -6153,7 +6153,7 @@
    "files": [
     {
      "path": "host/hos_main.c",
-     "line": 2398
+     "line": 2402
     }
    ],
    "default": "unset",
@@ -6946,7 +6946,7 @@
    "files": [
     {
      "path": "host/hos_main.c",
-     "line": 2422
+     "line": 2426
     }
    ],
    "default": "unset",
@@ -11029,7 +11029,7 @@
    "files": [
     {
      "path": "host/hos_main.c",
-     "line": 2421
+     "line": 2425
     }
    ],
    "default": "off (unset)",
@@ -11649,7 +11649,7 @@
    "files": [
     {
      "path": "host/hos_main.c",
-     "line": 2352
+     "line": 2356
     }
    ],
    "default": "off (unset)",
@@ -12818,6 +12818,27 @@
    "comment": "(RecompLauncher sets RECOMPLAUNCHER=1 for the program its Play starts and offers a newer release itself, with its own Update button: no second question here. Its team's answer of 24 Nov 2026).",
    "documented_in": null,
    "source": "comment at builder/setup/setup.c",
+   "documented": true,
+   "set_via": "In the process environment (or in a file named by `HOS_ENV_FILE`); `hookshot_env.txt` refuses this one.",
+   "use": null
+  },
+  {
+   "name": "RECOMPLAUNCHER_DATA",
+   "area": "renderer",
+   "group": "Rendering and GPU",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hos_main.c",
+     "line": 2318
+    }
+   ],
+   "default": "unset",
+   "values": "text",
+   "explanation": "(RecompLauncher) its data folder ({data}, RECOMPLAUNCHER_DATA) holds what user/ holds, saves in its save/, on every system; --user still wins.",
+   "comment": "(RecompLauncher) its data folder ({data}, RECOMPLAUNCHER_DATA) holds what user/ holds, saves in its save/, on every system; --user still wins.",
+   "documented_in": null,
+   "source": "comment at host/hos_main.c",
    "documented": true,
    "set_via": "In the process environment (or in a file named by `HOS_ENV_FILE`); `hookshot_env.txt` refuses this one.",
    "use": null
