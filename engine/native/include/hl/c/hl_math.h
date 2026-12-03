@@ -277,6 +277,11 @@ typedef struct {
 } hl_math_bone;
 int hl_math_bone_deform(const hl_math_bone *b, const hl_math_exact *ex);
 
+/* the skinning matrix kernel 0x81cdff40 (hl/math/Skin.h): count matrices of 64 bytes at in, each times the palette matrix its 16-bit
+   index names, then times the post matrix, into out (which may be in itself). Returns 0 done, 1 the buffers overlap otherwise,
+   2 a value outside the rules; nothing is written for 1 and 2. */
+int hl_math_skin(int32_t count, const void *index, const void *in, const void *palette, const void *post, void *out, int fz);
+
 /* The calling thread's reason the last declining kernel gave up (hl::math::Why: 0 none; see hl/math/Exact.h), cleared
    by the call; values gets the operation's operands and result (bits). */
 int hl_math_last_why(uint64_t values[3]);

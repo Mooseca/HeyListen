@@ -2551,3 +2551,60 @@ Order from the owner: measure first, a unit only where it pays, native by defaul
 **38.3 The integrate operator's hot inner part.** An instruction-level profile of 0x8003dac0 (a local script that puts counters and rdtsc at its 351 labels and 130 call sites, build cl5; the lifted text restored byte for byte): 665 block entries and 17,500 lifted lines a call; one loop (0x8003fe00 .. 0x80040400, 38 blocks, 25 entries a call, 800 lifted lines an iteration, scalar single-precision code) holds 91 % of the lines, with five calls an iteration: 0x80021a20, 0x80040a30 (three), and **0x85751760 (371 ticks, 22 % of the function's time)**. That one is the game's libm single-precision sine: pure double-precision arithmetic, called from about 1,000 sites (44.7 times a player's cloth root call, 5 to 6 million times in a 100 s run of any scene). The rest of the loop has no lane structure and four more calls: a port of it is not a candidate (about 1.25 ticks a lifted line translated).
 
 **38.4 Unit `sinf` (0x85751760, gate).** The function is the optimised-routines sinf: |y| below pi/4 a three-term polynomial (the tiny arguments are returned as they are), up to |y| < 120 a rounded quadrant (FRINTA) and a sine or cosine polynomial from two coefficient sets chosen by n & 2 and the sign by n & 3; larger arguments go to two other routines (declined). `hl::math::sinf_fast` (Sinf.cpp) is the instruction stream on doubles, operation for operation (the widening, the plain products, the FMADDs fused, the one narrowing), the 232 bytes of table read from the guest's memory at every call (`SINF_TAB`; nothing of them in the tree); the driver (`run_sinf`) writes v0 = {answer, 0, 0, 0}, zeroes the upper halves of d8 and d9 as the function's epilogue does and raises IXC when the narrowing lost a bit; declined before anything is written for |y| >= 120, NaN, infinity, a denormal or a tiny result (the translation runs). Proof: math_test.cpp `sinf_matches_the_source` (the sinf written from its source, a synthetic table of our own, 3,005,646 inputs over every exponent, the range boundaries, multiples of pi/2 and their neighbours, 0 differences); the replay check on the four scenes (build cl6, `HL_MATH_CHECK=1`, every call compared: v0, the upper halves of d8 and d9, FPSR): **5,177,911 (Kokiri village), 5,404,458 (Kakariko), 5,330,943 (Hyrule Field), 6,187,270 (Market) calls compared, 0 mismatches, 0 FPSR differences**; 2,595 / 5,150 / 7,436 / 2,471 declined (large arguments). Cost: **183 ticks a call translated (173 / 183 / 190) against 117 native (114 / 117 / 122): 0.64, lower in every pair** (three runs a side interleaved, build cl7, Market, HL_MATH_TIME, 45 M calls a run; both sides inside the same timing wrapper, whose two time-stamp reads are about 55 of those ticks, so the call itself goes from about 128 to about 62). Inside the player's cloth root the same call reads 371 ticks (cold caches, 44.7 calls a root): the saving there is about 14,000 ticks a root call of 982,000 (1.4 %). Native by default (`validated = 1`); `HL_MATH_UNITS` without `sinf` gives the translation back. `HL_MATH_SINF=0` keeps the gate and declines every call (for A / B under HL_MATH_TIME).
+
+## 39. The skinning step's matrix kernel `0x81cdff40` (unit `skin`, stream JOBS10)
+
+`0x81cdff40` is the one call of the skinning operator `0x81db9a40` (game-cpu.md, eleventh session: 4.1 % of the player's cloth root, one
+call a skinning, 3.3 skinnings a root) that carries half of its time: **a batch of 4x4 matrix products**. Arguments: x0 a post matrix
+(64 bytes: four rows of four floats), x1 a palette of 64-byte matrices, x2 an array of 16-bit palette indices, x3 the matrices to skin
+(64 bytes each), w4 the count (bits 4 to 19 the groups of sixteen, bits 0 to 3 the rest), x5 the output (64 bytes a matrix).
+
+### 39.1 What it does
+
+For each matrix M (rows M0 .. M3) with palette index k: R = M * P_k, then S = R * Post, and S is stored. The product of two matrices
+here is the affine one: the left matrix's fourth column is not read (taken as 0, 0, 0, 1), so with the right matrix's rows B0 .. B3 a
+row `a` of the left gives, lane by lane (every lane of the row is computed, the fourth included):
+
+- rows 0 to 2: `(B0 a.x + B1 a.y) + B2 a.z`;
+- row 3: `((B3 + B0 a.x) + B1 a.y) + B2 a.z`.
+
+Every operation is a single-precision product or sum with its own rounding (no fused multiply-add); the sums are the translation's
+own, in this order. **Both bodies compute this**: the sixteen-matrix body (an unrolled group of sixteen whose input loads all come
+before any of its stores, the intermediate rows spilled to a 3 KB frame) and the one-at-a-time tail for the count mod 16. This was
+established by evaluating the lifted text of the group body symbolically (a local script, not in the repository: every output
+row of the sixteen matrices reduced to the formula above, commutativity of the sums aside, 64 rows of 64 equal) and by reading the
+tail, and the replay check (39.3) is the proof against the instruction stream itself. The function restores d8 .. d15 from its
+frame (their upper halves come back zero) and leaves every other register scratch.
+
+### 39.2 The native form
+
+`hl::math::skin_apply` (`hl/math/Skin.h`, `engine/native/src/math/Skin.cpp`): the inputs checked clean once per matrix
+(`Block::chk`: finite and, under FZ, not subnormal), the products and sums on the clean operations (`mulc`, `addc`: a result must be
+a normal number above the smallest normal or an exact zero of a zero operand; the sums finite and, under FZ, normal or zero), one
+mask tested at the end. The products go to a thread-local plan and are copied to the output after the mask is tested, so a declined
+call writes nothing and the call in place (the output is the input, as the guest's order allows) is the same. Declined for an output
+that overlaps the palette's used part, the post matrix, the index array or the input at an offset (the guest's order would show it),
+and for any value the fast path does not take; the translation then runs. The driver (`hl_math.c`, `run_skin`, gate of `0x81cdff40`)
+declines an FPCR with a bit but FZ and a count of zero, marks the output written (`HOS_WRITTEN`: the matrices go to the GPU), sets the
+upper halves of d8 .. d15 and the inexact flag. `HL_MATH_SKIN=0` makes the gate decline every call (A / B inside one build).
+
+### 39.3 The check
+
+`HL_MATH_CHECK=1 HL_MATH_UNITS=skin`: the native kernel runs on the entry state, the input matrices are put back (the call may be in place), the translation runs for real, both outputs are compared byte for byte, with the FPSR (the check ORs the inexact flag in on both sides). Build jb10a (the kernel as committed) and jb10d (the same kernel plus diagnostics), the four scenes with their saves, runs of 100 s, `map:` lines confirmed, draws a frame those of play:
+
+| scene (map) | calls | compared | mismatches | FPSR differs |
+|---|---:|---:|---:|---:|
+| Market (market-spin, market-mid: Market_Child), jb10a | 292,738 | 285,305 | 0 | 0 |
+| Kakariko (castle-move, kakariko-village: KakarikoVillage_Child), jb10a | 186,363 | 177,940 | 0 | 0 |
+| Kokiri village (kokiri-idle, kokiri-village: KokiriForest_Child), jb10a | 161,255 | 153,373 | 0 | 0 |
+| Hyrule Field (hyrule-walk, hyrule-field: HyruleField_Child), jb10a | 172,294 | 164,946 | 0 | 0 |
+
+812,650 calls, 781,564 compared, **0 mismatches, 0 FPSR differences**. The calls not compared (4 %) are those the kernel declines (39.4); the groups of sixteen and the tail were both exercised (calls of 1 to 63 matrices, 9 a call on average, none above 63). The gate is installed: the mkg log of build jb10a says `f_81cdff40 in code_hot_7.c: gated` (the hash is the one of a build made here, with the repository's hot list and profile and `-Lift`), and counts 48 `NOT gated` lines, the number the brief expects (they name other functions' gates, among them the cloth timers' and several units' copies in `code_hot.c`; this session added none).
+
+### 39.4 The cost, the declined calls, what was tried
+
+**Cost** (HL_MATH_TIME, Market, build jb10a, three runs a side interleaved A B A B A B on one slot lease; A is `HL_MATH_SKIN=0`, the gate declines every call, B the default; ticks a call of the whole gate including the translation for what is declined): A **6,352 / 6,044 / 6,209** (median 6,209; 9.2 matrices a call, 674 ticks a matrix), B **3,268 / 3,182 / 3,081** (median 3,182): **0.51**. The calls the unit answers cost 2,911 / 2,793 / 2,726 (about 300 a matrix: 196 a matrix for the calls of 32 to 63); by size (run 1): 1 to 3 matrices 1,908 against 2,194 translated, 4 to 7 2,164 against 3,141, 8 to 15 3,082 against 4,178, 16 to 31 5,698 against 38,615, 32 to 63 8,011 against 28,827. A small call is dominated by the first touch of memory, which both sides pay.
+
+**What it declines** (4.9 % of the calls, 16,400 a run of 335,000, at about 10,000 ticks each: the attempt then the translation): the first values the diagnostic names are a rotation whose row 0 holds a result near 1e-15 (a cosine that did not come out as zero); its products with the palette's small entries fall below the smallest normal number, which the kernel does not take (the translation flushes them to zero under FZ and raises UFC, on its slow path, hence the 10,000). **Tried and not kept, measured**: the flush done natively on the SIMD form (build jb10c: every call exact on 873,507 replayed calls of the four scenes, 0 declined, 0 mismatches, 0 FPSR differences with UFC) costs **10,170 ticks a call** (1,104 a matrix: a micro-benchmark gives 247 ns a matrix against 33 ns for the form without the flush, the selects and flags of every operation), and the same rule as scalar code is no cheaper than the translation (346 ns a matrix on the tiny calls): so the unit declines those calls as the committed form does; the 5 % of calls cost what they cost translated. Taking them natively and cheaply would need the flush to be decided once per block (declare the tiny operands, not each result), a different kernel.
+
+Native by default (`validated = 1`): exact on 0.81 M compared calls and 0.51 of the translation's ticks.
