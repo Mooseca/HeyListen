@@ -2314,6 +2314,10 @@ static int game_main(int argc, char **argv) {
         }
         else if (!image) image = argv[i];
     }
+    {   /* (RecompLauncher) its data folder ({data}, RECOMPLAUNCHER_DATA) holds what user/ holds, saves in its save/, on every system; --user still wins */
+        const char *data = getenv("RECOMPLAUNCHER_DATA");
+        if (!hos_user_dir && data && *data) hos_user_dir = data;
+    }
 #ifdef _WIN32
     {   /* (hookshot) the Discord status (discord_rpc.c), a game run only (a --prepare-shaders run returned above). Linux starts
            it in its own main, below; on Windows it was never started: no status and no "discord:" line in any log */
