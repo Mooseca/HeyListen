@@ -570,7 +570,11 @@ extern "C" int hl_math_collide1_apply(hl_math_collide1* c) {
     a.t240 = static_cast<const uint8_t*>(c->t240);
     a.segments = c->segments != 0;
     a.fz = c->fz != 0;
+    a.plain = c->plain != 0;
     const int why = math::collide1_apply(a);
+    c->fast = a.fast ? 1 : 0;
+    c->fast_why = a.fast_why;
+    c->fast_word = a.fast_word;
     c->flags = a.flags;
     c->pushed = a.pushed;
     c->changed = a.particles;

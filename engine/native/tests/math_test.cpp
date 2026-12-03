@@ -3002,6 +3002,144 @@ void cloth_collide1() {
     }
 }
 
+bool quiet_nan_word(uint32_t w) { return (w & 0x7fc00000u) == 0x7fc00000u; }
+
+void cloth_collide1_clean_form() {
+    // Collide mode 1's clean-operation form (docs physics-loops.md 40) against the plain form (every operation NaN-carrying, the
+    // form the replay check validated against the guest's instruction stream): for random tables and particles whose fourth
+    // lane takes every kind of value (quiet NaNs of other signs and payloads, signalling NaNs, finite numbers, infinities),
+    // whose other lanes and weights now and then hold a special value, and whose capsule's fourth lanes now and then differ,
+    // the two forms must answer the same cases with the same bytes, FPSR bits, push counts and changed lists. When the clean
+    // form answers, every particle's fourth lane is the very word it had (its payload and sign as they were).
+    Rng r;
+    const uint32_t lane3_kinds[] = {0x7fc00000u, 0xffc00000u, 0x7fc12345u, 0xffdeadbeu, 0x7fffffffu, 0x7f800001u, 0xff800123u,
+                                    0x3f800000u, 0x00000000u, 0x7f800000u, 0x80000001u};
+    const uint32_t odd_values[] = {0x7fc00000u, 0x7f800000u, 0xff800000u, 0x00000001u, 0x807fffffu, 0x00800000u, 0x7f7fffffu,
+                                   0x80000000u, 0x00000000u, 0x7f800001u, 0x1e000000u, 0x5f000000u};
+    auto l_special = [](Rng& rr) { return (int)(rr.next() % 3); };
+    int by_mode[9] = {};
+    int answered_fast = 0, answered_plain_only = 0, declined = 0, pushes = 0, mismatches = 0;
+    for (int trial = 0; trial < 9000; trial++) {
+        const int np = 20;
+        std::vector<uint32_t> Pw(4 * np);
+        std::vector<float> data(4 * np);
+        const int mode = trial % 9;   // 0..2: every fourth lane quiet; 3: mixed kinds; 4: special values in lanes 0..2; 5: both; 6..8: mostly live fourth lanes (1.0 or another finite value) with some quiet NaNs, special values in 7 and 8
+        for (int i = 0; i < np; i++) {
+            for (int l = 0; l < 3; l++) {
+                const float v = r.uniform(-1.0f, 1.0f);
+                std::memcpy(&Pw[4 * i + l], &v, 4);
+                if ((mode == 4 || mode == 5 || mode == 8) && r.next() % 40 == 0) Pw[4 * i + l] = odd_values[r.next() % 12];
+            }
+            const uint32_t quiet[] = {0x7fc00000u, 0xffc00000u, 0x7fc12345u, 0xffdeadbeu, 0x7fffffffu};
+            Pw[4 * i + 3] = mode < 3 ? (mode == 0 ? 0x7fc00000u : quiet[r.next() % 5]) : lane3_kinds[r.next() % 11];
+            if (mode == 5 && r.next() % 8 == 0) Pw[4 * i + 3] = quiet[r.next() % 5];
+            if (mode >= 6) {
+                const float live = r.next() % 4 ? 1.0f : r.uniform(-3.0f, 3.0f);
+                std::memcpy(&Pw[4 * i + 3], &live, 4);
+                if (r.next() % 10 == 0) Pw[4 * i + 3] = quiet[r.next() % 5];
+                if (mode >= 7 && r.next() % 80 == 0) Pw[4 * i + 3] = lane3_kinds[r.next() % 11];
+                if (mode >= 7 && r.next() % 60 == 0) Pw[4 * i + l_special(r)] = odd_values[r.next() % 12];
+            }
+            data[4 * i + 2] = r.uniform(0.0f, 0.2f);
+        }
+        const int nrec = 8;
+        std::vector<uint8_t> t310(2 * np), t2b0(6 * nrec), t2a0(6 * 16), t270(4 * 8), t260(8 * 32), t300(2 * np), t290(6 * nrec),
+            t280(4 * 16), t250(4 * 8), t240(4 * 32);
+        auto put16 = [](std::vector<uint8_t>& v, size_t at, uint32_t x) { v[at] = (uint8_t)x; v[at + 1] = (uint8_t)(x >> 8); };
+        auto putw = [](std::vector<uint8_t>& v, size_t at, uint32_t x) { std::memcpy(v.data() + at, &x, 4); };
+        auto putf = [&](std::vector<uint8_t>& v, size_t at, float x) { uint32_t b; std::memcpy(&b, &x, 4); putw(v, at, b); };
+        for (int i = 0; i < np; i++) {
+            put16(t310, 2 * i, r.next() % 4 == 0 ? 0xffff : r.next() % nrec);
+            put16(t300, 2 * i, r.next() % 4 == 0 ? 0xffff : r.next() % nrec);
+        }
+        for (int k = 0; k < nrec; k++) {
+            put16(t2b0, 6 * k + 2, r.next() % 14);
+            t2b0[6 * k + 4] = (uint8_t)(r.next() % 4);
+            put16(t290, 6 * k + 2, r.next() % 14);
+            t290[6 * k + 4] = (uint8_t)(r.next() % 4);
+        }
+        for (int k = 0; k < 16; k++) {
+            put16(t2a0, 6 * k, r.next() % np);
+            put16(t2a0, 6 * k + 2, r.next() % np);
+            put16(t2a0, 6 * k + 4, r.next() % 8);
+            put16(t280, 4 * k, r.next() % np);
+            put16(t280, 4 * k + 2, r.next() % 8);
+        }
+        for (int k = 0; k < 8; k++) {
+            put16(t270, 4 * k, r.next() % 28);
+            t270[4 * k + 2] = (uint8_t)(r.next() % 4);
+            put16(t250, 4 * k, r.next() % 28);
+            t250[4 * k + 2] = (uint8_t)(r.next() % 4);
+        }
+        for (int k = 0; k < 32; k++) {
+            putf(t260, 8 * k, r.uniform(0.0f, 1.0f));
+            putf(t260, 8 * k + 4, r.uniform(0.0f, 1.0f));
+            putf(t240, 4 * k, r.uniform(0.0f, 1.0f));
+            if (mode >= 4 && r.next() % 60 == 0) putw(t260, 8 * k + 4 * (r.next() & 1), odd_values[r.next() % 12]);
+            if (mode >= 4 && r.next() % 60 == 0) putw(t240, 4 * k, odd_values[r.next() % 12]);
+        }
+        std::vector<uint16_t> list;
+        for (int i = 0; i < np; i++)
+            if (r.next() % 3) list.push_back((uint16_t)i);
+        hl_math_collide1 cp = {};
+        cp.count = (int32_t)list.size();
+        cp.list = list.data();
+        cp.data = data.data();
+        cp.margin_scale = r.uniform(0.5f, 1.5f);
+        for (int l = 0; l < 3; l++) {
+            cp.a[l] = r.uniform(-0.6f, 0.0f);
+            cp.b[l] = r.uniform(0.0f, 0.6f);
+        }
+        cp.a[3] = r.next() % 8 == 0 ? 2.5f : 1.0f;
+        cp.b[3] = r.next() % 16 == 0 ? -3.0f : cp.a[3];
+        if (r.next() % 50 == 0) cp.b[3] = f32(0x7fc00000u);
+        float dd[3];
+        for (int l = 0; l < 3; l++) dd[l] = cp.b[l] - cp.a[l];
+        cp.inv_l2 = 1.0f / ((dd[0] * dd[0] + dd[1] * dd[1]) + dd[2] * dd[2]);
+        cp.radius = r.uniform(0.05f, 0.4f);
+        if (mode >= 4 && r.next() % 30 == 0) std::memcpy(&cp.radius, &odd_values[r.next() % 12], 4);
+        cp.t310 = t310.data(), cp.t2b0 = t2b0.data(), cp.t2a0 = t2a0.data(), cp.t270 = t270.data(), cp.t260 = t260.data();
+        cp.t300 = t300.data(), cp.t290 = t290.data(), cp.t280 = t280.data(), cp.t250 = t250.data(), cp.t240 = t240.data();
+        cp.segments = trial % 4 != 0;
+        cp.fz = trial % 5 != 0;
+        std::vector<uint32_t> Pa = Pw, Pb = Pw;
+        hl_math_collide1 ca = cp, cb = cp;
+        ca.particles = Pa.data(), ca.plain = 1;   // the plain form
+        cb.particles = Pb.data(), cb.plain = 0;   // the default: the clean form first
+        const int wa = hl_math_collide1_apply(&ca);
+        int32_t na = 0, nb = 0;
+        std::vector<uint32_t> la(hl_math_collide1_changed(&na), hl_math_collide1_changed(&na) + na);
+        const int wb = hl_math_collide1_apply(&cb);
+        std::vector<uint32_t> lb(hl_math_collide1_changed(&nb), hl_math_collide1_changed(&nb) + nb);
+        bool same = wa == wb && Pa == Pb;
+        if (!wa) same = same && ca.flags == cb.flags && ca.pushed == cb.pushed && ca.changed == cb.changed && la == lb;
+        if (!same && ++mismatches < 4)
+            std::printf("collide1 clean form differs from the plain one: trial %d mode %d why %d / %d flags %x / %x pushed %d / %d\n", trial,
+                        mode, wa, wb, ca.flags, cb.flags, ca.pushed, cb.pushed);
+        if (wa) {
+            declined++;
+            CHECK(!cb.fast && Pb == Pw);   // (declined: nothing written)
+            continue;
+        }
+        if (cb.fast) {
+            answered_fast++;
+            by_mode[mode]++;
+            pushes += cb.pushed;
+            for (int i = 0; i < np; i++)   // (a quiet NaN fourth lane keeps its very word, payload and sign)
+                if (quiet_nan_word(Pw[4 * i + 3])) CHECK(Pb[4 * i + 3] == Pw[4 * i + 3]);
+        } else {
+            answered_plain_only++;
+        }
+    }
+    std::printf("collide1 clean form/plain: fast answered %d (%d pushes), plain only %d, declined %d, differences %d\n", answered_fast, pushes,
+                answered_plain_only, declined, mismatches);
+    std::printf("  fast answers by mode:");
+    for (int m = 0; m < 9; m++) std::printf(" %d", by_mode[m]);
+    std::puts("");
+    for (int m : {0, 1, 2, 6, 7}) CHECK(by_mode[m] > 100);   // (quiet fourth lanes of every payload; live fourth lanes)
+    CHECK(mismatches == 0 && answered_fast > 2000 && pushes > 5000 && answered_plain_only > 300 && declined > 50);
+}
+
 void cloth_capsule() {
     // The capsule contact against a plain scalar twin written from its specification (docs physics-loops.md 35): every
     // candidate in order, each operation one rounding in the guest's order; the groups of 16 take their clamp and bias
@@ -3906,6 +4044,7 @@ int main() {
     cloth_box();
     cloth_capsule();
     cloth_collide1();
+    cloth_collide1_clean_form();
     capsule_box_matches_the_register_twin();
     sinf_matches_the_source();
     skin_matches_the_twin();
