@@ -2,7 +2,7 @@
  "schema": 1,
  "generated_by": "engine/scripts/list_switches.py",
  "scope": "C, C++ and headers under engine/ (engine/tests and vendored trees other than a64-kit excluded) and the Python the builder, the lifter and the scripts run: getenv, std::getenv, _wgetenv, the code's own env helpers and table-driven reads, and os.environ.",
- "count": 1710,
+ "count": 1713,
  "switches": [
   {
    "name": "A64_",
@@ -4413,6 +4413,48 @@
    "use": null
   },
   {
+   "name": "HL_STORE_CHECK",
+   "area": "native",
+   "group": "Native engine diagnostics",
+   "audience": "diagnostic",
+   "files": [
+    {
+     "path": "host/hl_storelog.c",
+     "line": 250
+    }
+   ],
+   "default": "unset",
+   "values": "text (`1` named)",
+   "explanation": "HL_STORE_CHECK=1 (needs the check build): the physics driver's body update 0x804f5030(controller, owner) is run as translated, as always, but when the controller asks a driven update (flags +256 bit 7) and its target (three floats at +60) equals the owner's position (+0x8c, +0x9c, +0xac) bit for bit, the stores of the call are logged: (address, size, old, new). Afterwards every byte of the call whose last value is not its first (a net change) is classed by where it lies: the controller record, the owner record, the objects they point to (one more level), the call's own stack, the rest; and every store by whether it wrote the value that was there.",
+   "comment": "HL_STORE_CHECK=1 (needs the check build): the physics driver's body update 0x804f5030(controller, owner) is run as translated, as always, but when the controller asks a driven update (flags +256 bit 7) and its target (three floats at +60) equals the owner's position (+0x8c, +0x9c, +0xac) bit for bit, the stores of the call are logged: (address, size, old, new). Afterwards every byte of the call whose last value is not its first (a net change) is classed by where it lies: the controller record, the owner record, the objects they point to (one more level), the call's own stack, the rest; and every store by whether it wrote the value that was there.",
+   "documented_in": null,
+   "source": "comment at host/hl_storelog.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_STORE_CHECK_EVERY",
+   "area": "native",
+   "group": "Native engine diagnostics",
+   "audience": "diagnostic",
+   "files": [
+    {
+     "path": "host/hl_storelog.c",
+     "line": 252
+    }
+   ],
+   "default": "unset",
+   "values": "text",
+   "explanation": "The table is written to the game log every 10 s, cumulative. HL_STORE_CHECK_EVERY=<n>: log only one at-target call in n (default 1). Nothing the call writes is changed.",
+   "comment": "The table is written to the game log every 10 s, cumulative. HL_STORE_CHECK_EVERY=<n>: log only one at-target call in n (default 1). Nothing the call writes is changed.",
+   "documented_in": null,
+   "source": "comment at host/hl_storelog.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
    "name": "HL_STREAM",
    "area": "native",
    "group": "Native engine",
@@ -5383,12 +5425,12 @@
    "files": [
     {
      "path": "nx2/build.py",
-     "line": 1053
+     "line": 1056
     }
    ],
    "default": "off (unset)",
    "values": "on or off (0, false, off, no and empty are off)",
-   "explanation": "undocumented: nx2/build.py:1053 reads it as an on/off switch: `GATE = None if os.environ.get(\"HOOKSHOT_MEM_GATE\") == \"0\" else MemoryGate()`. No comment in the source says what it changes.",
+   "explanation": "undocumented: nx2/build.py:1056 reads it as an on/off switch: `GATE = None if os.environ.get(\"HOOKSHOT_MEM_GATE\") == \"0\" else MemoryGate()`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -5745,12 +5787,12 @@
    "files": [
     {
      "path": "nx2/build.py",
-     "line": 1132
+     "line": 1135
     }
    ],
    "default": "",
    "values": "text",
-   "explanation": "undocumented: nx2/build.py:1132 reads it as a text value: `sdl = os.environ.get(\"HOOKSHOT_SDL2\", \"\") # (libSDL2-2.0.so.0 beside it, when the AppImage brings one)`. No comment in the source says what it changes.",
+   "explanation": "undocumented: nx2/build.py:1135 reads it as a text value: `sdl = os.environ.get(\"HOOKSHOT_SDL2\", \"\") # (libSDL2-2.0.so.0 beside it, when the AppImage brings one)`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -5895,7 +5937,7 @@
    "files": [
     {
      "path": "nx2/build.py",
-     "line": 1055
+     "line": 1058
     },
     {
      "path": "nx2/make_game.py",
@@ -5904,7 +5946,7 @@
    ],
    "default": "unset",
    "values": "text",
-   "explanation": "undocumented: nx2/build.py:1055 reads it as a text value: `counted, expected, pending = os.environ.get(\"HOOKSHOT_TIMES\"), {}, []`. No comment in the source says what it changes.",
+   "explanation": "undocumented: nx2/build.py:1058 reads it as a text value: `counted, expected, pending = os.environ.get(\"HOOKSHOT_TIMES\"), {}, []`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -6019,7 +6061,7 @@
    "files": [
     {
      "path": "nx2/build.py",
-     "line": 924
+     "line": 927
     },
     {
      "path": "nx2/make_game.py",
@@ -6032,7 +6074,7 @@
    ],
    "default": "",
    "values": "text",
-   "explanation": "undocumented: nx2/build.py:924 reads it as a text value: `vk_prebuilt = os.environ.get(\"HOOKSHOT_VK_PREBUILT\", \"\")`. No comment in the source says what it changes.",
+   "explanation": "undocumented: nx2/build.py:927 reads it as a text value: `vk_prebuilt = os.environ.get(\"HOOKSHOT_VK_PREBUILT\", \"\")`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -14615,12 +14657,12 @@
    "files": [
     {
      "path": "nx2/build.py",
-     "line": 825
+     "line": 828
     }
    ],
    "default": "100000",
    "values": "a whole number",
-   "explanation": "undocumented: nx2/build.py:825 reads it as a number: `_cap = \"-capture-tracking-max-uses-to-explore=\" + os.environ.get(\"RX_HOT_CAPTURE\", \"100000\").strip()`. No comment in the source says what it changes.",
+   "explanation": "undocumented: nx2/build.py:828 reads it as a number: `_cap = \"-capture-tracking-max-uses-to-explore=\" + os.environ.get(\"RX_HOT_CAPTURE\", \"100000\").strip()`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -14636,12 +14678,12 @@
    "files": [
     {
      "path": "nx2/build.py",
-     "line": 820
+     "line": 823
     }
    ],
    "default": "",
    "values": "text",
-   "explanation": "undocumented: nx2/build.py:820 reads it as a text value: `hot_fl = hot_fl + os.environ.get(\"RX_HOT_FLAGS\", \"\").split()`. No comment in the source says what it changes.",
+   "explanation": "undocumented: nx2/build.py:823 reads it as a text value: `hot_fl = hot_fl + os.environ.get(\"RX_HOT_FLAGS\", \"\").split()`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -14657,12 +14699,12 @@
    "files": [
     {
      "path": "nx2/build.py",
-     "line": 817
+     "line": 820
     }
    ],
    "default": "O2",
    "values": "text (`1` named)",
-   "explanation": "undocumented: nx2/build.py:817 reads it as a text value: `hot_fl = [(\"-\" + os.environ.get(\"RX_HOT_OPT\", \"O2\")) if f == \"-\" + a.opt else f for f in fl]`. No comment in the source says what it changes.",
+   "explanation": "undocumented: nx2/build.py:820 reads it as a text value: `hot_fl = [(\"-\" + os.environ.get(\"RX_HOT_OPT\", \"O2\")) if f == \"-\" + a.opt else f for f in fl]`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -15000,7 +15042,7 @@
    "files": [
     {
      "path": "nx2/build.py",
-     "line": 563
+     "line": 566
     },
     {
      "path": "nx2/make_game.py",
@@ -15029,9 +15071,9 @@
     }
    ],
    "default": "off (unset)",
-   "values": "on or off (0, false, off, no and empty are off)",
+   "values": "on or off (0, false, off, no and empty are off); the description names `1`",
    "explanation": "The lifted game's stores mark only pages the GPU can read (a bit per page, `host/mark_bitmap.c`, `nx2/rtgen.py`; Longshot 35a4a9fc, #1617). Off by default: measured on the main PC (Ryzen 7 7800X3D, RTX 5070, castle-move, 3 interleaved rounds against the same build without it) 87.0 -> 85.9 fps, inside the runs' spread either way and the 1% lows a little lower, because our mark grouping already removed the cost (Longshot's +11% was on an ungrouped build). Unset or `0` (also `off`, `false`, `no`): every lifted store marks its page, and none of the bitmap is built; the host's own writes mark every page either way.",
-   "comment": "Off by default (RX_MARK_BITMAP=1 turns it on): measured on the main PC # (Ryzen 7 7800X3D, RTX 5070, castle-move, 3 interleaved rounds against the same build without it) 87.0 -> 85.9 fps, # within the runs' spread either way, and the 1% lows a little lower: our mark grouping (A64_MARK_STACK/FRAME, # group_marks: 155k shared marks for 689k stores) already removed the cost Longshot measured on an ungrouped build # (a 5600X: 40.4 -> 46.1 fps). With it off the bitmap is not built either: no 16 MB table, and map_add sets no bits MARK_BITMAP = [\"-DA64_MARK_BITMAP\"] if os.environ.get(\"RX_MARK_BITMAP\", \"\").strip().lower() in (\"1\", \"on\", \"true\", \"yes\") else [] # (hookshot) the host CPU the lifted game and the runtime are built for: x86-64-v3 (AVX2, FMA, BMI1/2, LZCNT, # MOVBE; Haswell and Zen 1 on).",
+   "comment": "Off by default (RX_MARK_BITMAP=1 turns it on): measured on the main PC # (Ryzen 7 7800X3D, RTX 5070, castle-move, 3 interleaved rounds against the same build without it) 87.0 -> 85.9 fps, # within the runs' spread either way, and the 1% lows a little lower: our mark grouping (A64_MARK_STACK/FRAME, # group_marks: 155k shared marks for 689k stores) already removed the cost Longshot measured on an ungrouped build # (a 5600X: 40.4 -> 46.1 fps). With it off the bitmap is not built either: no 16 MB table, and map_add sets no bits MARK_BITMAP = [\"-DA64_MARK_BITMAP\"] if os.environ.get(\"RX_MARK_BITMAP\", \"\").strip().lower() in (\"1\", \"on\", \"true\", \"yes\") else [] # (JOBS13) RX_STORE_LOG=1: a CHECK build whose store helpers log (address, size, old, new) while a host flag is set # (nx2/rtgen.py A64_STORE_LOG, host/hl_storelog.c).",
    "documented_in": "development.md",
    "source": "development.md",
    "documented": true,
@@ -16857,11 +16899,11 @@
    "files": [
     {
      "path": "nx2/build.py",
-     "line": 951
+     "line": 954
     },
     {
      "path": "nx2/build.py",
-     "line": 1144
+     "line": 1147
     }
    ],
    "default": "off (unset)",
@@ -17346,6 +17388,31 @@
    "source": "comment at gpu/render/rx_core.cpp",
    "documented": true,
    "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "RX_STORE_LOG",
+   "area": "build",
+   "group": "Build behaviour and paths",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "nx2/build.py",
+     "line": 556
+    },
+    {
+     "path": "nx2/hl_gates.py",
+     "line": 580
+    }
+   ],
+   "default": "off (unset)",
+   "values": "on or off (0, false, off, no and empty are off); the description names `1`",
+   "explanation": "With it off the bitmap is not built either: no 16 MB table, and map_add sets no bits MARK_BITMAP = [\"-DA64_MARK_BITMAP\"] if os.environ.get(\"RX_MARK_BITMAP\", \"\").strip().lower() in (\"1\", \"on\", \"true\", \"yes\") else [] # (JOBS13) RX_STORE_LOG=1: a CHECK build whose store helpers log (address, size, old, new) while a host flag is set # (nx2/rtgen.py A64_STORE_LOG, host/hl_storelog.c). Off: the helpers and the lifted text are what they were. STORE_LOG = [\"-DA64_STORE_LOG\"] if os.environ.get(\"RX_STORE_LOG\", \"\").strip().lower() in (\"1\", \"on\", \"true\", \"yes\") else [] # (hookshot) the host CPU the lifted game and the runtime are built for: x86-64-v3 (AVX2, FMA, BMI1/2, LZCNT, # MOVBE; Haswell and Zen 1 on).",
+   "comment": "With it off the bitmap is not built either: no 16 MB table, and map_add sets no bits MARK_BITMAP = [\"-DA64_MARK_BITMAP\"] if os.environ.get(\"RX_MARK_BITMAP\", \"\").strip().lower() in (\"1\", \"on\", \"true\", \"yes\") else [] # (JOBS13) RX_STORE_LOG=1: a CHECK build whose store helpers log (address, size, old, new) while a host flag is set # (nx2/rtgen.py A64_STORE_LOG, host/hl_storelog.c). Off: the helpers and the lifted text are what they were. STORE_LOG = [\"-DA64_STORE_LOG\"] if os.environ.get(\"RX_STORE_LOG\", \"\").strip().lower() in (\"1\", \"on\", \"true\", \"yes\") else [] # (hookshot) the host CPU the lifted game and the runtime are built for: x86-64-v3 (AVX2, FMA, BMI1/2, LZCNT, # MOVBE; Haswell and Zen 1 on).",
+   "documented_in": null,
+   "source": "comment at nx2/build.py",
+   "documented": true,
+   "set_via": "In the build's environment (the builder or the command line), before the build runs.",
    "use": null
   },
   {
@@ -29368,15 +29435,15 @@
    "files": [
     {
      "path": "nx2/build.py",
-     "line": 771
+     "line": 774
     },
     {
      "path": "nx2/build.py",
-     "line": 808
+     "line": 811
     },
     {
      "path": "nx2/build.py",
-     "line": 1039
+     "line": 1042
     }
    ],
    "default": "off (unset)",
