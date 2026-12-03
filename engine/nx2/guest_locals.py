@@ -78,13 +78,31 @@ def keep_entered_below(lifter):
     return len(below)
 
 
+def hot_locals():
+    """A64_HOT_LOCALS (lift time, so in the lift key; off unless 1): the hot functions get their most used general registers (and SP)
+    as C locals, as every other function has them (JOBS8, game-cpu.md "Tenth session"). The vector registers and the flags stay in
+    the context, and the instruction texts stay the plain1 ones (the FP blocks, whose shapes read the context, are made first, and
+    the PGO profile's control flow is the same: renaming c->x[N] to locals adds no branch); only the context traffic of the
+    general registers changes: they are written back where code outside the function can see them (calls, returns, tail calls,
+    SVCs, traps, indirect jumps: the lifter's marks) and not after every instruction"""
+    v = os.environ.get("A64_HOT_LOCALS", "0").strip().lower()
+    if v in ("", "0", "off", "false", "no"):
+        return False
+    if v in ("1", "on", "true", "yes"):
+        return True
+    raise SystemExit("A64_HOT_LOCALS=%s: 1 or 0" % os.environ.get("A64_HOT_LOCALS"))
+
+
 def keep_hot(lifter):
     """the hot functions (A64_HOT_FUNCS) keep the context: into lifter.no_local, and into lifter.plain1 (written without
     nx2/vecfp.py's `if` and nx2/fastvec.py's rewrite: the PGO profile was recorded on their control flow, which a wrapped
-    instruction or a removed byte loop changes, and clang drops a profile whose function hash differs)"""
+    instruction or a removed byte loop changes, and clang drops a profile whose function hash differs). With A64_HOT_LOCALS=1
+    they are written without the `if` all the same (plain1) but with locals: not into no_local (the functions the text edits,
+    the gates and the splices name were put there before: keep_mentioned, keep_spliced, keep_entered_below stay in the context)"""
     names = a64_lift.hot_functions()
     hot = {e for e in lifter.funcs if lifter.fname(e) in names}
-    lifter.no_local |= hot
+    if not hot_locals():
+        lifter.no_local |= hot
     lifter.plain1 |= hot - lifter.plain0
     return len(hot)
 
@@ -206,6 +224,9 @@ def check_patched(gen):
 
 
 _keep = [False]   # (the function being emitted keeps its context: emit_function below sets it for localize_regs)
+_hot = [None]     # (A64_HOT_LOCALS: the entry of the hot function being emitted with locals, else None)
+_pre_hot = set()  # (the hot functions whose hot passes ran before the locals: the lift's own call of hot_text leaves them as they are)
+_chain = [lambda text: text]   # (the lift's hot_text, with every pass installed on it: install_hot)
 _installed = False
 
 
@@ -257,8 +278,40 @@ def install():
         finally:
             a64_lift.local_flags = local_flags
 
+    def hot_localized(text, dirty):
+        """(A64_HOT_LOCALS) a hot function with locals: the hot passes on the text first (their shapes spell c->vreg[N], c->x[N] and
+        the helpers' names: after the renaming they would find nothing), then the general and vector registers as locals; the flags
+        stay in the context: the text is the plain1 one (a64_fcmp32 and the FP blocks' commit write c->n, c->z ... themselves)"""
+        text = _chain[0](text)
+        a64_lift.local_flags = lambda: False
+        # (nativefp.localize_regs runs nx2/fastvec.py's two passes on a function with locals before it renames the vector registers: a
+        # hot function is written without them, the PGO profile was recorded on the control flow they change)
+        saved = {n: os.environ.get(n) for n in ("A64_VBYTES", "A64_VMOVES")}
+        os.environ["A64_VBYTES"] = os.environ["A64_VMOVES"] = "0"
+        # (the vector registers stay in the context: a vector register as a two-word local read whole by the next block is a store-forwarding
+        # stall on x86 (tools/bench/lifter_mb --locals: a Q load read by the next op 0.62 -> 0.80 ns, a scalar FNEG read whole 0.55 -> 0.84 ns),
+        # and the blocks' loads and stores of a run are one 16-byte access each)
+        import nativefp
+        vref = nativefp.VREG_REF
+        nativefp.VREG_REF = re.compile(r"(?!)")
+        try:
+            return base_localize(text, True, dirty)
+        finally:
+            nativefp.VREG_REF = vref
+            a64_lift.local_flags = local_flags
+            for n, v in saved.items():
+                if v is None:
+                    os.environ.pop(n, None)
+                else:
+                    os.environ[n] = v
+
     def localize_regs(text, local, dirty):
-        return kept(text) if _keep[0] else base_localize(text, local, dirty)
+        if _keep[0]:
+            return kept(text)
+        if _hot[0] is not None:
+            _pre_hot.add(_hot[0])
+            return hot_localized(text, dirty)
+        return base_localize(text, local, dirty)
 
     def op_text(t, fpx):
         r = base_op_text(t, fpx)
@@ -291,6 +344,7 @@ def install():
 
     def emit_function(self, e, texts):
         _keep[0] = e in self.no_local
+        _hot[0] = e if (hot_locals() and e in self.plain1 and e not in self.no_local and not _keep[0]) else None
         try:
             if e in self.plain0:
                 texts = _View(texts, plain0_of)
@@ -301,6 +355,7 @@ def install():
             return base_emit(self, e, texts)
         finally:
             _keep[0] = False
+            _hot[0] = None
 
     a64_lift.localize_regs = localize_regs
     a64_lift.op_text = op_text
@@ -315,3 +370,24 @@ def install():
         self.plain0 = fastvec.PLAIN0   # (functions written with the lift's own passes off: the text edits' hashes were recorded against it)
 
     a64_lift.Lifter.__init__ = init
+
+
+_HEAD = re.compile(r"^void f_([0-9a-f]{8})\(", re.M)
+
+
+def install_hot():
+    """A64_HOT_LOCALS: a64_lift.hot_text wrapped, after every pass that wraps it (nx2/nativefp.py): a hot function written with locals
+    had the whole hot_text applied before its registers were renamed (hot_localized), so the lift's call after it must not apply it
+    again. Once; nothing with the option off"""
+    if not hot_locals() or getattr(install_hot, "done", False):
+        return
+    install_hot.done = True
+    chain = a64_lift.hot_text
+    _chain[0] = chain
+
+    def hot_text(text):
+        m = _HEAD.search(text[:400])
+        if m and int(m.group(1), 16) in _pre_hot:
+            return text
+        return chain(text)
+    a64_lift.hot_text = hot_text

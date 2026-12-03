@@ -569,3 +569,208 @@ Market (Market_Child, 23 shots, the last at frame 13,800), Kakariko (31), Kokiri
 `0x8003dac0`'s instruction-level profile (item 5), and a cheaper mode 1 (the two translated callees of its prologue, the candidate box function and the key lookup, are called as the guest calls them).
 
 Windows suite: 602 passed, 3 failed (the three known), 65 skipped; Linux native test (`wsl`, g++ -Werror): ok.
+
+
+# Ninth session (JOBS7, 2 December 2026): the player's job, profiled whole
+
+Tool added (build jb7a, host only): `HOS_SAMPLE_JOBS=1` (with `HOS_SAMPLE_ALL`) appends to each sampled thread's line the job it runs, `;#<function>:<object>`, from the dispatcher's marks (`hos_sample_job_mark`, kept only while the switch is set); `HOS_SAMPLE_ONLY=<text>` samples only threads whose name holds the text; `HOS_SAMPLE_MS=<n>` sets the pause between rounds (2). It removes the need for a 3 s trace window: the stack (16 frames) never reached the job root, the mark does. Runs: executors only, 1 ms rounds, 60 s (Market, `market-spin` with `market-mid`) and 90 s (Field, `hyrule-walk` with `hyrule-field`) of sampling, maps confirmed, 2,354 / 1,978 draws a frame. **The sampler suspends the executors: the runs went at 24.7 and 49.4 fps, so read shares, not times.** The player's job is the one object of 0x800b3ce0 with an order of magnitude more samples than the 25 others (Market 1,626, Field 3,968).
+
+## The table (shares of the player's object's running samples; idle = blocked in the host)
+
+| | Market (1,374 running, idle 252 = 15.5 % of all) | Field (3,360 running, idle 608 = 15.3 %) |
+|---|---:|---:|
+| animation and state, `0x8030b390` | 42.4 % | 48.1 % |
+| of it the animation evaluator `0x801d7ac0` > `0x801d99a0` (inclusive) | 25.5 % | 26.7 % + 2.3 |
+| of it `0x8030c240` (queries: `0x803120f0` > `0x80312220`, `0x80337360`, `0x803196f0`) | 16.2 % | 15.3 % |
+| cloth, `0x80186a00` > `0x80168320` (the player's own thread steps the cloth: `0x8016b150`) | 40.7 % (`0x8016b150` 24.6 %) | 35.5 % (19.5 %) |
+| the rest of the actor update (`hos_oot_lift_player`, `0x802cf7f0`, ...) | about 4 % | about 3 % |
+| the job's frame around the update (`0x82c3fab0`: 8 other callees) | 13 % | 12.6 % |
+| idle: the wait for the cloth runners (event wait) | 228 of 252 | 567 of 608 |
+
+Largest self times (innermost lifted function, native callees included), Market / Field: `0x801d99a0` 16.4 / 20.5 %; `0x80168320` 10.8 / 8.6 %; `0x80162aa0` 4.0 / 3.8 %; `0x8003dac0` 3.3 / 3.5 %; `0x81b56de0` 3.2 / 2.7 %; `0x801d7ac0` 2.4 / 2.3 %; `0x81a4a540` 2.4 / 2.5 %; `0x818623a0` 2.3 / 2.5 % (these two and `0x81a20b40` 2.6 % in the Field are the Havok ray cast under `0x8121d820`, 6.5 % of the job together); `0x81b5a3c0` 1.9 / 1.8 %; `0x81db9a40` 1.7 %. Then nothing above 1.8 %: the top ten hold 47 % (Market) and 51 % (Field).
+
+Where the samples sit (instruction at the sampled address, `ipc.py`, local): in `0x801d99a0` 27 % loads and 32 % stores (the stores are the lifter's register file traffic around calls, not the game's data), 13 % compares, 7 % floating-point arithmetic; over the whole job 33 to 37 % stores, 20 % loads, 6 to 7 % arithmetic. The addresses are flat: `0x801d99a0` has 689 samples (Field) over about a thousand distinct addresses, the best five hold 6 %; `0x80168320` (208 KB of straight code, 5,000 lifted lines, run twice a frame) 289 samples, none above 3 %. In the cloth job's runners (`0x8007f6c0`, Market, 1,536 samples): `0x8003dac0` 13.6 %, native callees 25 % together, `0x81b47080` 6.1 %, `0x81db9a40` 5.7 %, `0x81cdff40` 5.3 %, `0x81b3a558` 4.9 %: also flat. Calls a frame: not measured for these functions (no counter exists outside the cloth gates; the map's figure for the evaluator is about 548 evaluations a frame over all actors).
+
+## What it says
+
+- **No function pays on its own.** One percent of the job's running samples is about 7 us here and perhaps 16 us on the 3050 (job 1.94 ms there). The largest candidate, the evaluator, is an interpreter of animation nodes with no loop and no arithmetic to port (one path a call, samples spread over a 1 MB function): a port would be the whole function for a 5 to 10 % gain on a 16 to 20 % share, i.e. 1 to 2 % of the job. `0x85751760` (an SDK sine/cosine style routine, 384 ticks a call, 0.9 % of the job) is the only short exact port in sight and is worth under 15 us on the 3050. I wrote no native unit: none clears "exact AND worth its cost".
+- **The job is half cloth and half animation, and both halves are on the player's own thread in series.** Cloth (the player's thread steps part of it itself, then waits 15 % of the object's samples for the other runners) 40 to 50 % of the object; animation and queries 42 to 48 %. Per the call order in `0x82c415e0` the animation (line 685) comes before the cloth start (883), and inside `0x8030b390` the queries `0x8030c240` and the evaluator `0x801d7ac0` are called from one loop over the animation controller's entries, interleaved: so a split of the queries onto an idle executor needs the loop's data flow read first (not done: it would also need a second guest context with its own stack for the other thread, and the allocators' thread-local state is unknown). That is the one lever that could be large (16 % of the job, 15 % in the Field, the Havok ray casts alone 6.5 %), and it is not proven exact or even possible.
+- The pilot's note of 3 Dec (3050: the capsule unit cut the player's wait for cloth 290 to 152 us in the Field, 325 to 244 in the Market, but the main thread's stage wait did not move in the Field): another phase then holds the frame; this profile says the player's job has little left that is cheap.
+
+Not done: `0x8003dac0`, skinning and mode 1's prologue callees (the pilot gave them to another machine); the loop data-flow read of `0x8030b390`; the interleaved traces (nothing changed in the game's behaviour). Windows suite not re-run: the commit adds host code used only under `HOS_SAMPLE_JOBS`.
+
+
+# Tenth session (JOBS8, 2 December 2026): the lifter's register-file traffic in the hot translated code
+
+Order: say exactly how much of the translated code's time is the guest register file going to and from memory (JOBS7 read 33 to 37 % of the player's job on stores), read how the lifter keeps registers, and cut the largest class behind a lifter option. Builds: jb7a (the control: the tip, JOBS7's host-only change, no lifter change), jb8a (the tip plus a first version of `A64_HOT_LOCALS=1`: crashed at boot, see 3), jb8b (the second version, the one measured). Samples of JOBS7 (`j7-s1`, Market, `j7-s2`, Field: executors only, 1 ms rounds, `HOS_SAMPLE_JOBS`), read with `E:\OOT\scratch-jobs\j8\cls.py` (local tools: a classifier of the instruction under each sampled address, using the build's map and `llvm-objdump`). Before the first commit of this session the suites were run on the tip `3654015a7` (the previous session's host sampler code): the Windows suite gave 601 passed, 4 failed, 65 skipped: the three known failures plus `tests/test_stack_commit.py`, which passes alone (it fails under the suite's load, as written in the brief); the Linux native test (`wsl`, `g++ -Werror`): ok. That commit broke nothing.
+
+## 1. What the samples sit on (measured)
+
+### Which instruction a sample belongs to
+
+A sample is taken by suspending the thread; the address it reads is the instruction **after** the one that has not finished. JOBS7 (and JOBS2's table) read the instruction AT the address; reading the samples' top addresses in `f_801d99a0` shows that is one too late: the sample sits on a compare or on a store to the context that follows a byte or word load from the game's memory, i.e. on the instruction that comes right after the load, which is the instruction that waited. So the stores JOBS7 counted (33 to 37 %) are mostly the instruction after a stalled load. Both readings are given below, "the instruction before the sampled address" first (the one that waited; the better reading, an inference from the pattern above, not proven) and "the instruction at it" second (JOBS7's, the upper bound for stores).
+
+### The classes
+
+Shares of the running samples of the selection, `before / at`. "job" is the player's object of the actors' job 0x800b3ce0 (Market 5.2 M, Field 3.5 M weight), "all" is every sample of every executor. The host leaves (the native units, `obj`, the dispatcher: not translated code) are 9 to 10 % of the job and 20 to 26 % of "all", so shares of the translated code alone are a quarter higher in "all". Classes come from the instruction text in the build's disassembly: a context access is a memory operand off the context pointer (no index register, displacement below 0x400, base not the stack), a guest access is one with an index register (the guest base), a write mark is the byte store of 1 into `a64_dirty` and the shift and mask before it, the host stack is `rsp`-based.
+
+| class | Market job | Field job | Market all | Field all |
+|---|---:|---:|---:|---:|
+| loads from guest memory | 29.2 / 6.5 | 23.9 / 6.1 | 31.5 / 5.9 | 23.6 / 5.3 |
+| stores to guest memory | 1.9 / 1.6 | 1.4 / 1.8 | 2.0 / 1.5 | 2.4 / 1.9 |
+| write marks | 1.3 / 0.5 | 1.2 / 0.8 | 1.5 / 1.3 | 1.5 / 1.6 |
+| context: general registers, load | 6.9 / 4.9 | 7.7 / 4.5 | 4.9 / 3.5 | 5.2 / 3.6 |
+| context: general registers, store | 4.1 / 19.6 | 4.1 / 16.5 | 2.6 / 19.0 | 2.6 / 14.0 |
+| context: vector registers (load + store) | 2.0 / 4.1 | 2.8 / 3.8 | 2.3 / 3.4 | 2.2 / 3.1 |
+| context: flags, FPCR/FPSR, other | 3.1 / 0.9 | 3.0 / 1.6 | 1.7 / 1.1 | 1.6 / 1.0 |
+| loop polls | 1.9 / 0.3 | 1.9 / 0.5 | 2.1 / 0.3 | 2.2 / 0.3 |
+| host stack: spills, reloads, pushes, pops | 6.6 / 7.0 | 6.4 / 6.8 | 6.3 / 5.4 | 6.8 / 5.5 |
+| host globals and other memory | 1.7 / 1.1 | 1.9 / 1.0 | 1.4 / 0.6 | 1.6 / 0.6 |
+| call / return / indirect jump glue | 0.0 / 0.4 | 0.3 / 0.1 | 0.3 / 0.2 | 0.3 / 0.2 |
+| floating point and vector compute | 14.5 / 13.3 | 15.3 / 14.7 | 8.4 / 8.2 | 8.3 / 8.1 |
+| integer, compare, branch | 16.9 / 29.9 | 19.2 / 31.0 | 13.1 / 27.9 | 13.9 / 27.2 |
+| host leaf: floating-point helpers | 0.3 / 0.3 | 0.8 / 0.8 | 0.5 / 0.5 | 0.7 / 0.7 |
+| host leaf: indirect-call lookup | 0.1 / 0.1 | 0.4 / 0.4 | 1.0 / 1.0 | 0.8 / 0.8 |
+| host leaf: other (native units, handles, runtime) | 9.4 / 9.4 | 9.7 / 9.7 | 20.2 / 20.2 | 26.1 / 26.1 |
+| **context traffic, all** | **16.1 / 29.5** | **17.6 / 26.3** | **11.5 / 27.0** | **11.5 / 21.8** |
+
+What it says:
+
+- **The traffic is the lifter's, and it is 12 to 18 % of the samples, not a third.** Context loads and stores together are 16.1 % (Market job) and 17.6 % (Field job) of the samples, 11.5 % of all executor samples (Market and Field), with the instruction that waited, and 29.5 % / 26.3 % (job) and 27.0 % / 21.8 % (all) with the instruction after it. Add the host stack (the compiler's spills and reloads of its own values, 6 to 7 %: 28,700 reloads in the 207,000 instructions of `f_801d99a0`, 24 % of them of one slot, the context pointer itself) and the write marks, polls and glue: 22 to 26 % (job, before). The old estimate of GAMECPU2 (at most 17 % of the samples are our additions, 5 % faster code at best) stands; JOBS7's 33 to 37 % came from reading the instruction after the stalled load.
+- **Guest loads are the bound**: 29 % (Market job) and 24 % (Field job) of the job's samples, 31 % in `f_801d99a0`, as GAMECPU2 found (46 % of its Market sample; the executors' leaves in native units dilute it here).
+- **Where it sits, per function** (job, Market, before / at; the five functions of the order; `f_804f5030` has no samples in the player's job, its column is over all executors):
+
+| class (before / at) | 801d99a0 | 80168320 | 80162aa0 | 8003dac0 | 804f5030 |
+|---|---:|---:|---:|---:|---:|
+| share of the job's (804f5030: all) samples | 16.7 % | 9.6 % | 3.9 % | 3.0 % | 0.5 % |
+| loads from guest memory | 40.6 / 8.2 | 23.0 / 4.2 | 18.2 / 1.9 | 8.3 / 5.2 | 12.3 / 5.5 |
+| context, all | 26.5 / 32.3 | 10.7 / 31.1 | 8.9 / 25.9 | 14.5 / 17.2 | 17.8 / 21.3 |
+|   of it general registers | 20.3 / 28.8 | 5.1 / 27.7 | 4.3 / 14.3 | 14.5 / 15.2 | 5.0 / 8.1 |
+|   of it vector registers | 1.8 / 2.0 | 0.6 / 1.5 | 0.8 / 10.7 | 0.0 / 2.0 | 8.3 / 10.8 |
+|   of it flags and others | 4.4 / 1.5 | 5.0 / 2.0 | 3.8 / 0.8 | 0.0 / 0.0 | 4.5 / 2.5 |
+| host stack | 5.5 / 16.7 | 4.8 / 4.8 | 7.1 / 4.8 | 4.6 / 2.4 | 5.6 / 7.6 |
+| floating point and vector compute | 12.2 / 10.1 | 36.2 / 31.7 | 28.8 / 26.0 | 39.6 / 34.6 | 26.9 / 18.2 |
+| integer, compare, branch | 12.6 / 31.9 | 17.2 / 19.9 | 20.1 / 36.8 | 32.3 / 37.6 | 34.1 / 45.5 |
+
+- **Most of it is not around calls.** Of the context loads and stores sampled in the job, 30 % (Market) and 32 % (Field) lie within 16 instructions of a call (in code order, in the sample's function) and about 70 % further from any call; counted on the instructions of `f_801d99a0` (static): 20 % of its 24,700 context loads and stores of general registers are within 12 instructions of one of its 5,010 calls. JOBS7's guess that the stores are "the lifter's register file traffic around calls" is not what the samples show: the compiler keeps a guest register in memory across branch merges and loops (it promotes a context field to a host register inside one straight stretch of code and writes it back at the next label), not only around calls.
+- **Which registers.** The context loads of general registers are 6.9 % of the job; **x0 alone is 3.9 % (Market) and 4.3 % (Field)** (the result of the call that just returned, written by the callee's epilogue and read back by the caller: a store-to-load forward on the critical path of the next dependent load), x29 1.2 % in the Market (0.35 % in the Field); the other 29 registers share the remaining 1.8 to 2.7 %. The stores: x0 1.4 %, x9-x13 about 1.3 % together, the rest spread. So the dead-register stores of x9-x15 (JOBS2's "3.2 % of the instructions") are worth at most about 1.3 % of the samples; **the largest single item is the return value through memory (x0 and x29), about 5 % of the job**.
+- Polls are 1.9 to 2.2 % of the job (a load of `c->poll` at every loop head); compiling `f_801d99a0` with no polls at all changes its count of context accesses by 4 % (17,261 to 16,580 loads, 18,933 to 18,857 stores), so the polls are not what makes the registers live in memory.
+- Floating-point helpers (`a64_vfpx_*`, `recomp_fp_*`) are 0.3 to 0.8 % of the samples outside the physics families, the indirect-call lookup 0.1 to 1.0 %: not the lever.
+
+The samples and the scripts are in `E:\OOT\scratch-jobs` (`j7-s1.samples.txt`, `j7-s2.samples.txt`, `j8\cls.py`, `j8\tab.py`, `j8\mdtab.py`).
+
+## 2. How the lifter keeps registers (read in `engine/nx2` and `third_party/a64-kit/lift`)
+
+The guest context `Ctx` is one struct: x0-x30 and SP (`x[32]`, bytes 0-0xff, SP at 0xf8), pc, the four flags as bytes `n z c v` (0x108-0x10b), the vector registers as `vreg[32][2]` (0x110-0x30f), the thread pointers, FPCR and FPSR (0x320, 0x328), the exclusive monitor, the thread and the poll word (0x358). Every lifted function is `void f_<addr>(Ctx *__restrict A64_NOESC c)`: the context is the only place a value can pass from a caller to a callee (arguments in x0-x7, the result in x0, x30 set before each call), a callee reads and writes it through the same pointer, and returns nothing.
+
+There are two ways a function is written, chosen per function:
+
+1. **Locals** (the default for the other 99.9 % of the code; `nx2/guest_locals.py`, the kit's `localize_regs`). The function's six most used general registers and SP become C locals loaded from the context at entry (`x8_ = c->x[8]`), all the vector registers it names become `v<N>_[2]` locals, the four flags become `uint8_t` locals; the other general registers stay `c->x[N]` accesses. The lifter's marks decide where the locals meet the context: before a call the dirty registers other than x9-x15 and x30 are stored (the callee may read them: arguments, and x19-x28 which it saves on its stack), after the call x0-x18, x30 and v0-v15 are loaded again (x19-x29 and SP are trusted to come back as they were; v16-v31 and the flags are dead at calls and returns by the Arm ABI), before a return the dirty registers but x9-x15 and v16-v31 are stored, around tail calls, indirect jumps, SVCs and traps everything is. A dead flag store (a flag no path reads before the next call or return) is dropped by `dead_flags`. The compiler then holds the locals in host registers (the 6 is the kit's measured optimum, 8 spills on x86-64).
+2. **The context** (`no_local`): the function reads and writes `c->x[N]`, `c->vreg[N]`, `c->n` ... for every instruction. Which functions: those with code spliced in after an instruction (widescreen, jitter...), those whose code starts below their entry, those the text edits and the gates name (they match the text), **the hot functions** (`keep_hot`: the FP runs lifted as blocks by the shapes of the context text, and the PGO profile recorded on their control flow), and the functions a play list does not name. Here the compiler may keep a context field in a host register between two accesses because `c` is `restrict` and `A64_NOESC` (`nocapture`: the lifted code and the runtime's entry points never keep the pointer), which the 100,000-use capture limit (`RX_HOT_CAPTURE`) now lets it prove in the biggest functions; but there is no promotion of memory to registers across merges and loops (LLVM does that for allocas, not for what a pointer argument points to), so a register written in one stretch is stored, and read back after the next label; and every call `f(c)` must find the registers stored and may have changed any of them (the compiler cannot know which: x0-x7 are read, x19-x28 are saved, nothing is read of x9-x15 or the flags, but it sees only `c` passed), so before a call all pending stores are made and after it nothing is trusted.
+3. **The floating-point helpers.** A scalar or vector FP instruction becomes a call of `a64_fpx_*`/`a64_vfpx_*` (inline fast path in the default build: `RECOMP_FPX` gate reads FPSR and FPCR, runs the operation on the host, tests the result's bits for the cases the host does differently, falls to the software body otherwise). It takes `c` (for FPSR/FPCR) and the operand bits and returns the result bits, which the lifted code stores into `c->vreg[N]`. In the hot functions the FP runs of two or more arithmetic instructions are one **block**: the registers the run reads are loaded from `c->vreg` into XMM values, the gate is read once, every op's keep test is accumulated in one mask, and the registers the run writes are stored to `c->vreg` only at the end when the mask is clean; if any lane fails, nothing was written and the original per-op code runs from the same state (`nx2/a64_block.py`, exact fallback). A block therefore reads and writes the context for every run (JOBS3: 16 vector registers a block in the cloth kernel, 68 ticks a block).
+4. **Flags**: the four bytes, as locals in locals mode (stored only before tail calls, indirect jumps, SVCs and traps), in the context in context mode (a byte store of the flag after each compare: 3 to 5 % of the samples of `f_801d99a0` and `f_80168320`).
+5. **Calls**: a direct call is `c->x[30] = <return address>; f(c);`; an indirect one is `A64_ICALL(c, target)`, a hash probe `a64_lookup` (0.1 to 1 % of the samples) unless the site is devirtualised to one usual target; a return is a plain `return`, with the result left in `c->x[0]`.
+6. **Write marks**: every store through the guest base is followed by `a64_dirty[addr >> 12] = 1` for the first and last byte (grouped per function where the stores' base register is the same: `mark_groups`); stores through SP are not marked.
+
+What stays in memory and why: with the context passed to every call, the result of a call and every register a callee may read live in memory at the call boundary whatever the compiler does; with 31 guest registers on 16 host registers, whatever the function keeps in the context across a merge is a memory access; and the host spills of the compiler (the context pointer's own reloads, the addresses of context fields it computed once at entry) come on top in a 200,000-instruction function.
+
+## 3. The option: `A64_HOT_LOCALS=1` (lift time, off by default)
+
+### What the samples chose, and what they did not
+
+The classes above, largest first, with what each would take: the **result of a call through memory** (x0: 3.9 to 4.3 % of the job's samples, x29 up to 1.2 %) needs a return value that is not in the context: every lifted function, every host definition of a `f_<address>` (the 200 hooks, gates and units in `host/`) and every table of function pointers would change signature: not attempted, written below as the next step. **General registers kept in memory between two calls** (stores 4 %, loads about 3 % besides x0, and the host's reloads of the context pointer and of field addresses, 4 to 6 %) is what the kit's locals already remove for every other function of the game, at the price of the lifter's marks at calls and returns (above): the hot functions were left out of it for two reasons that are not about registers (the FP blocks and the PGO profile), so the cut is to give them the locals while keeping the two reasons. The dead stores of x9-x15 (JOBS2's 3.2 % of the instructions) are worth about 1.3 % of the samples and were left. Flags (1.7 % of "all", 3 to 5 % in two of the five functions) and vector registers (2 to 3 %) were left in the context: see below.
+
+### What it does
+
+`nx2/guest_locals.py`: with `A64_HOT_LOCALS=1` `keep_hot` no longer puts the hot functions into `no_local`; they stay in `plain1` (the instruction texts written without `vecfp.py`'s `if`, flags in the context). The functions that a text edit, a gate, a hook, a splice or a code-below-the-entry names (`keep_mentioned`, `keep_spliced`, `keep_entered_below`: put into `no_local` before) keep the context as before, so the gated functions' text and hashes, the hooks and the debugger's view of them are the same. What is different for the other hot functions, in the order the lift does it:
+
+1. the function's text is written as before (plain1);
+2. `hot_text` (the FPX helper names, the FP blocks, the native names: every pass that wraps it, `install_hot` captures the whole chain) is applied to the text **before** the registers are renamed: their shapes read `c->vreg[N]`, `c->x[N]` and the helpers' own names, which the renaming would hide; the lift's own later call of `hot_text` on that function leaves it alone (`_pre_hot`);
+3. `localize_regs` (the kit's, with `nx2/nativefp.py`'s vector part) renames the function's six most used general registers and SP to locals, with the vector registers and the flags **left in the context** (the vector part's regex is switched off for the call, `local_flags` is off): `a64_fcmp32` and the blocks' commit write `c->n`, `c->z`, ... themselves, and a vector register held as a two-word local that the next block reads whole is a store-forwarding stall (measured with `tools/bench/lifter_mb.py --locals`: a Q load read by the next op 0.62 to 0.80 ns, a scalar FNEG read whole 0.55 to 0.84 ns; with the vector registers in the context both stay level), and `nx2/fastvec.py`'s two passes are off for the call (they change the control flow the profile was recorded on);
+4. the marks the lifter wrote expand as for every function with locals: before a call the dirty registers but x9-x15 and x30 are stored (the callee may read x0-x7 and save x19-x28), after it x0-x18 and x30 are read again (x19-x29 and SP are trusted to come back unchanged), before a return and a tail call, an indirect jump, an SVC, a trap everything dirty is written back.
+
+A first version (jb8a) gave the hot functions all of it, flags and vector registers included, and **crashed at boot in `f_80578250`** (a read at a sign-extended garbage address): the flags as locals were not what `a64_fcmp32(c, ...)` of the plain text writes (it writes the context's flags, `fz_` stayed stale) and `hot_text` found no shape after the renaming. The crash was seen on the four scenes' first run, one boot each. The second version above is the one tested below.
+
+### Exactness: what is argued, what is run
+
+- The transformation is the kit's own for the 99.9 % of the code that is not hot (the marks, the dirty sets, the ABI assumptions of x9-x15, x19-x29 and SP, v16-v31 and the flags are the ones every other function of the game has been running with since the locals were switched on); what is new is the order of the passes (the hot passes first), the context kept for the flags and the vector registers, and the fastvec passes off.
+- A game-free test (`tools/bench/lifter_mb/lifter_mb.py --locals`): ten synthetic kernels (the scalar FP chain, a dot product, divide and multiply, a vector FNEG, load and store through guest memory, a Q load, the NavMesh crowd-step opening, the vec3 leaf, a chain with an FCMP, a dot product with FMLA by element) are lifted through the pipeline, once as the hot context text and once as the hot text with general registers as locals written back at the end; both compiled with the hot pieces' flags, run on the same registers and memory 100 times: **the whole Ctx and the guest memory are equal in all ten** (the check of `lifter_mb`'s driver, `memcmp` of the context and 64 bytes of memory). The kernels hold FP blocks, a compare that writes the flags and loads and stores, not calls: the calls' marks are the kit's.
+- `tests/test_guest_locals.py` has a case for the option (which sets, which functions stay in the context, a bad value is refused).
+- **gates and hashes**: no gated or hooked function is hot (the filter of the hot list), and a function that holds an address a gate names keeps its context (`keep_mentioned`); the gate lines of the lift's log (263 lines, 45 "NOT gated" which are the same 45 as in jb5a's) are the same as the last full lift's but for the chunk each function sits in. **No hash moved.**
+- the debugger's and the crash handler's view: a hot function's registers are in locals between two calls, as every other function's are (the crash record of a function in the middle of a loop shows the context as of the last call or return, the stall dump of a spinning thread too: `hos_thread.c`'s comment says so for polls already); at a fault the access violation is taken by the host's handler from a host instruction (the commit-on-touch restarts it with the host registers intact). Indirect calls: `A64_ICALL(c, target)` and the call marks are the same as for any function with locals (the registers are stored before, x0-x18 read after).
+
+## 4. What the build shows (jb8b against jb7a, same tree but for the option)
+
+### The code (static, measured on the two builds' disassembly, `E:\OOT\scratch-jobs\j8\bincount.py`, `bincount_all.py`)
+
+All 1,726 hot functions together (the ones the option touches: 1,724 of them have locals now but the 164 that the text edits name and the 16 + 26 spliced or entered below; in fact 1,534 functions changed size):
+
+| | jb7a (context) | jb8b (`A64_HOT_LOCALS=1`) | change |
+|---|---:|---:|---:|
+| code bytes | 55,894,832 | 56,964,278 | +1.9 % |
+| instructions | 11,365,737 | 11,506,741 | +1.2 % |
+| context loads of general registers | 471,882 | 379,410 | -19.6 % |
+| context stores of general registers | 658,240 | 525,777 | -20.1 % |
+| host stack reloads | 382,477 | 512,255 | **+33.9 %** |
+| host stack spills | 109,413 | 133,986 | +22.5 % |
+| context loads / stores of vector registers | 184,939 / 213,170 | 183,438 / 207,635 | -0.8 % / -2.6 % |
+| calls | 214,667 | 214,868 | 0 |
+
+`f_801d99a0` alone: context general loads 10,932 to 10,054, stores 13,811 to 12,500 (-8 %, -9 %), stack reloads 28,691 to 29,928 (+4 %), instructions 207,265 to 206,208. `f_801d7ac0`: ctx loads 486 to 386, stores 711 to 548, stack reloads 150 to 471. `f_81a4a540`: ctx loads 1,053 to 923, stores 1,363 to 1,284, stack reloads 2,627 to 3,848. `f_80168320`, `f_8003dac0`, `f_804f5030`, `f_80162aa0` are in the context lists (an edit or a gate names them: the hot callees inlined into them changed in a few bytes) and did not change.
+
+So what the compiler did with the six locals is what the kit's authors found for the rest of the game ("the compiler spills them and the syncs stay"): **about a fifth of the general-register context traffic of the hot code is gone and about a third more host-stack traffic came in its place**, with 1.2 % more instructions; 92,000 fewer context loads and 132,000 fewer stores, 130,000 more reloads and 24,000 more spills over the whole hot code, i.e. about 70,000 context and stack accesses fewer of 2.3 million, which is 3 % of those and nothing a frame would show. This is static (a count over the code, not weighted by how often each instruction runs).
+
+### Exactness (measured)
+
+- Gate lines of the lift: the 263 lines of the last full lift's (jb5a) and of jb8b's are the same but for the chunk each function was put in (and one "gated already" / "gated" of the lift's second run). **No gate hash moved.**
+- Replay checks (`HL_MATH_CHECK=1`, every validated unit: the native result of each call compared with the translated function run for real, particles, registers and FPSR), jb8b, one 100 s run a scene with its save, `map:` line confirmed, no crash line, scripted and keyboard-deaf:
+
+| scene (map line) | calls compared | mismatches | units |
+|---|---:|---:|---:|
+| Market (market-spin, market-mid; `Market_Child`) | 22,507,789 | **0** | 23 |
+| Kakariko (castle-move, kakariko-village; `KakarikoVillage_Child`) | 19,249,170 | **0** | 23 |
+| Kokiri village (kokiri-idle, kokiri-village; `KokiriForest_Child`) | 7,929,840 | **0** | 23 |
+| Hyrule Field (hyrule-walk, hyrule-field; `HyruleField_Child`) | 7,054,542 | **0** | 23 |
+
+(the largest count of each unit's last report over the threads, summed: affine 13.4 M in the Market, capsule 358,000 and collide1 78,600 there; the translated twin of a unit runs the hot callees of the cloth and solver code with the new text, which is where the FP blocks and the locals meet).
+- Pictures (`RX_VK_SHOTS`, the shots folder created before the run; 10 to 14 each; the last one of each scene looked at): the Market (Link's cap, tunic, quiver and sheath, the villagers' skirts and vests, the awning, the sign), Kakariko (the camera against a rock, the village and its bell tower behind), Kokiri village (Link, Navi, the pond), Hyrule Field (grass, Link, the far plateau) look as in the earlier sessions' shots, nothing black, torn or missing. The arithmetic is vouched for by the replay checks and the synthetic kernels, not by pictures.
+- A state hash: none defined. Two runs of the game differ in their threads' order, so a hash of guest memory at a point of the script is not reproducible; the nearest thing is the replay check (translated against native, equal bit for bit on 55 million calls).
+
+### Cost (measured on this PC, speed lease, nothing else running)
+
+`build/s5/ab_two.sh`'s pattern with the owner name jobs8 (`E:\OOT\scratch-jobs\ab8two.sh`): jb7a in slot c, jb8b in slot b, one warm-up run each, then A B A B A B, 110 s runs, scripted and keyboard-deaf, each with its save, `map:` lines confirmed; fps from 10 s after "play: began" (`present_trace.csv`); a 3-second job trace at 100 s (`jobphase.py`, `jobtrace.py`). The first two Market A/B tries of this session (slot leases, other agents' games and builds running beside: 6 to 118 fps in the same arm) are thrown away.
+
+| | A, jb7a (context) | B, jb8b (`A64_HOT_LOCALS=1`) |
+|---|---|---|
+| Market fps, 3 rounds | 118.5 / 113.8 / 115.4 (mean 115.9) | 119.5 / 112.6 / 118.5 (mean 116.9, +0.9 %) |
+| Market, the player's job start to end, us | 690 / 775 / 663 (median 690) | 668 / 653 / 634 (median 653, -5 %) |
+| Market, the player waits for its cloth, us | 121 / 126 / 120 | 121 / 125 / 124 |
+| Market, cloth phase 0x80166100 span, us | 732 / 884 / 722 | 770 / 763 / 705 |
+| Market, main thread's event waits in the 3 s window, ms | 1,853 / 1,854 / 1,888 | 1,860 / 1,817 / 1,816 |
+| Field fps, 3 rounds | 133.0 / 132.7 / 130.9 (mean 132.2) | 135.1 / 129.7 / 131.0 (mean 132.0, -0.2 %) |
+| Field, the player's job, us | 584 / 600 / 594 (median 594) | 613 / 568 / 606 (median 606) |
+| Field, the player waits for its cloth, us | 114 / 117 / 115 | 114 / 116 / 114 |
+| Field, main thread's event waits in the 3 s window, ms | 1,449 / 1,489 / 1,401 | 1,389 / 1,356 / 1,386 |
+
+What this says: **no measurable gain.** The fps pairs go +0.8, -1.1, +2.7 % (Market) and +1.6, -2.3, +0.1 % (Field), i.e. the noise of this PC at these settings (the same arm spans 113.8 to 118.5); the player's job is 5 % shorter in the Market in all three pairs (one A value, 775 us, is an outlier; without that pair the medians are 676 and 651) and the same in the Field; the cloth wait does not move; the main thread's waits are 1 to 9 % shorter in B in five of six pairs, which a gain of that size in the jobs would show as more frames, and the fps do not. It is what the static counts predict (about 3 % fewer context and stack accesses in the hot code, 1.2 % more instructions). I do not call it a gain, and I did not measure ticks a call of the five functions (no timer exists for functions that are not gated, and a gate would put the function in the context list): the job's span above is the measure of the functions' sum.
+
+**The option stays off.** It is exact as far as the checks above go and not cheaper.
+
+## 5. What is inferred, and what is next
+
+Proven by a number I measured: the class table (from JOBS7's samples; the attribution to the instruction before the sampled address is an inference from the pattern, both readings are given); that the context traffic is 11.5 to 17.6 % of the samples with the instruction that waited (22 to 28 % with the host's spills, the marks, the polls, the glue), and 22 to 30 % with the instruction after it; that 70 % of the context traffic sampled is not near a call; that x0 is 3.9 to 4.3 % of the job's samples as context loads; the static effect of the option on all 1,726 hot functions; that the option moves the traffic to the host stack and does not change the fps or the job spans beyond the noise; exactness on 55 million replay-checked calls, ten synthetic kernels, the unchanged gate lines.
+
+Inferred: that the instruction before the sampled address is the one that waited (so JOBS7's 33 to 37 % on stores is an artefact of reading the next instruction); that the x0 loads are store-forwarding latency on the critical path after each call; that a return value in a host register would remove most of the 4 % (not tried); that the host stack's reloads (28,700 in `f_801d99a0`, a quarter of them the context pointer) come from register pressure in 200,000-instruction functions.
+
+**Next step (the one that the numbers point at).** The largest single measured item is not the registers kept in the context but the **result of a call going through the context** (x0 load after the call, 4 % of the player's job, 1.2 % more for x29 in the Market): a value stored by the callee's last instructions and read back by the caller's first, on the critical path of the next dependent load. The way to cut it exactly: lift every function as `uint64_t f_<addr>(Ctx *)` returning `c->x[0]` at each return (and as the callee's value at each tail call), and a call site in a hot function write `{ uint64_t _r = f(c); c->x[0] = _r; }` so that the compiler forwards `_r` to the loads that follow instead of reading the context; the callers through function pointers (`A64Fn`) ignore the value. It touches every definition of a `f_<address>` that the host writes by hand (`a64_hooks.c`, the gates of `hl_gates.py`, the units' fall-throughs): they must return `c->x[0]` too, so the first piece is a census of them (`grep "void f_8" engine/host`, the generated hook and gate files) and a lift check that stops when one declared `uint64_t` is defined `void`. A cheaper test before that: in one hot function (`f_801d99a0`), generate the second entry by hand and count the x0 loads in the disassembly; then the player's job span, interleaved, as above (3 pairs a side, speed lease). Polls (1.9 to 2.2 % of the job: a load and a test at every loop head) are the other measured class that nothing yet cuts; the experiment that moved them to back-edges (`docs/tickets/SPRINT-4.md`) lost fps on a profile recorded on the other placement, so it needs a profile recorded on the new code first.
+
+
+# Eleventh session (CLOTH-L1, 3 December 2026, laptop): what is left of the cloth step, measured; the prologue callees and the libm sine native
+
+Order: measurement first, a unit only where it pays. Laptop (Ryzen 7 5700U), builds cl1 to cl7, Market (`market-mid`, `market-spin`, `Market_Child` confirmed), this laptop's own lift (the lifted text of the cloth step's functions, and so the hashes of their timer gates, differ from the ones JOBS3 recorded: the gates' hashes in `hl_math.c` are now this tip's lift's). The units and their proofs are physics-loops.md 38; the numbers and the method are summarised here.
+
+1. **Mode 1's 9,900 ticks, split** (part timers in the driver, 69,000 calls, 36.2 candidates a call): the native loops 77 %, allocations 5.6 %, the candidate box 0x81b507e0 4.7 %, the candidate scan 4.0 %, the end points 3.1 %, the key 0x81b37f00 2.0 %, the rest 3.6 %. The callees do not carry it. Unit `cprolog` (the box on the capsule's end-point code and `Block` min / max, the key as two look-ups) is exact on 157,601 .. 31,592 replayed calls (0 mismatches) and makes mode 0 **0.93** (6,596 -> 6,149), mode 1 neutral (11,530 -> 11,535): a small unit, the box's time is the first touch of memory (137 ticks warm, 530 in the game). **The loops (9,000+ ticks, a candidate costs 255) are the lead**: the "clean" operations (26) skip the NaN and subnormal tests where the operands are known clean.
+2. **Skinning 0x81db9a40** (9.3 % of the player's root, 27,100 ticks a call, 3.35 calls a root): measured, **not made native**. Half of it is one call, **0x81cdff40, a vertex-skinning kernel** (4.1 % of the root, 12,100 ticks; 4,780 lifted lines, 146 floating-point blocks, no call, sixteen vertices to the iteration through a 3 KB stack area: lanes, not loads), the rest is a per-bone matrix step in vector blocks (about twenty a call, 222 ticks each, 140 lifted lines each) and thread-local lookups. A native 0x81cdff40 at the capsule's ratio (0.2) would save about 3 % of the player's root; it is a whole session of reading (the capsule leaf's was) and is the next step.
+3. **Integrate operator 0x8003dac0** (11.2 % of the root, 32,900 ticks a call): instruction-level profile (a local script puts counters and rdtsc at the labels and call sites of the lifted text, restored byte for byte): one loop of 800 lifted lines an iteration (25 entries a call) holds 91 % of the lines and has five calls an iteration; **the one call that is pure arithmetic is 0x85751760, the libm sine (22 % of the function's ticks)**. Unit `sinf`: exact on 5.2 to 6.2 million replayed calls a scene (0 mismatches, 0 FPSR differences), makes the call 0.64 of its ticks (183 -> 117 with the timer's own 55 on both sides), native by default. The loop itself is scalar code with four more calls: not a candidate.
+
+Not done: the skinning kernel 0x81cdff40; mode 1's loops on the clean operations; the per-bone step of skinning.

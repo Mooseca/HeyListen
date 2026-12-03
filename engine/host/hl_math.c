@@ -187,8 +187,8 @@ static int relxf_inputs(const Ctx *c, Span *s) {
     return 2;
 }
 
-extern volatile int hl_gate_on_81c7bd00, hl_gate_on_81b38800, hl_gate_on_81c7f880, hl_gate_on_80ba6d80, hl_gate_on_81746440, hl_gate_on_800a8400, hl_gate_on_817d9d80, hl_gate_on_8182dc20, hl_gate_on_817036a0, hl_gate_on_817472e0, hl_gate_on_81b5a3c0, hl_gate_on_81b8c000, hl_gate_on_8182d2c0;
-enum { U2, AFFINE, U1, SPHERE, U3, SIL, SUPPORT, RELXF, BEND, LINK, CLOTHBOX, BENDLINK, RANGE, STRETCH, BONEDEFORM, COLLIDE, SUBINT, SOLVER, SOLSKIP, ROWS, ROWS7, TAILCOPY, TAILSCAN, DEFSCAN, CAPSULE, COLLIDE1, UNITS };
+extern volatile int hl_gate_on_81c7bd00, hl_gate_on_81b38800, hl_gate_on_81c7f880, hl_gate_on_80ba6d80, hl_gate_on_81746440, hl_gate_on_800a8400, hl_gate_on_817d9d80, hl_gate_on_8182dc20, hl_gate_on_817036a0, hl_gate_on_817472e0, hl_gate_on_81b5a3c0, hl_gate_on_81b8c000, hl_gate_on_8182d2c0, hl_gate_on_85751760;
+enum { U2, AFFINE, U1, SPHERE, U3, SIL, SUPPORT, RELXF, BEND, LINK, CLOTHBOX, BENDLINK, RANGE, STRETCH, BONEDEFORM, COLLIDE, SUBINT, SOLVER, SOLSKIP, ROWS, ROWS7, TAILCOPY, TAILSCAN, DEFSCAN, CAPSULE, COLLIDE1, CPROLOG, SINF, UNITS };
 /* validated: HL_MATH_CHECK=1 over full runs of kokiri-idle, castle-move and hyrule-walk (PC 3050, 2026-11-13) compared
    0.95 M (u2), 27 M (affine), 2.0 M (u1), 1.9 M (sphere) calls with no mismatch (physics-loops.md section 8); u3 over
    the three scenes on the main PC (2026-11-14): 1.01 M calls compared, no mismatch; sil (the whole function, replayed)
@@ -254,15 +254,22 @@ static Unit units[UNITS] = {
     [CAPSULE] = {.name = "capsule", .guest = 0x81b8c000ULL, .validated = 1},
     /* (Havok Cloth's collide and solve, its mode 1 calls: col1_native in run_collide, the same gate as collide's) */
     [COLLIDE1] = {.name = "collide1", .guest = 0x81b5a3c0ULL, .validated = 1},
+    /* (the collide step's two prologue callees, the candidate box 0x81b507e0 and the set's key 0x81b37f00, answered inside the
+       drivers of collide's modes 0 and 1: col_box, col_key; physics-loops.md 38) */
+    [CPROLOG] = {.name = "cprolog", .guest = 0x81b507e0ULL, .validated = 1},
+    /* (the libm single-precision sine, called directly from about a thousand sites: run_sinf through its gate; physics-loops.md 38) */
+    [SINF] = {.name = "sinf", .guest = 0x85751760ULL, .validated = 1, .gate = &hl_gate_on_85751760},
 };
 
 /* ---- switches ---- */
 static int mode = HL_MATH_DEFAULT, check = 0, log_on = 0;
 static int probe_cloth;
+static int sinf_off;   /* (HL_MATH_SINF=0: the sine unit's gate stays in and declines every call: the translation, timed the same way, for A / B) */
 static int probe_solver;
 static void ps_report(void);
 static void probe_report(void);
 static void cap_report(void);
+static void cp_report(void);
 static void col1_report(void);
 static void gates_extra(void);
 static _Thread_local int bypass;   /* the check is running the translated function on this thread: its gate says 0 */
@@ -362,6 +369,8 @@ __attribute__((constructor)) static void hl_math_switches(void) {
         shape_boxes = !(sb && atoi(sb) == 0);
         const char *dm = getenv("HL_MATH_DEACT");   /* (1: native; 2: the scalar twin; default 0: the translation) */
         deact_mode = dm ? atoi(dm) : 0;
+        const char *sf = getenv("HL_MATH_SINF");   /* (0: the sine's gate declines every call, for A / B under HL_MATH_TIME) */
+        sinf_off = sf && atoi(sf) == 0;
         const char *sw = getenv("HL_MATH_SWEPT_CAST");   /* (0: the swept cast stays with the translation) */
         swept_cast = !(sw && atoi(sw) == 0);
         hl_math_set_body_scalar(body_scalar);
@@ -410,6 +419,7 @@ static void report(int force) {
     tc_report();
     cap_report();
     col1_report();
+    cp_report();
     for (int i = 0; i < UNITS; i++) {
         const Unit *u = &units[i];
         if (!u->calls) continue;
@@ -3296,6 +3306,78 @@ static int col_ge(__m128i a, __m128i b, int fz, uint64_t *fpsr) {
     }
     return _mm_movemask_ps(_mm_cmpge_ps(_mm_castsi128_ps(a), _mm_castsi128_ps(b)));
 }
+/* ---- cprolog: the two callees of collide's prologue, answered natively inside the drivers of modes 0 and 1 (physics-loops.md 38) ----
+   0x81b507e0 makes the candidate box (mode 0 reads it from the frame; mode 1 never does): the capsule's two end points,
+   per lane their minimum and maximum started from a constant vector of the image, then the radius and the margin out and in.
+   0x81b37f00 is the set's key: two arrays of keys, indexed by the set's number. With the unit on the driver answers them
+   itself (declined: the translation is called as before); in check mode it runs both and compares. */
+#define CBOX_START 0x83eb0c20ULL   /* (16 bytes: the constant vector the minimum and maximum start from) */
+static volatile LONG64 cp_n[8];   /* [box answered, box declined, box compared, box mismatches, key answered, key compared, key mismatches, box fpsr differs] */
+static void col_box(Sil *s, uint64_t sp, uint64_t T, uint64_t set) {
+    Ctx *c = s->c;
+    Unit *u = &units[CPROLOG];
+    float lo[4], hi[4];
+    int ok = 0;
+    if ((u->native_on || u->check_on) && !(c->fpcr & ~FPCR_FZ)) {
+        float radius, margin;
+        memcpy(&radius, GP(T + 0x50), 4);
+        memcpy(&margin, GP(sp + 0xd0), 4);
+        ok = hl_math_capsule_box(GP(set + 0x20), GP(T + 0x20), GP(CBOX_START), radius, margin, (c->fpcr & FPCR_FZ) != 0, lo, hi);
+        if (!ok) InterlockedIncrement64(&cp_n[1]);
+    }
+    if (ok && u->native_on && !u->check_on) {
+        memcpy(GP(sp + 0x90), lo, 16);
+        memcpy(GP(sp + 0xa0), hi, 16);
+        c->fpsr |= FPSR_IXC;
+        if (log_on) InterlockedIncrement64(&cp_n[0]);
+        return;
+    }
+    const uint64_t fpsr0 = c->fpsr;
+    c->x[0] = sp + 0x90;
+    c->x[1] = T;
+    c->x[2] = sp + 0xd0;
+    c->x[3] = set + 0x20;
+    sil_call(s, 0x81b507e0ULL, 0x81b5a448ULL);
+    if (ok && u->check_on) {
+        InterlockedIncrement64(&cp_n[2]);
+        if (memcmp(GP(sp + 0x90), lo, 16) || memcmp(GP(sp + 0xa0), hi, 16)) {
+            InterlockedIncrement64(&cp_n[3]);
+            if (InterlockedIncrement(&u->logged) <= LOG_FIRST) hos_log("hl math: cprolog box MISMATCH (set %#llx)", (unsigned long long)set);
+        }
+        if ((c->fpsr | FPSR_IXC) != (fpsr0 | FPSR_IXC)) InterlockedIncrement64(&cp_n[7]);
+    }
+}
+static uint64_t col_key(Sil *s, uint64_t sim, int32_t idx) {
+    Ctx *c = s->c;
+    Unit *u = &units[CPROLOG];
+    uint64_t key = 0;
+    if (u->native_on || u->check_on) {
+        const int32_t n1 = (int32_t)G32(sim + 480), n2 = (int32_t)G32(sim + 496);
+        /* (the guest compares idx with n1, then n1 + n2 with idx, as signed 32-bit values; a miss gives 0) */
+        if (idx < n1)
+            key = G64(G64(sim + 472) + ((uint64_t)(int64_t)idx << 3));
+        else if ((int32_t)((uint32_t)n1 + (uint32_t)n2) > idx)
+            key = G64(G64(sim + 488) + ((uint64_t)(int64_t)(int32_t)((uint32_t)idx - (uint32_t)n1) << 3));
+        if (u->native_on && !u->check_on) {
+            if (log_on) InterlockedIncrement64(&cp_n[4]);
+            return key;
+        }
+    }
+    c->x[0] = sim;
+    c->x[1] = (uint32_t)idx;
+    const uint64_t r = sil_call(s, 0x81b37f00ULL, 0x81b5a454ULL);
+    if (u->check_on) {
+        InterlockedIncrement64(&cp_n[5]);
+        if (r != key) InterlockedIncrement64(&cp_n[6]);
+    }
+    return r;
+}
+static void cp_report(void) {
+    if (cp_n[0] || cp_n[2] || cp_n[4] || cp_n[5])
+        hos_log("hl math: cprolog: box answered %lld declined %lld compared %lld mismatches %lld fpsr-differs %lld; key answered %lld compared %lld mismatches %lld",
+                (long long)cp_n[0], (long long)cp_n[1], (long long)cp_n[2], (long long)cp_n[3], (long long)cp_n[7], (long long)cp_n[4],
+                (long long)cp_n[5], (long long)cp_n[6]);
+}
 /* the whole mode 0 call. mine (the check): the driver stops where it would call 0x81b8c000 (or would free, with no
    candidate), captures, and returns; 0 when the check cannot replay the call (an allocation off the fast path) */
 static int col_native(Ctx *c, ColCap *mine) {
@@ -3320,15 +3402,9 @@ static int col_native(Ctx *c, ColCap *mine) {
         put32(sp + 0xd4, r);
     }
     /* the candidate box */
-    c->x[0] = sp + 0x90;
-    c->x[1] = G64(set + 0x98);
-    c->x[2] = sp + 0xd0;
-    c->x[3] = set + 0x20;
-    sil_call(&s, 0x81b507e0ULL, 0x81b5a448ULL);
+    col_box(&s, sp, G64(set + 0x98), set);
     /* the set's key, and its byte in the simulation's map */
-    c->x[0] = sim;
-    c->x[1] = (uint32_t)idx;
-    const uint64_t key = sil_call(&s, 0x81b37f00ULL, 0x81b5a454ULL);
+    const uint64_t key = col_key(&s, sim, idx);
     uint32_t byte = 0;
     {
         const int32_t nk = (int32_t)G32(sim + 0x1c0);
@@ -3520,6 +3596,8 @@ static int b8_bucket(int64_t n) { return n <= 0 ? 0 : n < 4 ? 1 : n < 8 ? 2 : n 
 static void cl_report(void);
 static volatile LONG64 col_t[2][2][3];   /* [mode 0, other][native, translated][calls, ticks, ticks without 0x81b8c000] */
 static volatile LONG64 cap_seg[8], cap_seg_n;
+/* (CLOTH-L1, HL_MATH_TIME: collide1's driver parts, [no candidate, candidates][part] summed ticks, calls, candidates) */
+static volatile LONG64 col1_seg[2][8], col1_seg_n[2], col1_seg_c[2];
 static void col_time_report(void) {
     for (int m = 0; m < 2; m++)
         for (int k = 0; k < 2; k++)
@@ -3533,6 +3611,13 @@ static void col_time_report(void) {
                 hos_log("hl math time: 0x81b8c000 %s by candidates, bucket %d (0, 1-3, 4-7, 8-11, 12-15, 16-31, 32-47, 48-63, 64-127, 128+): %lld calls, %.0f ticks a call, %.1f candidates a call, %.1f M ticks",
                         k ? "native" : "translated", h, (long long)b8_h[k][h][0], (double)b8_h[k][h][1] / b8_h[k][h][0],
                         (double)b8_h[k][h][2] / b8_h[k][h][0], b8_h[k][h][1] / 1e6);
+    for (int q = 0; q < 2; q++)
+        if (col1_seg_n[q])
+            hos_log("hl math time: collide1 driver (%s), ticks a call by part: scan %.0f, ends %.0f, set-up %.0f, box 0x81b507e0 %.0f, key 0x81b37f00 %.0f, map lookup and argument block %.0f, loops %.0f, allocs and frees %.0f (%lld calls, %.1f candidates a call)",
+                    q ? "candidates" : "none", (double)col1_seg[q][0] / col1_seg_n[q], (double)col1_seg[q][1] / col1_seg_n[q],
+                    (double)col1_seg[q][2] / col1_seg_n[q], (double)col1_seg[q][3] / col1_seg_n[q], (double)col1_seg[q][4] / col1_seg_n[q],
+                    (double)col1_seg[q][5] / col1_seg_n[q], (double)col1_seg[q][6] / col1_seg_n[q], (double)col1_seg[q][7] / col1_seg_n[q],
+                    (long long)col1_seg_n[q], (double)col1_seg_c[q] / col1_seg_n[q]);
     if (cap_seg_n)
         hos_log("hl math time: capsule driver, ticks a call by part: counters %.0f, inputs %.0f, ends and frame %.0f, argument block %.0f, kernel %.0f, epilogue %.0f (%lld calls)",
                 (double)cap_seg[0] / cap_seg_n, (double)cap_seg[1] / cap_seg_n, (double)cap_seg[2] / cap_seg_n,
@@ -3567,6 +3652,8 @@ static _Thread_local struct {
 /* returns 1: answered (the registers as the guest leaves them), 0: declined, nothing visible written (the translation
    runs); in check mode (chk) the particles, the FPSR and the allocator's top are captured and the particles put back */
 static int col1_native(Ctx *c, int chk) {
+    uint64_t seg[8] = {0}, tprev = time_on ? __builtin_ia32_rdtsc() : 0;
+#define C1_TS(k) do { if (time_on) { const uint64_t t_ = __builtin_ia32_rdtsc(); seg[k] += t_ - tprev; tprev = t_; } } while (0)
     static _Thread_local SilRegs saved;
     const uint64_t sp0 = c->x[31], fp0 = c->x[29], lr0 = c->x[30];
     Sil s = {.c = c, .sp = sp0 - COL_FRAME, .fp = sp0 - 0x60};
@@ -3595,12 +3682,14 @@ static int col1_native(Ctx *c, int chk) {
         for (int32_t i = 0; i < count; i++)
             if (W[i] & mask) cand[n++] = (uint16_t)i;
     }
+    C1_TS(0);
     /* what the loops need first, from the entry state (nothing is written here) */
     float ea[4], eb[4], inv_l2 = 0;
     if (n && (!T || !hl_math_capsule_ends(GP(set + 0x20), GP(T + 0x20), fz, ea, eb) || !hl_math_capsule_frame(ea, eb, fz, &inv_l2))) {
         InterlockedIncrement64(&col1_decl[4]);
         return 0;
     }
+    C1_TS(1);
     const uint64_t ctx = G64(c->tpidr_el0 + 0x20);
     regs_save(&saved, c);
     /* the map byte: the guest's key lookup (its callees run from the guest's frame) */
@@ -3613,14 +3702,11 @@ static int col1_native(Ctx *c, int chk) {
         put32(sp + 0xd0, r);
         put32(sp + 0xd4, r);
     }
-    c->x[0] = sp + 0x90;
-    c->x[1] = T;
-    c->x[2] = sp + 0xd0;
-    c->x[3] = set + 0x20;
-    sil_call(&s, 0x81b507e0ULL, 0x81b5a448ULL);
-    c->x[0] = sim;
-    c->x[1] = (uint32_t)idx;
-    const uint64_t key = sil_call(&s, 0x81b37f00ULL, 0x81b5a454ULL);
+    C1_TS(2);
+    col_box(&s, sp, T, set);
+    C1_TS(3);
+    const uint64_t key = col_key(&s, sim, idx);
+    C1_TS(4);
     uint32_t byte = 0;
     {
         const int32_t nk = (int32_t)G32(sim + 0x1c0);
@@ -3638,6 +3724,7 @@ static int col1_native(Ctx *c, int chk) {
             }
         }
     }
+    C1_TS(5);
     if (byte != 0) {   /* (the other collidable kinds' families: never seen) */
         InterlockedIncrement64(&col1_decl[0]);
         regs_load(c, &saved);
@@ -3682,7 +3769,9 @@ static int col1_native(Ctx *c, int chk) {
             col1_chk.len = bytes;
             memcpy(col1_chk.before, GP(P), bytes);
         }
+        C1_TS(5);
         const int why = hl_math_collide1_apply(&k);
+        C1_TS(6);
         if (why) {
             InterlockedIncrement64(&col1_decl[why == 2 ? 3 : 2]);
             regs_load(c, &saved);
@@ -3765,6 +3854,13 @@ static int col1_native(Ctx *c, int chk) {
     c->x[29] = fp0;
     c->x[30] = lr0;
     c->vreg[8][1] = 0;   /* (the guest's epilogue reloads d8: the register's upper half zeroed) */
+    if (time_on && !chk) {
+        C1_TS(7);
+        const int q = n != 0;
+        for (int k = 0; k < 8; k++) InterlockedAdd64(&col1_seg[q][k], (LONG64)seg[k]);
+        InterlockedIncrement64(&col1_seg_n[q]);
+        InterlockedAdd64(&col1_seg_c[q], (LONG64)n);
+    }
     return 1;
 undo:
     regs_load(c, &saved);
@@ -4542,10 +4638,10 @@ HL_GATE(81775920, "afcad463c0f949a0") { return callee_timer(8, c); }
 /* ---- HL_MATH_TIME=1: the cloth step's functions timed whole (a measurement, game-cpu.md "sixth session"): gates that call the
    lifted function and count its ticks, inclusive of what it calls, by the root that runs it (0x8016b320: the player's world;
    0x80166100: the other worlds). A function already running under its own timer on the thread is not timed again. ---- */
-enum { CL_N = 18 };
+enum { CL_N = 21 };
 static const uint64_t cl_addr[CL_N] = {0x8016b320ULL, 0x80166100ULL, 0x8016b620ULL, 0x81b47080ULL, 0x81b56de0ULL, 0x81b58720ULL,
                                        0x81b57a80ULL, 0x81c66a60ULL, 0x8003d320ULL, 0x8003dac0ULL, 0x80168320ULL, 0x80162aa0ULL,
-                                       0x81db9a40ULL, 0x81cdff40ULL, 0x81b3a558ULL, 0x85751760ULL, 0x81c1a240ULL, 0x81b574bcULL};
+                                       0x81db9a40ULL, 0x81cdff40ULL, 0x81b3a558ULL, 0x85751760ULL, 0x81c1a240ULL, 0x81b574bcULL, 0x81cdefa0ULL, 0x81b56000ULL, 0x80ab8e00ULL};
 static A64Fn cl_tr[CL_N];
 static volatile LONG64 cl_t[3][CL_N][2];   /* [root: none, 0x8016b320, 0x80166100][function][calls, ticks] */
 static volatile LONG64 cl_first_ns;
@@ -4593,9 +4689,77 @@ HL_GATE(80162aa0, "1da772215b3ca0c3") { return cl_timer(11, c); }
 HL_GATE(81db9a40, "49dd9a819cf8cc8a") { return cl_timer(12, c); }
 HL_GATE(81cdff40, "c379705ef009e6fa") { return cl_timer(13, c); }
 HL_GATE(81b3a558, "22d464ce57f109b0") { return cl_timer(14, c); }
-HL_GATE(85751760, "336f164ea0805865") { return cl_timer(15, c); }
+/* ---- sinf: 0x85751760, the game's libm single-precision sine (physics-loops.md 38) ----
+   s0 the argument, the answer in s0 (v0 = {answer, 0, 0, 0}); d8 and d9 are saved and restored by the function (their upper
+   halves come back zero), everything else it touches is a caller-saved register. The guest's fast paths (|y| below 120; the
+   tiny arguments it returns as they are) are answered; the rest (large arguments, NaN, infinity, a denormal, a subnormal
+   answer) is declined before anything is written and the translation runs. The check runs both and compares v0, the upper
+   halves of v8 and v9 and the FPSR (IXC aside: the translation raises it on an inexact narrowing, the check ORs it in). */
+#define SINF_TAB 0x85c7f930ULL   /* (232 bytes of the module's data: the two coefficient sets and the reduction constants) */
+static int run_sinf(Unit *u, Ctx *c) {
+    if (bypass) return 0;
+    if (started != 1) start();
+    if (!u->native_on && !u->check_on) return 0;
+    if (sinf_off) return 0;
+    if (log_on) {
+        InterlockedIncrement64(&u->calls);
+        static volatile LONG once;
+        if (!InterlockedExchange(&once, 1)) atexit(report_at_exit);
+        report(0);
+    }
+    if (c->fpcr & ~FPCR_FZ) {
+        InterlockedIncrement64(&u->declined_fpcr);
+        return 0;
+    }
+    float y, r = 0;
+    int inexact = 0;
+    memcpy(&y, &c->vreg[0][0], 4);
+    uint32_t yb;
+    memcpy(&yb, &y, 4);
+    const int k = hl_math_sinf(GP(SINF_TAB), y, &r, &inexact);
+    if (!k) {
+        InterlockedIncrement64(&u->declined_inputs);
+        return 0;
+    }
+    uint32_t rb;
+    memcpy(&rb, &r, 4);
+    if (u->check_on) {
+        const uint64_t v0a = c->vreg[0][0], v0b = c->vreg[0][1], fpsr0 = c->fpsr, v8 = c->vreg[8][0], v9 = c->vreg[9][0];
+        bypass = 1;
+        u->translated(c);
+        bypass = 0;
+        InterlockedIncrement64(&u->compared);
+        const uint64_t want0 = k == 1 ? (uint64_t)rb : v0a, want1 = k == 1 ? 0 : v0b;
+        if (c->vreg[0][0] != want0 || c->vreg[0][1] != want1 || c->vreg[8][1] != 0 || c->vreg[9][1] != 0 || c->vreg[8][0] != v8 ||
+            c->vreg[9][0] != v9) {
+            InterlockedIncrement64(&u->mismatches);
+            if (InterlockedIncrement(&u->logged) <= LOG_FIRST)
+                hos_log("hl math: sinf MISMATCH y %08x: translated v0 %016llx %016llx native %016llx %016llx", yb,
+                        (unsigned long long)c->vreg[0][0], (unsigned long long)c->vreg[0][1], (unsigned long long)want0, (unsigned long long)want1);
+        }
+        const uint64_t fw = fpsr0 | (inexact && k == 1 ? FPSR_IXC : 0);
+        if ((c->fpsr | FPSR_IXC) != (fw | FPSR_IXC)) InterlockedIncrement64(&u->fpsr_differs);
+        return 1;
+    }
+    if (k == 1) {
+        c->vreg[0][0] = rb;
+        c->vreg[0][1] = 0;
+        if (inexact) c->fpsr |= FPSR_IXC;
+    }
+    c->vreg[8][1] = 0;
+    c->vreg[9][1] = 0;
+    InterlockedIncrement64(&u->answered);
+    return 1;
+}
+HL_GATE(85751760, "336f164ea0805865") {
+    if (units[SINF].native_on || units[SINF].check_on) return timed(&units[SINF], c, run_sinf);
+    return cl_timer(15, c);
+}
 HL_GATE(81c1a240, "dab1235b0bb71989") { return cl_timer(16, c); }
 HL_GATE(81b574bc, "67ce9007e33f5a2e") { return cl_timer(17, c); }
+HL_GATE(81cdefa0, "9d6b409a64d3ea63") { return cl_timer(18, c); }
+HL_GATE(81b56000, "dfcd61aa21a2630d") { return cl_timer(19, c); }
+HL_GATE(80ab8e00, "69a6f264021f0e4c") { return cl_timer(20, c); }
 /* (the probe's and the collide unit's gates: 0x81b5a3c0 also for HL_MATH_PROBE_CLOTH, 0x81b8c000 for the probe, the
    collide check's capture and HL_MATH_TIME) */
 static void gates_extra(void) {
@@ -4604,7 +4768,8 @@ static void gates_extra(void) {
     hl_gate_on_8016b320 = hl_gate_on_80166100 = hl_gate_on_8016b620 = hl_gate_on_81b47080 = hl_gate_on_81b56de0 = time_on;
     hl_gate_on_81b58720 = hl_gate_on_81b57a80 = hl_gate_on_81c66a60 = hl_gate_on_8003d320 = hl_gate_on_8003dac0 = time_on;
     hl_gate_on_80168320 = hl_gate_on_80162aa0 = hl_gate_on_81db9a40 = hl_gate_on_81cdff40 = hl_gate_on_81b3a558 = time_on;
-    hl_gate_on_85751760 = hl_gate_on_81c1a240 = hl_gate_on_81b574bc = time_on;
+    hl_gate_on_85751760 = time_on || units[SINF].native_on || units[SINF].check_on;
+    hl_gate_on_81c1a240 = hl_gate_on_81b574bc = time_on;
     hl_gate_on_81785c60 = hl_gate_on_817893a0 = hl_gate_on_81784840 = hl_gate_on_81784a80 = time_on;
     hl_gate_on_81784260 = hl_gate_on_81784460 = hl_gate_on_81784620 = hl_gate_on_8178413c = hl_gate_on_81775920 = time_on;
 }

@@ -20,6 +20,7 @@
 #include "hl/math/Deact.h"
 #include "hl/math/Exact.h"
 #include "hl/math/MotionStep.h"
+#include "hl/math/Sinf.h"
 #include "hl/math/Solver.h"
 #include "hl/math/SubStep.h"
 #include "hl/math/Vec.h"
@@ -3248,6 +3249,253 @@ void cloth_capsule() {
     }
 }
 
+// ---- the collide step's candidate box (0x81b507e0, CLOTH-L1): the guest's register sequence written as named scalars against
+// capsule_box. The twin is Arm's arithmetic lane by lane (a NaN operand returned quieted, the first operand's first; a signalling
+// NaN, an infinity, a subnormal operand or tiny result under FZ: the twin gives up too); wherever the native box answers, every
+// lane must be the twin's bits. No file of the game is needed: the start vector is random here ---
+namespace box_twin {
+struct Lane {
+    bool ok = true;
+};
+uint32_t arm_bin(Lane& L, int op, uint32_t a, uint32_t b, bool fz) {   // 0 add, 1 sub, 2 mul
+    const uint32_t qb = 0x00400000u;
+    auto is_nan = [](uint32_t x) { return (x & 0x7fffffffu) > 0x7f800000u; };
+    auto is_snan = [&](uint32_t x) { return is_nan(x) && !(x & qb); };
+    auto is_sub = [](uint32_t x) { return (x & 0x7f800000u) == 0 && (x & 0x007fffffu); };
+    if (is_snan(a) || is_snan(b)) {
+        L.ok = false;
+        return 0;
+    }
+    if (is_nan(a)) return a;
+    if (is_nan(b)) return b;
+    if (fz && (is_sub(a) || is_sub(b))) {
+        L.ok = false;
+        return 0;
+    }
+    const float x = math::f32(a), y = math::f32(b);
+    const float r = op == 0 ? x + y : op == 1 ? x - y : x * y;
+    const uint32_t rb = math::bits(r);
+    if ((rb & 0x7f800000u) == 0x7f800000u) {   // an infinity made here (or an input one): the native rules give up
+        L.ok = false;
+        return 0;
+    }
+    if (fz && (rb & 0x7fffffffu) != 0 && (rb & 0x7fffffffu) <= 0x00800000u) {
+        L.ok = false;
+        return 0;
+    }
+    return rb;
+}
+uint32_t arm_minmax(Lane& L, bool lo, uint32_t a, uint32_t b, bool fz) {
+    const uint32_t sign = 0x80000000u, qb = 0x00400000u;
+    auto is_nan = [](uint32_t x) { return (x & 0x7fffffffu) > 0x7f800000u; };
+    auto is_sub = [](uint32_t x) { return (x & 0x7f800000u) == 0 && (x & 0x007fffffu); };
+    if ((is_nan(a) && !(a & qb)) || (is_nan(b) && !(b & qb))) {
+        L.ok = false;
+        return 0;
+    }
+    if (is_nan(a)) return a | qb;
+    if (is_nan(b)) return b | qb;
+    if (fz && (is_sub(a) || is_sub(b))) {
+        L.ok = false;
+        return 0;
+    }
+    if (!((a | b) & ~sign)) return lo ? (a | b) : (a & b);
+    const bool less = ((a ^ b) & sign) ? !!(a & sign) : ((a & sign) ? a > b : a < b);
+    return lo ? (less ? a : b) : (less ? b : a);
+}
+struct V {
+    uint32_t w[4];
+};
+bool box(const float rec[16], const float tr[8], const float start[4], float radius, float margin, bool fz, float lo[4], float hi[4]) {
+    Lane L;
+    auto B = [&](const float* p) { V v; for (int i = 0; i < 4; i++) v.w[i] = math::bits(p[i]); return v; };
+    const V r20 = B(rec), r30 = B(rec + 4), r40 = B(rec + 8), r50 = B(rec + 12), t20 = B(tr), t30 = B(tr + 4);
+    auto vop = [&](int op, V a, V b) { V r{}; for (int i = 0; i < 4; i++) r.w[i] = arm_bin(L, op, a.w[i], b.w[i], fz); return r; };
+    auto dup = [](V a, int k) { V r; for (int i = 0; i < 4; i++) r.w[i] = a.w[k]; return r; };
+    V v6 = vop(2, r20, dup(t20, 0)), v7 = vop(2, r30, dup(t20, 1)), v2 = vop(2, r20, dup(t30, 0)), v3 = vop(2, r30, dup(t30, 1));
+    v6 = vop(0, v6, v7);
+    V v4 = vop(2, r40, dup(t20, 2)), v5 = vop(2, r40, dup(t30, 2));
+    v2 = vop(0, v2, v3);
+    v3 = vop(0, v4, v6);
+    v2 = vop(0, v5, v2);
+    v3 = vop(0, r50, v3);   // pa
+    v2 = vop(0, r50, v2);   // pb
+    V v0 = B(start), v1;
+    for (int i = 0; i < 4; i++) v1.w[i] = v0.w[i] ^ 0x80000000u;
+    for (int i = 0; i < 4; i++) v0.w[i] = arm_minmax(L, true, v0.w[i], v3.w[i], fz);
+    for (int i = 0; i < 4; i++) v1.w[i] = arm_minmax(L, false, v1.w[i], v3.w[i], fz);
+    for (int i = 0; i < 4; i++) v0.w[i] = arm_minmax(L, true, v0.w[i], v2.w[i], fz);
+    for (int i = 0; i < 4; i++) v1.w[i] = arm_minmax(L, false, v1.w[i], v2.w[i], fz);
+    const uint32_t m = arm_bin(L, 0, math::bits(radius), math::bits(margin), fz);
+    for (int i = 0; i < 4; i++) v1.w[i] = arm_bin(L, 0, v1.w[i], m, fz);
+    for (int i = 0; i < 4; i++) v0.w[i] = arm_bin(L, 1, v0.w[i], m, fz);
+    for (int i = 0; i < 4; i++) {
+        lo[i] = math::f32(v0.w[i]);
+        hi[i] = math::f32(v1.w[i]);
+    }
+    return L.ok;
+}
+}   // namespace box_twin
+
+void capsule_box_matches_the_register_twin() {
+    Rng r;
+    int total = 0, answered = 0, twin_answered = 0, diff = 0, nan_cases = 0, zero_cases = 0;
+    for (int round = 0; round < 400000; round++) {
+        float rec[16], tr[8], start[4];
+        const int kind = round % 8;
+        for (float& x : rec) x = r.pick(-50.0f, 50.0f);
+        for (float& x : tr) x = r.pick(-2.0f, 2.0f);
+        for (float& x : start) x = kind == 7 ? r.pick(-60.0f, 60.0f) : 3.0e38f;   // (the guest's is a huge float in every lane)
+        float radius = r.pick(0.0f, 3.0f), margin = r.pick(-1.0f, 1.0f);
+        if (kind == 1) rec[3] = rec[7] = rec[11] = rec[15] = tr[3] = tr[7] = std::numeric_limits<float>::quiet_NaN();   // the fourth lanes (particles hold a NaN there)
+        if (kind == 2) rec[(size_t)(r.next() % 16)] = f32(kQNaN), nan_cases++;
+        if (kind == 3) tr[(size_t)(r.next() % 8)] = f32(kSNaN);
+        if (kind == 4) rec[(size_t)(r.next() % 16)] = (r.next() & 1) ? std::numeric_limits<float>::infinity() : 1.0e-40f;
+        if (kind == 5) margin = (r.next() & 1) ? f32(kQNaN2) : 0.0f, zero_cases++;
+        if (kind == 6) for (float& x : rec) x = r.next() % 3 == 0 ? 0.0f : (r.next() % 2 ? -0.0f : 1.0f);
+        const bool fz = (round & 1) != 0;
+        float lo[4], hi[4], lt[4], ht[4];
+        for (int i = 0; i < 4; i++) lo[i] = hi[i] = f32(0xdeadbeefu);
+        const int a = hl_math_capsule_box(rec, tr, start, radius, margin, fz ? 1 : 0, lo, hi);
+        const bool b = box_twin::box(rec, tr, start, radius, margin, fz, lt, ht);
+        total++;
+        answered += a;
+        twin_answered += b;
+        if (a && !b) diff++;   // (the native answered something the twin gives up on)
+        if (a && b)
+            for (int i = 0; i < 4; i++)
+                if (bits(lo[i]) != bits(lt[i]) || bits(hi[i]) != bits(ht[i])) diff++;
+        if (!a)
+            for (int i = 0; i < 4; i++) CHECK(bits(lo[i]) == 0xdeadbeefu && bits(hi[i]) == 0xdeadbeefu);   // (nothing written when declined)
+    }
+    std::printf("capsule box/twin: %d inputs, native answered %d, twin answered %d, differences %d (nan cases %d, zero cases %d)\n", total, answered,
+                twin_answered, diff, nan_cases, zero_cases);
+    CHECK(diff == 0);
+    CHECK(answered > total / 4);
+}
+
+// ---- the guest's single-precision sine (0x85751760, CLOTH-L1): the optimised-routines sinf written from its source (a table
+// of two coefficient sets, the quadrant by n & 3 and n & 2) against sinf_fast, which follows the guest's instruction stream.
+// The 232 bytes of table are synthetic here (a sine-like polynomial with random low terms and our own layout of the guest's
+// 112-byte sets); nothing of the game's is in the tree. Every float of the handled range of the sort that matters is tried:
+// random bit patterns over all exponents, every boundary exponent, signed zeros and the special values ---
+namespace sinf_twin {
+struct Set {
+    double sign[4], hpi_inv, hpi, c0, c1, c2, c3, c4, s1, s2, s3;
+};
+static_assert(sizeof(Set) == 112, "the guest's set is 112 bytes");
+float poly(double x, double x2, const Set& p, int n, bool* inexact) {
+    double r;
+    if ((n & 1) == 0) {
+        const double x3 = x * x2;
+        const double s1 = std::fma(x2, p.s3, p.s2);   // p.s2 + x2 p.s3, fused as the guest's FMADD
+        const double x7 = x3 * x2;
+        const double s = std::fma(x3, p.s1, x);
+        r = std::fma(x7, s1, s);
+    } else {
+        const double x4 = x2 * x2;
+        const double c2 = std::fma(x2, p.c4, p.c3);
+        const double c1 = std::fma(x2, p.c1, p.c0);
+        const double x6 = x2 * x4;
+        const double c = std::fma(x4, p.c2, c1);
+        r = std::fma(x6, c2, c);
+    }
+    const float f = (float)r;
+    *inexact = (double)f != r;
+    return f;
+}
+// 0: declined (outside the handled range), 1: value, 2: unchanged
+int sinf_source(const Set t[2], float y, float* out, bool* inexact) {
+    const uint32_t b = math::bits(y), top = (b >> 20) & 0x7ff;
+    const double x = (double)y;
+    *inexact = false;
+    if (top < 1012) {
+        if (top < 920) {
+            if (top > 7 || y == 0.0f) return 2;
+            return 0;
+        }
+        *out = poly(x, x * x, t[0], 0, inexact);
+    } else if (top < 1071) {
+        const double q = x * t[0].hpi_inv;
+        double rq = std::round(q);
+        const long long n = (long long)rq;
+        const double r = std::fma(-rq, t[0].hpi, x);
+        const double sgn = t[0].sign[n & 3];
+        const Set& p = (n & 2) ? t[1] : t[0];
+        *out = poly(r * sgn, r * r, p, (int)n, inexact);
+    } else {
+        return 0;
+    }
+    const uint32_t ob = math::bits(*out);
+    if ((ob & 0x7fffffffu) < 0x00800000u || (ob & 0x7f800000u) == 0x7f800000u) return 0;
+    return 1;
+}
+}   // namespace sinf_twin
+
+void sinf_matches_the_source() {
+    Rng r;
+    sinf_twin::Set t[2];
+    for (int k = 0; k < 2; k++) {
+        t[k] = {{1.0, 1.0, -1.0, -1.0}, 0.6366197723675814, 1.5707963267948966, 1.0 - 0.5 * k, -0.5 * (1 + 0.01 * k), 0.04166 + 0.001 * k,
+                -0.0013888 - 0.0001 * k, 2.4801e-5 * (1 + k), -0.166666 + 0.0001 * k, 0.0083333 - 0.00001 * k, -0.000198 * (1 + 0.1 * k)};
+    }
+    uint8_t tab[232];
+    std::memset(tab, 0, sizeof tab);
+    std::memcpy(tab, &t[0], 112);
+    std::memcpy(tab + 112, &t[1], 112);
+    int total = 0, value = 0, unchanged = 0, declined = 0, diff = 0, inexact_diff = 0;
+    auto one = [&](float y) {
+        float a = 0, b = 0;
+        bool ia = false, ib = false;
+        const int ka = math::sinf_fast(tab, y, &a, &ia), kb = sinf_twin::sinf_source(t, y, &b, &ib);
+        total++;
+        if (ka != kb) {
+            if (++diff < 4) std::printf("sinf kinds differ: y %08x native %d source %d\n", math::bits(y), ka, kb);
+            return;
+        }
+        if (ka == 1) {
+            value++;
+            if (math::bits(a) != math::bits(b)) {
+                if (++diff < 4) std::printf("sinf differs: y %08x native %08x source %08x\n", math::bits(y), math::bits(a), math::bits(b));
+            }
+            if (ia != ib) inexact_diff++;
+        } else if (ka == 2) {
+            unchanged++;
+        } else {
+            declined++;
+        }
+    };
+    for (int round = 0; round < 3000000; round++) {
+        uint32_t b;
+        switch (round % 4) {
+            case 0: b = (uint32_t)r.next(); break;                                  // any bit pattern
+            case 1: b = ((uint32_t)r.next() & 0x807fffffu) | (((uint32_t)(r.next() % 20) + 1008) << 23); break;   // exponents 1008 .. 1027 /8 .. mostly the handled range
+            case 2: b = f32(0x3f000000u + (uint32_t)(r.next() % 0x04000000u)) == 0.0f ? 0 : 0x3f000000u + (uint32_t)(r.next() % 0x04000000u); b |= (uint32_t)(r.next() & 1) << 31; break;   // 0.5 .. 2^13/..
+            default: b = (uint32_t)(0x39000000u + (r.next() % 0x0a000000u)); b |= (uint32_t)(r.next() & 1) << 31; break;   // 2^-13 .. 2^8
+        }
+        one(f32(b));
+    }
+    // the boundaries of the range tests, and the quadrant edges, both signs
+    for (uint32_t e = 0x3f400000u; e < 0x3f800000u; e += 0x1000u) one(f32(e)), one(-f32(e));
+    for (uint32_t e = 0x42f00000u - 0x1000u; e < 0x42f00000u + 0x1000u; e += 7u) one(f32(e)), one(-f32(e));
+    for (uint32_t e : {0u, 0x80000000u, 1u, 0x80000001u, 0x007fffffu, 0x00800000u, 0x7f800000u, 0xff800000u, 0x7fc00000u, 0x7f800001u})
+        one(f32(e));
+    for (int k = 1; k < 90; k++) {   // multiples of pi / 2, and the floats next to them
+        const float m = (float)(k * 1.5707963267948966);
+        for (int d = -3; d <= 3; d++) one(f32(math::bits(m) + (uint32_t)d)), one(-f32(math::bits(m) + (uint32_t)d));
+    }
+    std::printf("sinf/source: %d inputs, value %d, unchanged %d, declined %d, differences %d (inexact flag %d)\n", total, value, unchanged,
+                declined, diff, inexact_diff);
+    CHECK(diff == 0 && inexact_diff == 0);
+    CHECK(value > total / 4);
+    float o;
+    bool ix;
+    CHECK(math::sinf_fast(tab, 200.0f, &o, &ix) == math::kSinfDecline);
+    int ixi = 0;
+    CHECK(hl_math_sinf(tab, 0.5f, &o, &ixi) == 1 && math::bits(o) != 0);
+    CHECK(hl_math_sinf(tab, 0.0f, &o, &ixi) == 2);
+}
+
 // ---- the swept cast's second transform (0x817d8c90, PHYS-L2): the register sequence of Bounds.cpp against the same
 // arithmetic written as named scalars; with the guest's real index tables (a local dump, HL_SWEPT_TBL=<file>; the game's bytes
 // are never in the tree) the result is also checked to be a rotation ---
@@ -3543,6 +3791,8 @@ int main() {
     cloth_box();
     cloth_capsule();
     cloth_collide1();
+    capsule_box_matches_the_register_twin();
+    sinf_matches_the_source();
     vector_blocks();
     motion_fast_matches_the_step();
     sub_step_matches_the_registers();

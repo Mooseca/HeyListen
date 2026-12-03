@@ -20,7 +20,7 @@ import tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "nx2"))
 sys.path.insert(0, os.path.join(ROOT, "third_party", "a64-kit", "lift"))
-for _n in ("A64_LOCAL_REGS", "A64_LOCAL_FLAGS", "A64_PACKED_FLAGS", "A64_LOCAL_FUNCS", "A64_HOT_FUNCS"):
+for _n in ("A64_LOCAL_REGS", "A64_LOCAL_FLAGS", "A64_PACKED_FLAGS", "A64_LOCAL_FUNCS", "A64_HOT_FUNCS", "A64_HOT_LOCALS"):
     os.environ.pop(_n, None)
 import cmpflags  # noqa: E402
 import guest_locals as gl  # noqa: E402
@@ -98,6 +98,25 @@ def check_sets():
         L2 = Lifter(funcs)
         if gl.keep_hot(L2) != 2 or L2.no_local != {0x80000000, 0x80000300} or L2.plain1 != L2.no_local:
             fail("keep_hot: %s" % sorted(L2.no_local))
+        # (JOBS8) A64_HOT_LOCALS=1: the hot functions keep plain1 (the FP blocks' and the profile's text) but have locals, except the ones the
+        # edits and the splices named before: those stay in the context
+        for bad in ("2", "yes please"):
+            os.environ["A64_HOT_LOCALS"] = bad
+            try:
+                gl.hot_locals()
+                fail("A64_HOT_LOCALS=%s accepted" % bad)
+            except SystemExit:
+                pass
+        os.environ["A64_HOT_LOCALS"] = "1"
+        L4 = Lifter(funcs)
+        L4.no_local |= {0x80000300}   # (named by an edit: keep_mentioned put it there)
+        L4.plain0 |= {0x80000300}
+        if not gl.hot_locals() or gl.keep_hot(L4) != 2 or L4.no_local != {0x80000300} or L4.plain1 != {0x80000000}:
+            fail("keep_hot with A64_HOT_LOCALS=1: no_local %s plain1 %s" % (sorted(L4.no_local), sorted(L4.plain1)))
+        os.environ["A64_HOT_LOCALS"] = "0"
+        if gl.hot_locals():
+            fail("A64_HOT_LOCALS=0 is on")
+        del os.environ["A64_HOT_LOCALS"]
         del os.environ["A64_HOT_FUNCS"]
         lst = os.path.join(tmp, "ran.txt")
         with open(lst, "w") as f:
