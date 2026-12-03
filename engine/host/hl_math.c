@@ -50,6 +50,9 @@
      subint  0x8182d2c0  subIntegrate, the solver's non-last substeps (the slots' arithmetic native, the phive timer around
                          it and the motion callbacks called as the guest does), called directly: HL_GATE (run_subint); its
                          check replays the call and compares the two arrays' entries of the range
+     skin    0x81cdff40  the skinning step's matrix kernel: each 4x4 matrix times the palette matrix its index names, times a post
+                         matrix (run_skin, from the gate of 0x81cdff40, physics-loops.md 39); its check puts the input back, runs the
+                         translation and compares the output matrices and the FPSR
    A call takes the native path only when the thread's guest FPCR has no bit but FZ set and the kernel finds every value
    ordinary (hl/math/Exact.h); otherwise ("declined") the translated function runs, as before.
 
@@ -187,8 +190,8 @@ static int relxf_inputs(const Ctx *c, Span *s) {
     return 2;
 }
 
-extern volatile int hl_gate_on_81c7bd00, hl_gate_on_81b38800, hl_gate_on_81c7f880, hl_gate_on_80ba6d80, hl_gate_on_81746440, hl_gate_on_800a8400, hl_gate_on_817d9d80, hl_gate_on_8182dc20, hl_gate_on_817036a0, hl_gate_on_817472e0, hl_gate_on_81b5a3c0, hl_gate_on_81b8c000, hl_gate_on_8182d2c0, hl_gate_on_85751760;
-enum { U2, AFFINE, U1, SPHERE, U3, SIL, SUPPORT, RELXF, BEND, LINK, CLOTHBOX, BENDLINK, RANGE, STRETCH, BONEDEFORM, COLLIDE, SUBINT, SOLVER, SOLSKIP, ROWS, ROWS7, TAILCOPY, TAILSCAN, DEFSCAN, CAPSULE, COLLIDE1, CPROLOG, SINF, UNITS };
+extern volatile int hl_gate_on_81c7bd00, hl_gate_on_81b38800, hl_gate_on_81c7f880, hl_gate_on_80ba6d80, hl_gate_on_81746440, hl_gate_on_800a8400, hl_gate_on_817d9d80, hl_gate_on_8182dc20, hl_gate_on_817036a0, hl_gate_on_817472e0, hl_gate_on_81b5a3c0, hl_gate_on_81b8c000, hl_gate_on_8182d2c0, hl_gate_on_85751760, hl_gate_on_81cdff40;
+enum { U2, AFFINE, U1, SPHERE, U3, SIL, SUPPORT, RELXF, BEND, LINK, CLOTHBOX, BENDLINK, RANGE, STRETCH, BONEDEFORM, COLLIDE, SUBINT, SOLVER, SOLSKIP, ROWS, ROWS7, TAILCOPY, TAILSCAN, DEFSCAN, CAPSULE, COLLIDE1, CPROLOG, SINF, SKIN, UNITS };
 /* validated: HL_MATH_CHECK=1 over full runs of kokiri-idle, castle-move and hyrule-walk (PC 3050, 2026-11-13) compared
    0.95 M (u2), 27 M (affine), 2.0 M (u1), 1.9 M (sphere) calls with no mismatch (physics-loops.md section 8); u3 over
    the three scenes on the main PC (2026-11-14): 1.01 M calls compared, no mismatch; sil (the whole function, replayed)
@@ -259,16 +262,20 @@ static Unit units[UNITS] = {
     [CPROLOG] = {.name = "cprolog", .guest = 0x81b507e0ULL, .validated = 1},
     /* (the libm single-precision sine, called directly from about a thousand sites: run_sinf through its gate; physics-loops.md 38) */
     [SINF] = {.name = "sinf", .guest = 0x85751760ULL, .validated = 1, .gate = &hl_gate_on_85751760},
+    /* (the skinning matrix kernel, under the skinning step 0x81db9a40: skin_gate through its gate; physics-loops.md 39) */
+    [SKIN] = {.name = "skin", .guest = 0x81cdff40ULL, .validated = 1, .gate = &hl_gate_on_81cdff40},
 };
 
 /* ---- switches ---- */
 static int mode = HL_MATH_DEFAULT, check = 0, log_on = 0;
 static int probe_cloth;
+static int skin_off;   /* (HL_MATH_SKIN=0: the skinning unit's gate stays in and declines every call, for A / B under HL_MATH_TIME) */
 static int sinf_off;   /* (HL_MATH_SINF=0: the sine unit's gate stays in and declines every call: the translation, timed the same way, for A / B) */
 static int probe_solver;
 static void ps_report(void);
 static void probe_report(void);
 static void cap_report(void);
+static void skn_report(void);
 static void cp_report(void);
 static void col1_report(void);
 static void gates_extra(void);
@@ -300,6 +307,7 @@ static void time_report(void) {
     ct_report();
     rw_report();
     sc_report();
+    skn_report();
     for (int i = 0; i < UNITS; i++) {
         if (!t_calls[i][0] && !t_calls[i][1]) continue;
         hos_log("hl math time: %s: native %lld calls, %.0f ticks a call; translated %lld calls, %.0f ticks a call",
@@ -371,6 +379,8 @@ __attribute__((constructor)) static void hl_math_switches(void) {
         deact_mode = dm ? atoi(dm) : 0;
         const char *sf = getenv("HL_MATH_SINF");   /* (0: the sine's gate declines every call, for A / B under HL_MATH_TIME) */
         sinf_off = sf && atoi(sf) == 0;
+        const char *sk = getenv("HL_MATH_SKIN");   /* (0: the skinning kernel's gate declines every call, for A / B under HL_MATH_TIME) */
+        skin_off = sk && atoi(sk) == 0;
         const char *sw = getenv("HL_MATH_SWEPT_CAST");   /* (0: the swept cast stays with the translation) */
         swept_cast = !(sw && atoi(sw) == 0);
         hl_math_set_body_scalar(body_scalar);
@@ -4687,7 +4697,150 @@ HL_GATE(8003dac0, "71fc7e13c22860ec") { return cl_timer(9, c); }
 HL_GATE(80168320, "490bee0648016b49") { return cl_timer(10, c); }
 HL_GATE(80162aa0, "1da772215b3ca0c3") { return cl_timer(11, c); }
 HL_GATE(81db9a40, "49dd9a819cf8cc8a") { return cl_timer(12, c); }
-HL_GATE(81cdff40, "c379705ef009e6fa") { return cl_timer(13, c); }
+/* ---- skin: 0x81cdff40, the skinning step's matrix kernel (physics-loops.md 39) ----
+   x0 the post matrix (64 bytes), x1 the palette (64-byte matrices), x2 the 16-bit palette indices, x3 the matrices to skin
+   (64 bytes each), w4 the count (bits 4 .. 19 the groups of 16, bits 0 .. 3 the rest), x5 the output (64 bytes a matrix). Each
+   output is its matrix times the palette matrix its index names, times the post matrix. The function ends with the callee-saved
+   d8 .. d15 restored from its frame (their upper halves come back zero) and leaves the rest of its registers as scratch; the
+   native answer sets those halves and the cumulative inexact flag. Declined before anything is written for an FPCR with a
+   bit but FZ, a count of zero, buffers overlapping in a way the guest's order would show, a value outside the fast path's
+   rules; the translation then runs. The check runs the native kernel, puts the input back, runs the translation and compares
+   the output matrices and the FPSR. HL_MATH_TIME: calls and ticks by count (skn_h, below). */
+static volatile LONG64 skn_decl[3];   /* [fpcr or count, overlap, value] */
+static volatile LONG64 skn_h[2][8][3];   /* HL_MATH_TIME: by matrix count (1-3, 4-7, 8-15, 16-31, 32-63, 64-127, 128-255, 256+), [native, translated][calls, ticks, matrices] */
+static int skn_bucket(int64_t n) { return n < 4 ? 0 : n < 8 ? 1 : n < 16 ? 2 : n < 32 ? 3 : n < 64 ? 4 : n < 128 ? 5 : n < 256 ? 6 : 7; }
+static void skn_report(void) {
+    static const char *const nm[8] = {"1-3", "4-7", "8-15", "16-31", "32-63", "64-127", "128-255", "256+"};
+    for (int k = 0; k < 2; k++)
+        for (int h = 0; h < 8; h++)
+            if (skn_h[k][h][0])
+                hos_log("hl math time: 0x81cdff40 %s, %s matrices: %lld calls, %.0f ticks a call, %.1f matrices a call, %.2f M ticks", k ? "translated" : "native",
+                        nm[h], (long long)skn_h[k][h][0], (double)skn_h[k][h][1] / skn_h[k][h][0], (double)skn_h[k][h][2] / skn_h[k][h][0], skn_h[k][h][1] / 1e6);
+    if (skn_decl[0] + skn_decl[1] + skn_decl[2])
+        hos_log("hl math: skin: declined: fpcr or count %lld, overlap %lld, value %lld", (long long)skn_decl[0], (long long)skn_decl[1], (long long)skn_decl[2]);
+}
+/* (the first declines for a value, said in words: which input, if an input, else "a result"; diagnostics only) */
+static void skn_why(const Ctx *c, int32_t n, int fz) {
+    static volatile LONG seen;
+    if (InterlockedIncrement(&seen) > 8) return;
+    const uint32_t *in = (const uint32_t *)GP(c->x[3]), *pal = (const uint32_t *)GP(c->x[1]), *post = (const uint32_t *)GP(c->x[0]);
+    const uint16_t *ix = (const uint16_t *)GP(c->x[2]);
+    const char *nm[3] = {"matrix", "palette", "post"};
+    for (int k = -1; k < n; k++)
+        for (int w = 0; w < 3; w++) {
+            if (k < 0 && w < 2) continue;
+            if (k >= 0 && w == 2) continue;
+            const uint32_t *m = k < 0 ? post : w == 0 ? in + 16 * (size_t)k : pal + 16 * (size_t)ix[k];
+            for (int j = 0; j < 16; j++) {
+                const uint32_t e = (m[j] >> 23) & 0xff, f = m[j] & 0x7fffff;
+                if (e == 0xff || (fz && e == 0 && f)) {
+                    hos_log("hl math: skin: a value declined: %s of entry %d (palette index %d), lane %d of row %d: %08x (%s), %d entries, fz %d", nm[w], k, k < 0 ? -1 : (int)ix[k], j & 3, j >> 2, (unsigned)m[j],
+                            e == 0xff ? (f ? "NaN" : "infinity") : "subnormal", (int)n, fz);
+                    return;
+                }
+            }
+        }
+    hos_log("hl math: skin: a value declined: no input is non-finite or subnormal (a result outside the rules), %d entries, fz %d, first matrix %08x %08x %08x %08x / %08x %08x %08x %08x, palette %08x %08x %08x %08x",
+            (int)n, fz, (unsigned)in[0], (unsigned)in[1], (unsigned)in[2], (unsigned)in[3], (unsigned)in[12], (unsigned)in[13], (unsigned)in[14], (unsigned)in[15],
+            (unsigned)pal[16 * (size_t)ix[0]], (unsigned)pal[16 * (size_t)ix[0] + 1], (unsigned)pal[16 * (size_t)ix[0] + 2], (unsigned)pal[16 * (size_t)ix[0] + 3]);
+}
+static int run_skin(Unit *u, Ctx *c) {
+    if (bypass) return 0;
+    if (started != 1) start();
+    if (skin_off) return 0;
+    if (log_on || u->check_on) {
+        InterlockedIncrement64(&u->calls);
+        static volatile LONG once;
+        if (!InterlockedExchange(&once, 1)) atexit(report_at_exit);
+        report(0);
+    }
+    const uint32_t w4 = (uint32_t)c->x[4];
+    const int32_t n = (int32_t)(((w4 >> 4) & 0xffff) * 16 + (w4 & 0xf));
+    if ((c->fpcr & ~FPCR_FZ) || n <= 0) {
+        InterlockedIncrement64(&skn_decl[0]);
+        return 0;
+    }
+    const int fz = (c->fpcr & FPCR_FZ) != 0;
+    void *const out = GP(c->x[5]);
+    static _Thread_local uint8_t *snap, *mine;
+    static _Thread_local size_t cap;
+    const size_t bytes = 64 * (size_t)n;
+    if (u->check_on) {
+        if (bytes > cap) {
+            free(snap), free(mine);
+            snap = (uint8_t *)malloc(bytes);
+            mine = (uint8_t *)malloc(bytes);
+            cap = snap && mine ? bytes : 0;
+            if (!cap) return 0;
+        }
+        memcpy(snap, GP(c->x[3]), bytes);
+    }
+    const int why = hl_math_skin(n, GP(c->x[2]), GP(c->x[3]), GP(c->x[1]), GP(c->x[0]), out, fz);
+    if (why) {
+        InterlockedIncrement64(&u->declined_inputs);
+        InterlockedIncrement64(&skn_decl[why == 1 ? 1 : 2]);
+        if (why == 2) skn_why(c, n, fz);
+        return 0;
+    }
+    HOS_WRITTEN(out, bytes);
+    for (int k = 8; k < 16; k++) c->vreg[k][1] = 0;
+    if (!u->check_on) {
+        c->fpsr |= FPSR_IXC;
+        if (log_on) InterlockedIncrement64(&u->answered);
+        return 1;
+    }
+    memcpy(mine, out, bytes);
+    memcpy(GP(c->x[3]), snap, bytes);   /* (the input put back: the call may have been in place) */
+    const uint64_t fpsr = c->fpsr | FPSR_IXC;
+    bypass = 1;
+    u->translated(c);
+    bypass = 0;
+    InterlockedIncrement64(&u->compared);
+    if ((c->fpsr | FPSR_IXC) != fpsr) InterlockedIncrement64(&u->fpsr_differs);
+    if (memcmp(out, mine, bytes)) {
+        InterlockedIncrement64(&u->mismatches);
+        if (InterlockedIncrement(&u->logged) <= LOG_FIRST) {
+            size_t k = 0;
+            while (k < bytes && ((const uint8_t *)out)[k] == mine[k]) k++;
+            const size_t m = k & ~(size_t)15;
+            char a[64], b[64], d[64];
+            hex(a, sizeof a, (const uint8_t *)out + m, 16);
+            hex(b, sizeof b, mine + m, 16);
+            hex(d, sizeof d, snap + (k & ~(size_t)63), 16);
+            hos_log("hl math: skin MISMATCH matrix %d of %d, row %d, fpcr %#llx: translated %s / native %s; input row 0 %s", (int)(k / 64), (int)n,
+                    (int)((k & 63) / 16), (unsigned long long)c->fpcr, a, b, d);
+        }
+    }
+    return 1;
+}
+static A64Fn skn_tr;
+static int skin_gate(Ctx *c) {
+    Unit *u = &units[SKIN];
+    if (bypass) return 0;
+    const int on = u->native_on || u->check_on;
+    if (!time_on) return on ? run_skin(u, c) : 0;
+    const uint32_t w4 = (uint32_t)c->x[4];
+    const int64_t n = (int64_t)(((w4 >> 4) & 0xffff) * 16 + (w4 & 0xf));
+    const uint64_t t0 = __builtin_ia32_rdtsc();
+    int side = 0;
+    if (!(on && run_skin(u, c))) {
+        side = 1;
+        if (!cl_timer(13, c)) {
+            if (!skn_tr) skn_tr = hl_translated(0x81cdff40ULL);
+            if (!skn_tr) return 0;
+            bypass = 1;
+            skn_tr(c);
+            bypass = 0;
+        }
+    }
+    const int64_t dt = (int64_t)(__builtin_ia32_rdtsc() - t0);
+    const int hb = skn_bucket(n);
+    InterlockedIncrement64(&skn_h[side][hb][0]);
+    InterlockedAdd64(&skn_h[side][hb][1], dt);
+    InterlockedAdd64(&skn_h[side][hb][2], n);
+    return 1;
+}
+HL_GATE(81cdff40, "c379705ef009e6fa") { return skin_gate(c); }
 HL_GATE(81b3a558, "22d464ce57f109b0") { return cl_timer(14, c); }
 /* ---- sinf: 0x85751760, the game's libm single-precision sine (physics-loops.md 38) ----
    s0 the argument, the answer in s0 (v0 = {answer, 0, 0, 0}); d8 and d9 are saved and restored by the function (their upper
@@ -4767,7 +4920,8 @@ static void gates_extra(void) {
     hl_gate_on_81b8c000 = probe_cloth || units[COLLIDE].check_on || time_on || units[CAPSULE].native_on || units[CAPSULE].check_on;
     hl_gate_on_8016b320 = hl_gate_on_80166100 = hl_gate_on_8016b620 = hl_gate_on_81b47080 = hl_gate_on_81b56de0 = time_on;
     hl_gate_on_81b58720 = hl_gate_on_81b57a80 = hl_gate_on_81c66a60 = hl_gate_on_8003d320 = hl_gate_on_8003dac0 = time_on;
-    hl_gate_on_80168320 = hl_gate_on_80162aa0 = hl_gate_on_81db9a40 = hl_gate_on_81cdff40 = hl_gate_on_81b3a558 = time_on;
+    hl_gate_on_80168320 = hl_gate_on_80162aa0 = hl_gate_on_81db9a40 = hl_gate_on_81b3a558 = time_on;
+    hl_gate_on_81cdff40 = time_on || units[SKIN].native_on || units[SKIN].check_on;
     hl_gate_on_85751760 = time_on || units[SINF].native_on || units[SINF].check_on;
     hl_gate_on_81c1a240 = hl_gate_on_81b574bc = time_on;
     hl_gate_on_81785c60 = hl_gate_on_817893a0 = hl_gate_on_81784840 = hl_gate_on_81784a80 = time_on;

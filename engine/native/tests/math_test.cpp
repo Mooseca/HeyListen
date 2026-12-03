@@ -21,6 +21,7 @@
 #include "hl/math/Exact.h"
 #include "hl/math/MotionStep.h"
 #include "hl/math/Sinf.h"
+#include "hl/math/Skin.h"
 #include "hl/math/Solver.h"
 #include "hl/math/SubStep.h"
 #include "hl/math/Vec.h"
@@ -3496,6 +3497,120 @@ void sinf_matches_the_source() {
     CHECK(hl_math_sinf(tab, 0.0f, &o, &ixi) == 2);
 }
 
+// ---- the skinning matrix kernel (0x81cdff40, JOBS10): matrix times palette matrix times post matrix, against the same
+// arithmetic written as named scalars one float at a time, with the rules of the translation's fast path for a value it
+// does not take (physics-loops.md 39) ----
+namespace skin_twin {
+bool clean(float x, bool fz) {
+    const uint32_t m = math::bits(x) & 0x7fffffffu;
+    return m < 0x7f800000u && !(fz && m != 0 && m < 0x00800000u);
+}
+// the twin's product and sum: false when the translation's fast path would not take the result
+bool mul(float a, float b, float* r) {
+    const float t = a * b;
+    const uint32_t m = math::bits(t) & 0x7fffffffu;
+    *r = t;
+    return m < 0x7f800000u && (m > 0x00800000u || (m == 0 && (a == 0.0f || b == 0.0f)));
+}
+bool add(float a, float b, bool fz, float* r) {
+    const float t = a + b;
+    *r = t;
+    const uint32_t m = math::bits(t) & 0x7fffffffu;
+    if (m >= 0x7f800000u) return false;
+    return !fz || m == 0 || m > 0x00800000u;
+}
+// R = A B, rows of four: the left matrix's lane k of row i multiplies the right matrix's row k
+bool product(const float A[16], const float B[16], bool fz, float R[16]) {
+    for (int i = 0; i < 4; i++)
+        for (int lane = 0; lane < 4; lane++) {
+            float t[3], acc;
+            for (int k = 0; k < 3; k++)
+                if (!mul(B[4 * k + lane], A[4 * i + k], &t[k])) return false;
+            if (i < 3) {
+                if (!add(t[0], t[1], fz, &acc) || !add(acc, t[2], fz, &acc)) return false;
+            } else {
+                if (!add(B[12 + lane], t[0], fz, &acc) || !add(acc, t[1], fz, &acc) || !add(acc, t[2], fz, &acc)) return false;
+            }
+            R[4 * i + lane] = acc;
+        }
+    return true;
+}
+bool entry(const float A[16], const float B[16], const float C[16], bool fz, float S[16]) {
+    for (int k = 0; k < 16; k++)
+        if (!clean(A[k], fz) || !clean(B[k], fz) || !clean(C[k], fz)) return false;
+    float R[16];
+    return product(A, B, fz, R) && product(R, C, fz, S);
+}
+}   // namespace skin_twin
+
+void skin_matches_the_twin() {
+    Rng r;
+    int calls = 0, done = 0, declined_value = 0, declined_alias = 0, diff = 0;
+    for (int round = 0; round < 6000; round++) {
+        const int n = 1 + (int)(r.next() % (round % 7 == 0 ? 130 : 40));
+        const int pal_n = 1 + (int)(r.next() % 20);
+        const bool fz = (r.next() & 1) != 0, inplace = (r.next() & 3) == 0;
+        std::vector<float> in(16 * (size_t)n), pal(16 * (size_t)pal_n), post(16), out(16 * (size_t)n, 7.0f);
+        std::vector<uint16_t> idx((size_t)n);
+        const int kind = round % 6;   // 0 .. 2: ordinary values; 3: one odd value somewhere; 4: ordinary with exact zeros and a fourth column of 0, 0, 0, 1; 5: some tiny values (underflowing products: declined)
+        for (float& f : in) f = r.pick(-50.0f, 50.0f);
+        for (float& f : pal) f = r.pick(-50.0f, 50.0f);
+        for (float& f : post) f = r.pick(-50.0f, 50.0f);
+        if (kind == 5)
+            for (auto* v : {&in, &pal, &post})
+                for (float& f : *v)
+                    if (r.next() % 6 == 0) f = r.uniform(-1.0f, 1.0f) * (r.next() % 2 ? 1e-15f : 1e-21f);
+        if (kind == 4)
+            for (auto* v : {&in, &pal, &post})
+                for (size_t k = 0; k < v->size(); k += 4) (*v)[k + 3] = (k % 16) == 12 ? 1.0f : 0.0f;
+        for (auto& i : idx) i = (uint16_t)(r.next() % (uint64_t)pal_n);
+        if (kind == 3) {
+            static const uint32_t odd[] = {0x7fc00000u, 0x7f800000u, 0xff800000u, 0x00000001u, 0x007fffffu, 0x80000003u, 0x00800000u, 0x0c000000u, 0x7e800000u};
+            std::vector<float>& v = (r.next() & 1) ? in : ((r.next() & 1) ? pal : post);
+            v[r.next() % v.size()] = f32(odd[r.next() % 9]);
+        }
+        std::vector<float> want(16 * (size_t)n);
+        bool all = true;
+        for (int k = 0; k < n && all; k++) all = skin_twin::entry(&in[16 * (size_t)k], &pal[16 * (size_t)idx[k]], post.data(), fz, &want[16 * (size_t)k]);
+        math::SkinArgs a{n, idx.data(), in.data(), pal.data(), post.data(), inplace ? in.data() : out.data(), fz};
+        const std::vector<float> in0 = in;
+        const int rc = math::skin_apply(a);
+        calls++;
+        float* dst = inplace ? in.data() : out.data();
+        if (rc == 0) {
+            if (!all) { if (++diff < 4) std::printf("skin: native done, twin declines (round %d)\n", round); continue; }
+            done++;
+            if (std::memcmp(dst, want.data(), 64 * (size_t)n) != 0 && ++diff < 4) std::printf("skin differs (round %d, n %d)\n", round, n);
+        } else if (rc == 2) {
+            declined_value++;
+            // nothing written
+            if (inplace ? std::memcmp(in.data(), in0.data(), 64 * (size_t)n) != 0 : out != std::vector<float>(16 * (size_t)n, 7.0f)) { diff++; std::printf("skin: written on a decline\n"); }
+            // the twin may take a value the native declines only at the smallest-normal edge: none in these inputs but kind 3's 0x00800000
+            if (all && kind != 3 && ++diff < 4) std::printf("skin: native declines, twin takes (round %d)\n", round);
+        } else {
+            declined_alias++;
+        }
+    }
+    std::printf("skin/twin: %d calls, %d done, %d declined for a value, %d for overlap, %d differences\n", calls, done, declined_value, declined_alias, diff);
+    CHECK(diff == 0 && done > calls / 2 && declined_value > 100 && declined_alias == 0);
+    // the buffers: the output over the palette, the post matrix or the indices is declined, over the input at an offset too, over
+    // the input exactly is the in-place call
+    {
+        std::vector<float> in(16 * 4, 1.5f), pal(16 * 3, 0.5f), post(16, 2.0f);
+        uint16_t idx[4] = {0, 1, 2, 1};
+        math::SkinArgs a{4, idx, in.data(), pal.data(), post.data(), pal.data(), false};
+        CHECK(math::skin_apply(a) == 1);
+        a.out = post.data();
+        CHECK(math::skin_apply(a) == 1);
+        a.out = in.data() + 16;
+        CHECK(math::skin_apply(a) == 1);
+        a.out = in.data();
+        CHECK(math::skin_apply(a) == 0);
+        float o[64];
+        CHECK(hl_math_skin(4, idx, in.data(), pal.data(), post.data(), o, 0) == 0);
+    }
+}
+
 // ---- the swept cast's second transform (0x817d8c90, PHYS-L2): the register sequence of Bounds.cpp against the same
 // arithmetic written as named scalars; with the guest's real index tables (a local dump, HL_SWEPT_TBL=<file>; the game's bytes
 // are never in the tree) the result is also checked to be a rotation ---
@@ -3793,6 +3908,7 @@ int main() {
     cloth_collide1();
     capsule_box_matches_the_register_twin();
     sinf_matches_the_source();
+    skin_matches_the_twin();
     vector_blocks();
     motion_fast_matches_the_step();
     sub_step_matches_the_registers();
