@@ -2,7 +2,7 @@
  "schema": 1,
  "generated_by": "engine/scripts/list_switches.py",
  "scope": "C, C++ and headers under engine/ (engine/tests and vendored trees other than a64-kit excluded) and the Python the builder, the lifter and the scripts run: getenv, std::getenv, _wgetenv, the code's own env helpers and table-driven reads, and os.environ.",
- "count": 1707,
+ "count": 1710,
  "switches": [
   {
    "name": "A64_",
@@ -1752,6 +1752,69 @@
    "comment": "HL_DISPATCH_ALL=0: only the worker message path is native, as before. HL_DISPATCH_CHECK=1: its invariants are counted (and, with HL_DISPATCH=0, those that can be read after the translated dispatcher), and the counters are logged every 10 s. HL_STAGES=1 (the default, with HL_JOBS on): the stage protocol around the dispatcher is native (hl/bridge/Stages.h; docs/native-engine/jobs-boundary.md, \"The stages' protocol\"): entry gates on the registration 0x806b0260, the stage wait 0x806afc40 and the frame's last stage 0x83acfb90, together (they share the registered mask and count).",
    "documented_in": null,
    "source": "comment at host/hl_jobs.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_DRV_PROBE",
+   "area": "native",
+   "group": "Native engine diagnostics",
+   "audience": "diagnostic",
+   "files": [
+    {
+     "path": "host/hl_math.c",
+     "line": 4345
+    }
+   ],
+   "default": "unset",
+   "values": "text",
+   "explanation": "HL_DRV_PROBE=<file> (JOBS12, a measurement): the loop heads of the physics driver's queue runner 0x8037adc0 ---- A lift hook (HL_PROBE_HOOK on 0x8037adc0, ids from DRV_BASE) stamps each hit of the heads of its loops: id 0 the outer loop of the first queue, 1 the head that pops one controller and calls 0x804f5030 (one body), 2 to 5 the heads of its later loops; id 10 (0x803798c0, the per-entry clearing loop) once an entry. The records (the host clock in ns, the id, the thread) fill a ring from DRV_FROM_S seconds after the first hit until it is full, and are written to <file> at exit: tools read bodies a call, the stretch between hits, and the two graphs of a frame.",
+   "comment": "HL_DRV_PROBE=<file> (JOBS12, a measurement): the loop heads of the physics driver's queue runner 0x8037adc0 ---- A lift hook (HL_PROBE_HOOK on 0x8037adc0, ids from DRV_BASE) stamps each hit of the heads of its loops: id 0 the outer loop of the first queue, 1 the head that pops one controller and calls 0x804f5030 (one body), 2 to 5 the heads of its later loops; id 10 (0x803798c0, the per-entry clearing loop) once an entry. The records (the host clock in ns, the id, the thread) fill a ring from DRV_FROM_S seconds after the first hit until it is full, and are written to <file> at exit: tools read bodies a call, the stretch between hits, and the two graphs of a frame.",
+   "documented_in": null,
+   "source": "comment at host/hl_math.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_DRV_PROBE_FROM_S",
+   "area": "native",
+   "group": "Native engine diagnostics",
+   "audience": "diagnostic",
+   "files": [
+    {
+     "path": "host/hl_math.c",
+     "line": 4349
+    }
+   ],
+   "default": "unset",
+   "values": "text",
+   "explanation": "HL_DRV_PROBE_FROM_S=<s>: record from that many seconds after the first hit of a probe head (default 40); HL_DRV_PROBE_LEN_S=<s>: for that long, then write the file at once (default 25; a full ring writes it earlier).",
+   "comment": "HL_DRV_PROBE_FROM_S=<s>: record from that many seconds after the first hit of a probe head (default 40); HL_DRV_PROBE_LEN_S=<s>: for that long, then write the file at once (default 25; a full ring writes it earlier).",
+   "documented_in": null,
+   "source": "comment at host/hl_math.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_DRV_PROBE_LEN_S",
+   "area": "native",
+   "group": "Native engine diagnostics",
+   "audience": "diagnostic",
+   "files": [
+    {
+     "path": "host/hl_math.c",
+     "line": 4351
+    }
+   ],
+   "default": "unset",
+   "values": "text",
+   "explanation": "HL_DRV_PROBE_FROM_S=<s>: record from that many seconds after the first hit of a probe head (default 40); HL_DRV_PROBE_LEN_S=<s>: for that long, then write the file at once (default 25; a full ring writes it earlier).",
+   "comment": "HL_DRV_PROBE_FROM_S=<s>: record from that many seconds after the first hit of a probe head (default 40); HL_DRV_PROBE_LEN_S=<s>: for that long, then write the file at once (default 25; a full ring writes it earlier).",
+   "documented_in": null,
+   "source": "comment at host/hl_math.c",
    "documented": true,
    "set_via": "In `hookshot_env.txt`, or in the environment.",
    "use": null

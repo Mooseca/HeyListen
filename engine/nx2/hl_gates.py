@@ -40,6 +40,9 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 HOST = os.path.join(HERE, "..", "host")
+# HL_CHECK_GATE(804f5030, "<hash>"): a gate of a CHECK build only (JOBS13): asked for only when RX_STORE_LOG=1 (nx2/build.py),
+# so a normal build's lifted text has no line for it
+WANT_CHECK = re.compile(r'^HL_CHECK_GATE\(\s*([0-9a-f]{8})\s*,\s*"([0-9a-f]*)"\s*\)', re.M)
 WANT = re.compile(r'^HL_GATE\(\s*([0-9a-f]{8})\s*,\s*"([0-9a-f]*)"\s*\)', re.M)
 MARK = re.compile(r"^.*/\* hl gate ([0-9a-f]{8}) \*/\n", re.M)
 HEAD = "void f_%s(Ctx *__restrict A64_NOESC c) {\n"
@@ -573,7 +576,9 @@ def wanted(host=HOST):
     out = {}
     for path in sorted(glob.glob(os.path.join(host, "hl_*.c"))):
         with open(path, encoding="utf-8", errors="replace") as f:
-            for addr, h in WANT.findall(f.read()):
+            text = f.read()
+            for addr, h in WANT.findall(text) + (WANT_CHECK.findall(text) if os.environ.get("RX_STORE_LOG", "").strip().lower()
+                                                 in ("1", "on", "true", "yes") else []):
                 if addr in out and out[addr] != h:
                     raise SystemExit("hl_gates: %s is gated twice with different hashes" % addr)
                 out[addr] = h
