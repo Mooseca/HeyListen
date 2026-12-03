@@ -896,6 +896,9 @@ uint64_t bar_heap_size() {
     const int h = bar_heap_index();
     return h < 0 ? 0 : dev.memory.memoryHeaps[h].size;
 }
+bool bar_heap_budgeted() {
+    return bar_heap_index() >= 0 && dev.memory_budget;
+}
 bool bar_heap_fits(uint64_t bytes) {
     const int h = bar_heap_index();
     if (h < 0 || !dev.memory_budget) return false;

@@ -75,6 +75,7 @@ std::vector<VkBufferImageCopy> copies;
 // (staging()'s RX_VK_STAGING_HOST placement: no small device-local host-visible heap here, so every arena is made as before)
 uint64_t bar_heap_size() { return 0; }
 bool bar_heap_fits(uint64_t) { return true; }
+bool bar_heap_budgeted() { return false; }
 bool create_buffer_host(uint64_t n, VkBufferUsageFlags u, VkBuffer& b, VmaAllocation& a, void** map) { return create_buffer(n, u, true, b, a, map); }
 
 /* ACTUAL */

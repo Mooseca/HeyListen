@@ -715,6 +715,8 @@ bool system_heap_usage(uint64_t* used, uint64_t* budget);
 /// `bytes` more fit in it under the driver's budget with 32 MB to spare (RX_VK_STAGING_HOST's budget-aware placement)
 uint64_t bar_heap_size();
 bool bar_heap_fits(uint64_t bytes);
+/// Whether the driver tells that heap's budget (VK_EXT_memory_budget): without it the placement stays as before
+bool bar_heap_budgeted();
 /// Whether that heap's use is over the driver's budget now
 bool bar_heap_over();
 void vma_log_heaps();

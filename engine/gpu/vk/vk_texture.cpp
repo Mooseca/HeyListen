@@ -680,7 +680,13 @@ Staging staging(uint64_t n, uint64_t align = 256) {
     static const int staging_mode = [] {   // (0 as before, 1 always system memory, 2 budget-aware)
         const char* e = getenv("RX_VK_STAGING_HOST");
         const uint64_t bar = bar_heap_size();
-        const int m = e ? (atoi(e) != 0 ? 1 : 0) : (bar && bar <= (512ull << 20) ? 2 : 0);
+        const bool small_bar = bar && bar <= (512ull << 20);
+        // (without VK_EXT_memory_budget the driver cannot say when that heap is full: the arenas stay there, as before, rather
+        // than all going to system memory, the slower place in Kokiri Forest)
+        const int m = e ? (atoi(e) != 0 ? 1 : 0) : (small_bar && bar_heap_budgeted() ? 2 : 0);
+        if (!e && small_bar && !m)
+            logf("vk: staging arenas: in the device-local host-visible heap, as before (it is %llu MB, but the driver has no "
+                 "VK_EXT_memory_budget to say when it is full)", (unsigned long long)(bar >> 20));
         if (m) logf("vk: staging arenas: %s (RX_VK_STAGING_HOST; the device-local host-visible heap is %llu MB)",
                     m == 1 ? "in system memory" : "in system memory when the device-local host-visible heap has no room", (unsigned long long)(bar >> 20));
         return m;
