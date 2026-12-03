@@ -1025,7 +1025,9 @@ void motion_stages() {
     in.a[3] = 2;
     in.q0[3] = 0.5f;
     CHECK(math::motion_first(in, mid, &host, &exact) && mid.modifier && !exact);
-    CHECK(mid.rq0[0] == 1 && mid.rq0[3] == 0.5f && mid.nw[3] == 1 && mid.nw[2] == 2 && mid.nv[3] == 1);
+    // (the third argument is r times the NEW W, lane by lane, r = 1 here: issue 156; with r times Q0 its lane 3 was 0.5)
+    CHECK(mid.nw[3] == 1 && mid.nw[2] == 2 && mid.nv[3] == 1);
+    CHECK(mid.rq0[0] == mid.nw[0] && mid.rq0[1] == mid.nw[1] && mid.rq0[2] == 2 && mid.rq0[3] == 1);
     // the new velocities as the modifier left them are the ones stored and integrated
     const float nv[4] = {0, 0, 0, 0}, nw[4] = {4, 0, 0, 0};
     CHECK(math::motion_second(in, mid, nv, nw, out, &host, &exact) && out.moving);
