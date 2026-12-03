@@ -712,7 +712,7 @@ bits are `h << 16`, `rs(x)` the integer step `0x5f375a86 - (bits(x) >> 1)` taken
 4. **Clamp W** as V, against `mW >= LW` (LW from before step 3), with maxW, on dW as step 3 left it (the NaN test on its
    four lanes, the factor `C.lo / sqrt(LW)` from the unscaled LW); record kind 1, no `r`. `cW` is the result.
 5. **New velocities.** `nW = (B.W + cW · Q0) · (Q1 · s)`, `nV = (cV · Q0 + B.V) · (Q1 · s)` (4 lanes; the order of each
-   sum as written). If A has a modifier and `M100 & 0x7fff`: the virtual call (9.5, #2) with `r · Q0` and the two new
+   sum as written). If A has a modifier and `M100 & 0x7fff`: the virtual call (9.5, #2) with `r · nW` (r times the NEW W: the register that held Q0 holds the new W by then; read as `r · Q0` until issue 156, which made settled bodies spin) and the two new
    velocities on the stack (it may change them).
 6. **Damping.** `f = C - FMIN(t · pk4(M112), C)` (lanes: t0 · d0, t1 · d1, t0 · d2, t1 · d3); `iW = cW · f2`, `iV = cV ·
    f3`. If B28 bit 5 (byte) is set: `iW` is kept where `|nW|² > |iW|²`, else `nW` replaces it (the same for V), and the
