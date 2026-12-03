@@ -4674,21 +4674,21 @@ static int cl_timer(int i, Ctx *c) {
     cl_root = prev;
     return 1;
 }
-HL_GATE(8016b320, "39443869e9eab299") { return cl_timer(0, c); }
-HL_GATE(80166100, "d84a61378966b7c2") { return cl_timer(1, c); }
-HL_GATE(8016b620, "1f6b42e8d67cc03e") { return cl_timer(2, c); }
-HL_GATE(81b47080, "08de7460a39002b7") { return cl_timer(3, c); }
-HL_GATE(81b56de0, "2e65d17b1618c964") { return cl_timer(4, c); }
-HL_GATE(81b58720, "45476180cd32ab9c") { return cl_timer(5, c); }
-HL_GATE(81b57a80, "91b990fc5ef29bfe") { return cl_timer(6, c); }
-HL_GATE(81c66a60, "02402883e46c57fc") { return cl_timer(7, c); }
-HL_GATE(8003d320, "406660eba1e3ed29") { return cl_timer(8, c); }
-HL_GATE(8003dac0, "dcd1feb1972958c6") { return cl_timer(9, c); }
-HL_GATE(80168320, "8fbd1e21e9d536b5") { return cl_timer(10, c); }
-HL_GATE(80162aa0, "30dee601051840d4") { return cl_timer(11, c); }
-HL_GATE(81db9a40, "14a09eafd14bbe84") { return cl_timer(12, c); }
-HL_GATE(81cdff40, "445b22ad3684cd3f") { return cl_timer(13, c); }
-HL_GATE(81b3a558, "bab255bb09a1cf36") { return cl_timer(14, c); }
+HL_GATE(8016b320, "ae4e1f9631edfc5b") { return cl_timer(0, c); }
+HL_GATE(80166100, "9936120bfbe65718") { return cl_timer(1, c); }
+HL_GATE(8016b620, "8a0c12fdbb0cdc49") { return cl_timer(2, c); }
+HL_GATE(81b47080, "8b45135399d3b829") { return cl_timer(3, c); }
+HL_GATE(81b56de0, "e1b6135bb72f7b0c") { return cl_timer(4, c); }
+HL_GATE(81b58720, "12e66e99c3bb935c") { return cl_timer(5, c); }
+HL_GATE(81b57a80, "7d4cf7b51619ea91") { return cl_timer(6, c); }
+HL_GATE(81c66a60, "94f14ccef66b41fc") { return cl_timer(7, c); }
+HL_GATE(8003d320, "99cd5cd5df050290") { return cl_timer(8, c); }
+HL_GATE(8003dac0, "71fc7e13c22860ec") { return cl_timer(9, c); }
+HL_GATE(80168320, "490bee0648016b49") { return cl_timer(10, c); }
+HL_GATE(80162aa0, "1da772215b3ca0c3") { return cl_timer(11, c); }
+HL_GATE(81db9a40, "49dd9a819cf8cc8a") { return cl_timer(12, c); }
+HL_GATE(81cdff40, "c379705ef009e6fa") { return cl_timer(13, c); }
+HL_GATE(81b3a558, "22d464ce57f109b0") { return cl_timer(14, c); }
 /* ---- sinf: 0x85751760, the game's libm single-precision sine (physics-loops.md 38) ----
    s0 the argument, the answer in s0 (v0 = {answer, 0, 0, 0}); d8 and d9 are saved and restored by the function (their upper
    halves come back zero), everything else it touches is a caller-saved register. The guest's fast paths (|y| below 120; the
@@ -4751,15 +4751,15 @@ static int run_sinf(Unit *u, Ctx *c) {
     InterlockedIncrement64(&u->answered);
     return 1;
 }
-HL_GATE(85751760, "77f626dbb8e7c334") {
+HL_GATE(85751760, "336f164ea0805865") {
     if (units[SINF].native_on || units[SINF].check_on) return timed(&units[SINF], c, run_sinf);
     return cl_timer(15, c);
 }
-HL_GATE(81c1a240, "8d2b9fe2a98d8ebc") { return cl_timer(16, c); }
-HL_GATE(81b574bc, "f8550196628b0cdb") { return cl_timer(17, c); }
-HL_GATE(81cdefa0, "116577970d56be15") { return cl_timer(18, c); }
-HL_GATE(81b56000, "6d7995bb2a188a6f") { return cl_timer(19, c); }
-HL_GATE(80ab8e00, "c19a2a10b1f82040") { return cl_timer(20, c); }
+HL_GATE(81c1a240, "dab1235b0bb71989") { return cl_timer(16, c); }
+HL_GATE(81b574bc, "67ce9007e33f5a2e") { return cl_timer(17, c); }
+HL_GATE(81cdefa0, "9d6b409a64d3ea63") { return cl_timer(18, c); }
+HL_GATE(81b56000, "dfcd61aa21a2630d") { return cl_timer(19, c); }
+HL_GATE(80ab8e00, "69a6f264021f0e4c") { return cl_timer(20, c); }
 /* (the probe's and the collide unit's gates: 0x81b5a3c0 also for HL_MATH_PROBE_CLOTH, 0x81b8c000 for the probe, the
    collide check's capture and HL_MATH_TIME) */
 static void gates_extra(void) {
