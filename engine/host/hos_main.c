@@ -817,6 +817,29 @@ static void driver_env_choose(void) {
     }
     fprintf(stderr, "%s\n", driver_env_said);
 }
+/* (Linux, an AMD card) RADV_PERFTEST=nosam before anything loads Vulkan. With resizable BAR RADV puts its command streams and
+   upload buffers in VRAM ("SAM"), and the replay thread writes every frame's commands there across PCIe. On an RX 9070 XT with
+   resizable BAR on, suite cl42: the replay thread 5.65 -> 5.37 ms a frame in Kokiri Forest (127.9 -> 131.2 fps) and 7.34 ->
+   6.90 ms in Zora's Domain (116.0 -> 119.3 fps), 4 rounds of 4 each. Set only when RADV_PERFTEST is unset: a value the
+   user gave is kept as it is. RX_VK_RADV_SAM=1 leaves RADV's own choice. Decided in main() beside driver_env_choose (the
+   setenv is safe only while this is the one thread); the note goes to stderr now and to the game's log once it is open */
+static char radv_sam_said[256];
+static void radv_sam_choose(void) {
+    if (!hos_drm_has_amdgpu("/sys/class/drm")) return;
+    const char *keep = getenv("RX_VK_RADV_SAM");
+    const char *user = getenv("RADV_PERFTEST");
+    if (keep && !strcmp(keep, "1"))
+        snprintf(radv_sam_said, sizeof radv_sam_said,
+                 "env: RADV's command streams left where RADV puts them (RX_VK_RADV_SAM=1)");
+    else if (user && *user)
+        snprintf(radv_sam_said, sizeof radv_sam_said, "env: RADV_PERFTEST=%.120s left as the user set it", user);
+    else {
+        setenv("RADV_PERFTEST", "nosam", 1);
+        snprintf(radv_sam_said, sizeof radv_sam_said,
+                 "env: RADV_PERFTEST=nosam: RADV's command streams in system memory, not VRAM (RX_VK_RADV_SAM=1: RADV's choice)");
+    }
+    fprintf(stderr, "%s\n", radv_sam_said);
+}
 #endif
 
 int hos_oot_protect_hearts;
@@ -2252,6 +2275,7 @@ static int game_main(int argc, char **argv) {
     if (submit_thread_note[0])   /* (decided in main, before any thread: submit_thread_at_start) */
         hos_log("env: Mesa's submit thread %s", submit_thread_note);
     if (driver_env_said[0]) hos_log("%s", driver_env_said);   /* (decided in main: driver_env_choose) */
+    if (radv_sam_said[0]) hos_log("%s", radv_sam_said);   /* (decided in main: radv_sam_choose) */
 #endif
     hos_env_notes_log();
     /* (heylisten) the window after a crash: a helper that waits for this run to end (host/hos_crash_dialog.c), started before
@@ -2289,6 +2313,10 @@ static int game_main(int argc, char **argv) {
             return 3;
         }
         else if (!image) image = argv[i];
+    }
+    {   /* (RecompLauncher) its data folder ({data}, RECOMPLAUNCHER_DATA) holds what user/ holds, saves in its save/, on every system; --user still wins */
+        const char *data = getenv("RECOMPLAUNCHER_DATA");
+        if (!hos_user_dir && data && *data) hos_user_dir = data;
     }
 #ifdef _WIN32
     {   /* (hookshot) the Discord status (discord_rpc.c), a game run only (a --prepare-shaders run returned above). Linux starts
@@ -2515,6 +2543,7 @@ int main(int argc, char **argv) {
        exception, as for load_hookshot_env's own setenv) */
     submit_thread_at_start();
     driver_env_choose();
+    radv_sam_choose();
 #endif
     game_argc = argc, game_argv = argv;
     int prepare_shaders = 0;

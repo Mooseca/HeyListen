@@ -259,5 +259,8 @@ extern int hos_wset_on;
 void hos_wset_job(uint64_t obj, uint64_t fn, uint64_t sched, int kind);
 void hos_wset_release(uint64_t addr, uint64_t size);
 void hos_wset_init(void);
+extern volatile int hos_sample_jobs;   /* (JOBS7: HOS_SAMPLE_JOBS) */
+void hos_sample_job_mark(uint64_t obj, uint64_t fn, int begin);
+int hos_sample_job_of(unsigned long tid, uint64_t *fn, uint64_t *obj);
 #define HOS_JT(t, a, b) do { if (__builtin_expect(hos_jt_on, 0)) hos_jt_rec((t), (uint64_t)(a), (uint64_t)(b)); } while (0)
 #endif

@@ -20,6 +20,8 @@
 #include "hl/math/Deact.h"
 #include "hl/math/Exact.h"
 #include "hl/math/MotionStep.h"
+#include "hl/math/Sinf.h"
+#include "hl/math/Skin.h"
 #include "hl/math/Solver.h"
 #include "hl/math/SubStep.h"
 #include "hl/math/Vec.h"
@@ -1023,7 +1025,9 @@ void motion_stages() {
     in.a[3] = 2;
     in.q0[3] = 0.5f;
     CHECK(math::motion_first(in, mid, &host, &exact) && mid.modifier && !exact);
-    CHECK(mid.rq0[0] == 1 && mid.rq0[3] == 0.5f && mid.nw[3] == 1 && mid.nw[2] == 2 && mid.nv[3] == 1);
+    // (the third argument is r times the NEW W, lane by lane, r = 1 here: issue 156; with r times Q0 its lane 3 was 0.5)
+    CHECK(mid.nw[3] == 1 && mid.nw[2] == 2 && mid.nv[3] == 1);
+    CHECK(mid.rq0[0] == mid.nw[0] && mid.rq0[1] == mid.nw[1] && mid.rq0[2] == 2 && mid.rq0[3] == 1);
     // the new velocities as the modifier left them are the ones stored and integrated
     const float nv[4] = {0, 0, 0, 0}, nw[4] = {4, 0, 0, 0};
     CHECK(math::motion_second(in, mid, nv, nw, out, &host, &exact) && out.moving);
@@ -2803,6 +2807,341 @@ void shape_boxes_match_the_register_twin() {
     CHECK(mism == 0 && answered[0] > 20000 && answered[1] > 20000);
 }
 
+void cloth_collide1() {
+    // Collide mode 1's two push loops (docs physics-loops.md 36) against a plain scalar twin written from the specification:
+    // for every candidate, every edge (or segment) and every weight sample, the sample point's closest point on the capsule's
+    // segment, the penetration, and the push along the triangle's unit normal (edge family) or the direction from the closest
+    // point (segment family); each operation one rounding in the guest's order, each push seen by the next.
+    Rng r;
+    int pushes = 0, answered = 0;
+    auto inv_sqrt = [](float l) {
+        const float r0 = math::f32(math::rsqrte_bits(math::bits(l)));
+        auto step = [&](float x) { return (float)((3.0 - (double)l * (double)x) / 2.0); };   // (one rounding of a fused sum)
+        const float r1 = r0 * step(r0 * r0);
+        return r1 * step(r1 * r1);
+    };
+    const float nan = std::numeric_limits<float>::quiet_NaN();
+    for (int trial = 0; trial < 300; trial++) {
+        const int np = 24;
+        std::vector<float> P(4 * np), data(4 * np);
+        for (int i = 0; i < np; i++) {
+            for (int l = 0; l < 3; l++) P[4 * i + l] = r.uniform(-1.0f, 1.0f);
+            P[4 * i + 3] = nan;
+            data[4 * i + 2] = r.uniform(0.0f, 0.2f);
+        }
+        const int nrec = 8;
+        std::vector<uint8_t> t310(2 * np), t2b0(6 * nrec), t2a0(6 * 16), t270(4 * 8), t260(8 * 32), t300(2 * np), t290(6 * nrec),
+            t280(4 * 16), t250(4 * 8), t240(4 * 32);
+        auto put16 = [](std::vector<uint8_t>& v, size_t at, uint32_t x) { v[at] = (uint8_t)x; v[at + 1] = (uint8_t)(x >> 8); };
+        auto putf = [](std::vector<uint8_t>& v, size_t at, float x) { std::memcpy(v.data() + at, &x, 4); };
+        for (int i = 0; i < np; i++) {
+            put16(t310, 2 * i, r.next() % 4 == 0 ? 0xffff : r.next() % nrec);
+            put16(t300, 2 * i, r.next() % 4 == 0 ? 0xffff : r.next() % nrec);
+        }
+        for (int k = 0; k < nrec; k++) {
+            put16(t2b0, 6 * k + 2, r.next() % 14);
+            t2b0[6 * k + 4] = (uint8_t)(r.next() % 4);
+            put16(t290, 6 * k + 2, r.next() % 14);
+            t290[6 * k + 4] = (uint8_t)(r.next() % 4);
+        }
+        for (int k = 0; k < 16; k++) {
+            put16(t2a0, 6 * k, r.next() % np);
+            put16(t2a0, 6 * k + 2, r.next() % np);
+            put16(t2a0, 6 * k + 4, r.next() % 8);
+            put16(t280, 4 * k, r.next() % np);
+            put16(t280, 4 * k + 2, r.next() % 8);
+        }
+        for (int k = 0; k < 8; k++) {
+            put16(t270, 4 * k, r.next() % 28);
+            t270[4 * k + 2] = (uint8_t)(r.next() % 4);
+            put16(t250, 4 * k, r.next() % 28);
+            t250[4 * k + 2] = (uint8_t)(r.next() % 4);
+        }
+        for (int k = 0; k < 32; k++) {
+            putf(t260, 8 * k, r.uniform(0.0f, 1.0f));
+            putf(t260, 8 * k + 4, r.uniform(0.0f, 1.0f));
+            putf(t240, 4 * k, r.uniform(0.0f, 1.0f));
+        }
+        std::vector<uint16_t> list;
+        for (int i = 0; i < np; i++)
+            if (r.next() % 3) list.push_back((uint16_t)i);
+        hl_math_collide1 cp = {};
+        cp.count = (int32_t)list.size();
+        cp.list = list.data();
+        cp.particles = P.data();
+        cp.data = data.data();
+        cp.margin_scale = r.uniform(0.5f, 1.5f);
+        for (int l = 0; l < 3; l++) {
+            cp.a[l] = r.uniform(-0.6f, 0.0f);
+            cp.b[l] = r.uniform(0.0f, 0.6f);
+        }
+        cp.a[3] = 1.0f;
+        cp.b[3] = 1.0f;
+        float dd[3];
+        for (int l = 0; l < 3; l++) dd[l] = cp.b[l] - cp.a[l];
+        const float l2d = (dd[0] * dd[0] + dd[1] * dd[1]) + dd[2] * dd[2];
+        cp.inv_l2 = 1.0f / l2d;
+        cp.radius = r.uniform(0.05f, 0.4f);
+        cp.t310 = t310.data(), cp.t2b0 = t2b0.data(), cp.t2a0 = t2a0.data(), cp.t270 = t270.data(), cp.t260 = t260.data();
+        cp.t300 = t300.data(), cp.t290 = t290.data(), cp.t280 = t280.data(), cp.t250 = t250.data(), cp.t240 = t240.data();
+        cp.segments = trial % 4 != 0;
+        cp.fz = 1;
+        std::vector<float> Q = P;
+        auto rd16 = [](const std::vector<uint8_t>& v, size_t at) { return (uint32_t)v[at] | ((uint32_t)v[at + 1] << 8); };
+        auto rdf = [](const std::vector<uint8_t>& v, size_t at) { float x; std::memcpy(&x, v.data() + at, 4); return x; };
+        int twin_pushes = 0;
+        bool twin_degenerate = false;
+        auto probe = [&](const float* x, float th, float* g, float& inv, float& pen) {
+            float m[3], t, c[3];
+            for (int l = 0; l < 3; l++) m[l] = (cp.b[l] - cp.a[l]) * (x[l] - cp.a[l]);
+            t = ((m[0] + m[1]) + m[2]) * cp.inv_l2;
+            if (t > 1.0f) t = 1.0f;
+            else if (t < 0.0f) t = 0.0f;
+            for (int l = 0; l < 3; l++) {
+                c[l] = cp.a[l] + (cp.b[l] - cp.a[l]) * t;
+                g[l] = x[l] - c[l];
+            }
+            const float l2 = (g[0] * g[0] + g[1] * g[1]) + g[2] * g[2];
+            inv = l2 > math::f32(0x007fffffu) ? inv_sqrt(l2) : 0.0f;
+            pen = (l2 * inv - cp.radius) - th;
+            return pen < 0.0f;
+        };
+        for (int k = 0; k < cp.count; k++) {   // the edge family
+            const uint32_t i = list[k];
+            const uint32_t t0 = rd16(t310, 2 * i);
+            if (t0 == 0xffff || !t2b0[6 * t0 + 4]) continue;
+            const float th = cp.margin_scale * data[4 * i + 2];
+            for (uint32_t j = 0; j < t2b0[6 * t0 + 4]; j++) {
+                const uint32_t e = (rd16(t2b0, 6 * t0 + 2) + j) & 0xffff;
+                const uint32_t ia = rd16(t2a0, 6 * e), ib = rd16(t2a0, 6 * e + 2), ks = rd16(t2a0, 6 * e + 4);
+                const uint32_t ns = t270[4 * ks + 2];
+                if (!ns) continue;
+                float u[3], w[3];
+                for (int l = 0; l < 3; l++) {
+                    u[l] = Q[4 * ia + l] - Q[4 * i + l];
+                    w[l] = Q[4 * ib + l] - Q[4 * i + l];
+                }
+                const float cz = u[0] * w[1] - w[0] * u[1], cx = u[1] * w[2] - w[1] * u[2], cy = u[2] * w[0] - w[2] * u[0];
+                for (uint32_t s = 0; s < ns; s++) {
+                    const uint32_t wi = (rd16(t270, 4 * ks) + s) & 0xffff;
+                    const float a0 = rdf(t260, 8 * wi), a1 = rdf(t260, 8 * wi + 4);
+                    float x[3], g[3], inv, pen;
+                    for (int l = 0; l < 3; l++) x[l] = (Q[4 * i + l] + u[l] * a0) + w[l] * a1;
+                    if (!probe(x, th, g, inv, pen)) continue;
+                    const float nn2 = cz * cz + (cx * cx + cy * cy);
+                    if (!(nn2 > math::f32(0x007fffffu))) {
+                        twin_degenerate = true;
+                        continue;
+                    }
+                    const float in = inv_sqrt(nn2);
+                    const float nrm[3] = {cx * in, cy * in, cz * in};
+                    const float dot = ((g[0] * inv) * nrm[0] + (g[1] * inv) * nrm[1]) + (g[2] * inv) * nrm[2];
+                    for (int l = 0; l < 3; l++) Q[4 * i + l] = Q[4 * i + l] - pen * (dot < 0.0f ? -nrm[l] : nrm[l]);
+                    twin_pushes++;
+                }
+            }
+        }
+        if (cp.segments)
+            for (int k = 0; k < cp.count; k++) {   // the segment family
+                const uint32_t i = list[k];
+                const uint32_t t0 = rd16(t300, 2 * i);
+                if (t0 == 0xffff || !t290[6 * t0 + 4]) continue;
+                const float th = cp.margin_scale * data[4 * i + 2];
+                for (uint32_t j = 0; j < t290[6 * t0 + 4]; j++) {
+                    const uint32_t e = (rd16(t290, 6 * t0 + 2) + j) & 0xffff;
+                    const uint32_t ia = rd16(t280, 4 * e), ks = rd16(t280, 4 * e + 2);
+                    const uint32_t ns = t250[4 * ks + 2];
+                    if (!ns) continue;
+                    float u[3];
+                    for (int l = 0; l < 3; l++) u[l] = Q[4 * ia + l] - Q[4 * i + l];
+                    for (uint32_t s = 0; s < ns; s++) {
+                        const float a0 = rdf(t240, 4 * ((rd16(t250, 4 * ks) + s) & 0xffff));
+                        float x[3], g[3], inv, pen;
+                        for (int l = 0; l < 3; l++) x[l] = Q[4 * i + l] + u[l] * a0;
+                        if (!probe(x, th, g, inv, pen)) continue;
+                        for (int l = 0; l < 3; l++) Q[4 * i + l] = Q[4 * i + l] - (g[l] * inv) * pen;
+                        twin_pushes++;
+                    }
+                }
+            }
+        const std::vector<float> P0 = P;
+        const int why = hl_math_collide1_apply(&cp);
+        if (why == 2) {   // (a degenerate triangle at a push: nothing written)
+            CHECK(twin_degenerate && std::memcmp(P.data(), P0.data(), 4 * np * 4) == 0);
+            continue;
+        }
+        if (why) {   // (a value outside the rules: nothing written)
+            CHECK(std::memcmp(P.data(), P0.data(), 4 * np * 4) == 0);
+            continue;
+        }
+        CHECK(!twin_degenerate);
+        answered++;
+        pushes += cp.pushed;
+        CHECK(cp.pushed == twin_pushes);
+        for (int i = 0; i < np; i++) {
+            CHECK(std::memcmp(P.data() + 4 * i, Q.data() + 4 * i, 12) == 0);
+            CHECK(P[4 * i + 3] != P[4 * i + 3]);   // (the fourth lane's NaN carried)
+        }
+    }
+    CHECK(pushes > 200 && answered > 150);
+    // a value outside the rules (an infinite particle) is declined and nothing is written
+    {
+        std::vector<float> P(8, 0.0f), data(8, 0.0f);
+        P[3] = P[7] = nan;
+        P[0] = std::numeric_limits<float>::infinity();
+        std::vector<uint16_t> list = {0};
+        uint8_t t310[2] = {0, 0}, t2b0[6] = {0, 0, 0, 0, 1, 0}, t2a0[6] = {1, 0, 1, 0, 0, 0}, t270[4] = {0, 0, 1, 0}, t260[8] = {};
+        const float t260f[2] = {0.5f, 0.5f};
+        std::memcpy(t260, t260f, 8);
+        hl_math_collide1 cp = {};
+        cp.count = 1, cp.list = list.data(), cp.particles = P.data(), cp.data = data.data(), cp.margin_scale = 1.0f;
+        cp.b[0] = 1.0f, cp.radius = 0.3f, cp.inv_l2 = 1.0f, cp.fz = 1;
+        cp.t310 = t310, cp.t2b0 = t2b0, cp.t2a0 = t2a0, cp.t270 = t270, cp.t260 = t260;
+        const uint8_t none[16] = {};
+        cp.t300 = cp.t290 = cp.t280 = cp.t250 = cp.t240 = none;
+        const std::vector<float> P0 = P;
+        CHECK(hl_math_collide1_apply(&cp) != 0 && std::memcmp(P.data(), P0.data(), 32) == 0);
+    }
+}
+
+bool quiet_nan_word(uint32_t w) { return (w & 0x7fc00000u) == 0x7fc00000u; }
+
+void cloth_collide1_clean_form() {
+    // Collide mode 1's clean-operation form (docs physics-loops.md 40) against the plain form (every operation NaN-carrying, the
+    // form the replay check validated against the guest's instruction stream): for random tables and particles whose fourth
+    // lane takes every kind of value (quiet NaNs of other signs and payloads, signalling NaNs, finite numbers, infinities),
+    // whose other lanes and weights now and then hold a special value, and whose capsule's fourth lanes now and then differ,
+    // the two forms must answer the same cases with the same bytes, FPSR bits, push counts and changed lists. When the clean
+    // form answers, every particle's fourth lane is the very word it had (its payload and sign as they were).
+    Rng r;
+    const uint32_t lane3_kinds[] = {0x7fc00000u, 0xffc00000u, 0x7fc12345u, 0xffdeadbeu, 0x7fffffffu, 0x7f800001u, 0xff800123u,
+                                    0x3f800000u, 0x00000000u, 0x7f800000u, 0x80000001u};
+    const uint32_t odd_values[] = {0x7fc00000u, 0x7f800000u, 0xff800000u, 0x00000001u, 0x807fffffu, 0x00800000u, 0x7f7fffffu,
+                                   0x80000000u, 0x00000000u, 0x7f800001u, 0x1e000000u, 0x5f000000u};
+    auto l_special = [](Rng& rr) { return (int)(rr.next() % 3); };
+    int by_mode[9] = {};
+    int answered_fast = 0, answered_plain_only = 0, declined = 0, pushes = 0, mismatches = 0;
+    for (int trial = 0; trial < 9000; trial++) {
+        const int np = 20;
+        std::vector<uint32_t> Pw(4 * np);
+        std::vector<float> data(4 * np);
+        const int mode = trial % 9;   // 0..2: every fourth lane quiet; 3: mixed kinds; 4: special values in lanes 0..2; 5: both; 6..8: mostly live fourth lanes (1.0 or another finite value) with some quiet NaNs, special values in 7 and 8
+        for (int i = 0; i < np; i++) {
+            for (int l = 0; l < 3; l++) {
+                const float v = r.uniform(-1.0f, 1.0f);
+                std::memcpy(&Pw[4 * i + l], &v, 4);
+                if ((mode == 4 || mode == 5 || mode == 8) && r.next() % 40 == 0) Pw[4 * i + l] = odd_values[r.next() % 12];
+            }
+            const uint32_t quiet[] = {0x7fc00000u, 0xffc00000u, 0x7fc12345u, 0xffdeadbeu, 0x7fffffffu};
+            Pw[4 * i + 3] = mode < 3 ? (mode == 0 ? 0x7fc00000u : quiet[r.next() % 5]) : lane3_kinds[r.next() % 11];
+            if (mode == 5 && r.next() % 8 == 0) Pw[4 * i + 3] = quiet[r.next() % 5];
+            if (mode >= 6) {
+                const float live = r.next() % 4 ? 1.0f : r.uniform(-3.0f, 3.0f);
+                std::memcpy(&Pw[4 * i + 3], &live, 4);
+                if (r.next() % 10 == 0) Pw[4 * i + 3] = quiet[r.next() % 5];
+                if (mode >= 7 && r.next() % 80 == 0) Pw[4 * i + 3] = lane3_kinds[r.next() % 11];
+                if (mode >= 7 && r.next() % 60 == 0) Pw[4 * i + l_special(r)] = odd_values[r.next() % 12];
+            }
+            data[4 * i + 2] = r.uniform(0.0f, 0.2f);
+        }
+        const int nrec = 8;
+        std::vector<uint8_t> t310(2 * np), t2b0(6 * nrec), t2a0(6 * 16), t270(4 * 8), t260(8 * 32), t300(2 * np), t290(6 * nrec),
+            t280(4 * 16), t250(4 * 8), t240(4 * 32);
+        auto put16 = [](std::vector<uint8_t>& v, size_t at, uint32_t x) { v[at] = (uint8_t)x; v[at + 1] = (uint8_t)(x >> 8); };
+        auto putw = [](std::vector<uint8_t>& v, size_t at, uint32_t x) { std::memcpy(v.data() + at, &x, 4); };
+        auto putf = [&](std::vector<uint8_t>& v, size_t at, float x) { uint32_t b; std::memcpy(&b, &x, 4); putw(v, at, b); };
+        for (int i = 0; i < np; i++) {
+            put16(t310, 2 * i, r.next() % 4 == 0 ? 0xffff : r.next() % nrec);
+            put16(t300, 2 * i, r.next() % 4 == 0 ? 0xffff : r.next() % nrec);
+        }
+        for (int k = 0; k < nrec; k++) {
+            put16(t2b0, 6 * k + 2, r.next() % 14);
+            t2b0[6 * k + 4] = (uint8_t)(r.next() % 4);
+            put16(t290, 6 * k + 2, r.next() % 14);
+            t290[6 * k + 4] = (uint8_t)(r.next() % 4);
+        }
+        for (int k = 0; k < 16; k++) {
+            put16(t2a0, 6 * k, r.next() % np);
+            put16(t2a0, 6 * k + 2, r.next() % np);
+            put16(t2a0, 6 * k + 4, r.next() % 8);
+            put16(t280, 4 * k, r.next() % np);
+            put16(t280, 4 * k + 2, r.next() % 8);
+        }
+        for (int k = 0; k < 8; k++) {
+            put16(t270, 4 * k, r.next() % 28);
+            t270[4 * k + 2] = (uint8_t)(r.next() % 4);
+            put16(t250, 4 * k, r.next() % 28);
+            t250[4 * k + 2] = (uint8_t)(r.next() % 4);
+        }
+        for (int k = 0; k < 32; k++) {
+            putf(t260, 8 * k, r.uniform(0.0f, 1.0f));
+            putf(t260, 8 * k + 4, r.uniform(0.0f, 1.0f));
+            putf(t240, 4 * k, r.uniform(0.0f, 1.0f));
+            if (mode >= 4 && r.next() % 60 == 0) putw(t260, 8 * k + 4 * (r.next() & 1), odd_values[r.next() % 12]);
+            if (mode >= 4 && r.next() % 60 == 0) putw(t240, 4 * k, odd_values[r.next() % 12]);
+        }
+        std::vector<uint16_t> list;
+        for (int i = 0; i < np; i++)
+            if (r.next() % 3) list.push_back((uint16_t)i);
+        hl_math_collide1 cp = {};
+        cp.count = (int32_t)list.size();
+        cp.list = list.data();
+        cp.data = data.data();
+        cp.margin_scale = r.uniform(0.5f, 1.5f);
+        for (int l = 0; l < 3; l++) {
+            cp.a[l] = r.uniform(-0.6f, 0.0f);
+            cp.b[l] = r.uniform(0.0f, 0.6f);
+        }
+        cp.a[3] = r.next() % 8 == 0 ? 2.5f : 1.0f;
+        cp.b[3] = r.next() % 16 == 0 ? -3.0f : cp.a[3];
+        if (r.next() % 50 == 0) cp.b[3] = f32(0x7fc00000u);
+        float dd[3];
+        for (int l = 0; l < 3; l++) dd[l] = cp.b[l] - cp.a[l];
+        cp.inv_l2 = 1.0f / ((dd[0] * dd[0] + dd[1] * dd[1]) + dd[2] * dd[2]);
+        cp.radius = r.uniform(0.05f, 0.4f);
+        if (mode >= 4 && r.next() % 30 == 0) std::memcpy(&cp.radius, &odd_values[r.next() % 12], 4);
+        cp.t310 = t310.data(), cp.t2b0 = t2b0.data(), cp.t2a0 = t2a0.data(), cp.t270 = t270.data(), cp.t260 = t260.data();
+        cp.t300 = t300.data(), cp.t290 = t290.data(), cp.t280 = t280.data(), cp.t250 = t250.data(), cp.t240 = t240.data();
+        cp.segments = trial % 4 != 0;
+        cp.fz = trial % 5 != 0;
+        std::vector<uint32_t> Pa = Pw, Pb = Pw;
+        hl_math_collide1 ca = cp, cb = cp;
+        ca.particles = Pa.data(), ca.plain = 1;   // the plain form
+        cb.particles = Pb.data(), cb.plain = 0;   // the default: the clean form first
+        const int wa = hl_math_collide1_apply(&ca);
+        int32_t na = 0, nb = 0;
+        std::vector<uint32_t> la(hl_math_collide1_changed(&na), hl_math_collide1_changed(&na) + na);
+        const int wb = hl_math_collide1_apply(&cb);
+        std::vector<uint32_t> lb(hl_math_collide1_changed(&nb), hl_math_collide1_changed(&nb) + nb);
+        bool same = wa == wb && Pa == Pb;
+        if (!wa) same = same && ca.flags == cb.flags && ca.pushed == cb.pushed && ca.changed == cb.changed && la == lb;
+        if (!same && ++mismatches < 4)
+            std::printf("collide1 clean form differs from the plain one: trial %d mode %d why %d / %d flags %x / %x pushed %d / %d\n", trial,
+                        mode, wa, wb, ca.flags, cb.flags, ca.pushed, cb.pushed);
+        if (wa) {
+            declined++;
+            CHECK(!cb.fast && Pb == Pw);   // (declined: nothing written)
+            continue;
+        }
+        if (cb.fast) {
+            answered_fast++;
+            by_mode[mode]++;
+            pushes += cb.pushed;
+            for (int i = 0; i < np; i++)   // (a quiet NaN fourth lane keeps its very word, payload and sign)
+                if (quiet_nan_word(Pw[4 * i + 3])) CHECK(Pb[4 * i + 3] == Pw[4 * i + 3]);
+        } else {
+            answered_plain_only++;
+        }
+    }
+    std::printf("collide1 clean form/plain: fast answered %d (%d pushes), plain only %d, declined %d, differences %d\n", answered_fast, pushes,
+                answered_plain_only, declined, mismatches);
+    std::printf("  fast answers by mode:");
+    for (int m = 0; m < 9; m++) std::printf(" %d", by_mode[m]);
+    std::puts("");
+    for (int m : {0, 1, 2, 6, 7}) CHECK(by_mode[m] > 100);   // (quiet fourth lanes of every payload; live fourth lanes)
+    CHECK(mismatches == 0 && answered_fast > 2000 && pushes > 5000 && answered_plain_only > 300 && declined > 50);
+}
+
 void cloth_capsule() {
     // The capsule contact against a plain scalar twin written from its specification (docs physics-loops.md 35): every
     // candidate in order, each operation one rounding in the guest's order; the groups of 16 take their clamp and bias
@@ -3048,6 +3387,367 @@ void cloth_capsule() {
     {
         float a[4] = {0, 0, 0, 1}, b[4] = {0, 0, 0, 1}, q;
         CHECK(hl_math_capsule_frame(a, b, 1, &q) == 0);   // (a zero length: the helper divides by zero)
+    }
+}
+
+// ---- the collide step's candidate box (0x81b507e0, CLOTH-L1): the guest's register sequence written as named scalars against
+// capsule_box. The twin is Arm's arithmetic lane by lane (a NaN operand returned quieted, the first operand's first; a signalling
+// NaN, an infinity, a subnormal operand or tiny result under FZ: the twin gives up too); wherever the native box answers, every
+// lane must be the twin's bits. No file of the game is needed: the start vector is random here ---
+namespace box_twin {
+struct Lane {
+    bool ok = true;
+};
+uint32_t arm_bin(Lane& L, int op, uint32_t a, uint32_t b, bool fz) {   // 0 add, 1 sub, 2 mul
+    const uint32_t qb = 0x00400000u;
+    auto is_nan = [](uint32_t x) { return (x & 0x7fffffffu) > 0x7f800000u; };
+    auto is_snan = [&](uint32_t x) { return is_nan(x) && !(x & qb); };
+    auto is_sub = [](uint32_t x) { return (x & 0x7f800000u) == 0 && (x & 0x007fffffu); };
+    if (is_snan(a) || is_snan(b)) {
+        L.ok = false;
+        return 0;
+    }
+    if (is_nan(a)) return a;
+    if (is_nan(b)) return b;
+    if (fz && (is_sub(a) || is_sub(b))) {
+        L.ok = false;
+        return 0;
+    }
+    const float x = math::f32(a), y = math::f32(b);
+    const float r = op == 0 ? x + y : op == 1 ? x - y : x * y;
+    const uint32_t rb = math::bits(r);
+    if ((rb & 0x7f800000u) == 0x7f800000u) {   // an infinity made here (or an input one): the native rules give up
+        L.ok = false;
+        return 0;
+    }
+    if (fz && (rb & 0x7fffffffu) != 0 && (rb & 0x7fffffffu) <= 0x00800000u) {
+        L.ok = false;
+        return 0;
+    }
+    return rb;
+}
+uint32_t arm_minmax(Lane& L, bool lo, uint32_t a, uint32_t b, bool fz) {
+    const uint32_t sign = 0x80000000u, qb = 0x00400000u;
+    auto is_nan = [](uint32_t x) { return (x & 0x7fffffffu) > 0x7f800000u; };
+    auto is_sub = [](uint32_t x) { return (x & 0x7f800000u) == 0 && (x & 0x007fffffu); };
+    if ((is_nan(a) && !(a & qb)) || (is_nan(b) && !(b & qb))) {
+        L.ok = false;
+        return 0;
+    }
+    if (is_nan(a)) return a | qb;
+    if (is_nan(b)) return b | qb;
+    if (fz && (is_sub(a) || is_sub(b))) {
+        L.ok = false;
+        return 0;
+    }
+    if (!((a | b) & ~sign)) return lo ? (a | b) : (a & b);
+    const bool less = ((a ^ b) & sign) ? !!(a & sign) : ((a & sign) ? a > b : a < b);
+    return lo ? (less ? a : b) : (less ? b : a);
+}
+struct V {
+    uint32_t w[4];
+};
+bool box(const float rec[16], const float tr[8], const float start[4], float radius, float margin, bool fz, float lo[4], float hi[4]) {
+    Lane L;
+    auto B = [&](const float* p) { V v; for (int i = 0; i < 4; i++) v.w[i] = math::bits(p[i]); return v; };
+    const V r20 = B(rec), r30 = B(rec + 4), r40 = B(rec + 8), r50 = B(rec + 12), t20 = B(tr), t30 = B(tr + 4);
+    auto vop = [&](int op, V a, V b) { V r{}; for (int i = 0; i < 4; i++) r.w[i] = arm_bin(L, op, a.w[i], b.w[i], fz); return r; };
+    auto dup = [](V a, int k) { V r; for (int i = 0; i < 4; i++) r.w[i] = a.w[k]; return r; };
+    V v6 = vop(2, r20, dup(t20, 0)), v7 = vop(2, r30, dup(t20, 1)), v2 = vop(2, r20, dup(t30, 0)), v3 = vop(2, r30, dup(t30, 1));
+    v6 = vop(0, v6, v7);
+    V v4 = vop(2, r40, dup(t20, 2)), v5 = vop(2, r40, dup(t30, 2));
+    v2 = vop(0, v2, v3);
+    v3 = vop(0, v4, v6);
+    v2 = vop(0, v5, v2);
+    v3 = vop(0, r50, v3);   // pa
+    v2 = vop(0, r50, v2);   // pb
+    V v0 = B(start), v1;
+    for (int i = 0; i < 4; i++) v1.w[i] = v0.w[i] ^ 0x80000000u;
+    for (int i = 0; i < 4; i++) v0.w[i] = arm_minmax(L, true, v0.w[i], v3.w[i], fz);
+    for (int i = 0; i < 4; i++) v1.w[i] = arm_minmax(L, false, v1.w[i], v3.w[i], fz);
+    for (int i = 0; i < 4; i++) v0.w[i] = arm_minmax(L, true, v0.w[i], v2.w[i], fz);
+    for (int i = 0; i < 4; i++) v1.w[i] = arm_minmax(L, false, v1.w[i], v2.w[i], fz);
+    const uint32_t m = arm_bin(L, 0, math::bits(radius), math::bits(margin), fz);
+    for (int i = 0; i < 4; i++) v1.w[i] = arm_bin(L, 0, v1.w[i], m, fz);
+    for (int i = 0; i < 4; i++) v0.w[i] = arm_bin(L, 1, v0.w[i], m, fz);
+    for (int i = 0; i < 4; i++) {
+        lo[i] = math::f32(v0.w[i]);
+        hi[i] = math::f32(v1.w[i]);
+    }
+    return L.ok;
+}
+}   // namespace box_twin
+
+void capsule_box_matches_the_register_twin() {
+    Rng r;
+    int total = 0, answered = 0, twin_answered = 0, diff = 0, nan_cases = 0, zero_cases = 0;
+    for (int round = 0; round < 400000; round++) {
+        float rec[16], tr[8], start[4];
+        const int kind = round % 8;
+        for (float& x : rec) x = r.pick(-50.0f, 50.0f);
+        for (float& x : tr) x = r.pick(-2.0f, 2.0f);
+        for (float& x : start) x = kind == 7 ? r.pick(-60.0f, 60.0f) : 3.0e38f;   // (the guest's is a huge float in every lane)
+        float radius = r.pick(0.0f, 3.0f), margin = r.pick(-1.0f, 1.0f);
+        if (kind == 1) rec[3] = rec[7] = rec[11] = rec[15] = tr[3] = tr[7] = std::numeric_limits<float>::quiet_NaN();   // the fourth lanes (particles hold a NaN there)
+        if (kind == 2) rec[(size_t)(r.next() % 16)] = f32(kQNaN), nan_cases++;
+        if (kind == 3) tr[(size_t)(r.next() % 8)] = f32(kSNaN);
+        if (kind == 4) rec[(size_t)(r.next() % 16)] = (r.next() & 1) ? std::numeric_limits<float>::infinity() : 1.0e-40f;
+        if (kind == 5) margin = (r.next() & 1) ? f32(kQNaN2) : 0.0f, zero_cases++;
+        if (kind == 6) for (float& x : rec) x = r.next() % 3 == 0 ? 0.0f : (r.next() % 2 ? -0.0f : 1.0f);
+        const bool fz = (round & 1) != 0;
+        float lo[4], hi[4], lt[4], ht[4];
+        for (int i = 0; i < 4; i++) lo[i] = hi[i] = f32(0xdeadbeefu);
+        const int a = hl_math_capsule_box(rec, tr, start, radius, margin, fz ? 1 : 0, lo, hi);
+        const bool b = box_twin::box(rec, tr, start, radius, margin, fz, lt, ht);
+        total++;
+        answered += a;
+        twin_answered += b;
+        if (a && !b) diff++;   // (the native answered something the twin gives up on)
+        if (a && b)
+            for (int i = 0; i < 4; i++)
+                if (bits(lo[i]) != bits(lt[i]) || bits(hi[i]) != bits(ht[i])) diff++;
+        if (!a)
+            for (int i = 0; i < 4; i++) CHECK(bits(lo[i]) == 0xdeadbeefu && bits(hi[i]) == 0xdeadbeefu);   // (nothing written when declined)
+    }
+    std::printf("capsule box/twin: %d inputs, native answered %d, twin answered %d, differences %d (nan cases %d, zero cases %d)\n", total, answered,
+                twin_answered, diff, nan_cases, zero_cases);
+    CHECK(diff == 0);
+    CHECK(answered > total / 4);
+}
+
+// ---- the guest's single-precision sine (0x85751760, CLOTH-L1): the optimised-routines sinf written from its source (a table
+// of two coefficient sets, the quadrant by n & 3 and n & 2) against sinf_fast, which follows the guest's instruction stream.
+// The 232 bytes of table are synthetic here (a sine-like polynomial with random low terms and our own layout of the guest's
+// 112-byte sets); nothing of the game's is in the tree. Every float of the handled range of the sort that matters is tried:
+// random bit patterns over all exponents, every boundary exponent, signed zeros and the special values ---
+namespace sinf_twin {
+struct Set {
+    double sign[4], hpi_inv, hpi, c0, c1, c2, c3, c4, s1, s2, s3;
+};
+static_assert(sizeof(Set) == 112, "the guest's set is 112 bytes");
+float poly(double x, double x2, const Set& p, int n, bool* inexact) {
+    double r;
+    if ((n & 1) == 0) {
+        const double x3 = x * x2;
+        const double s1 = std::fma(x2, p.s3, p.s2);   // p.s2 + x2 p.s3, fused as the guest's FMADD
+        const double x7 = x3 * x2;
+        const double s = std::fma(x3, p.s1, x);
+        r = std::fma(x7, s1, s);
+    } else {
+        const double x4 = x2 * x2;
+        const double c2 = std::fma(x2, p.c4, p.c3);
+        const double c1 = std::fma(x2, p.c1, p.c0);
+        const double x6 = x2 * x4;
+        const double c = std::fma(x4, p.c2, c1);
+        r = std::fma(x6, c2, c);
+    }
+    const float f = (float)r;
+    *inexact = (double)f != r;
+    return f;
+}
+// 0: declined (outside the handled range), 1: value, 2: unchanged
+int sinf_source(const Set t[2], float y, float* out, bool* inexact) {
+    const uint32_t b = math::bits(y), top = (b >> 20) & 0x7ff;
+    const double x = (double)y;
+    *inexact = false;
+    if (top < 1012) {
+        if (top < 920) {
+            if (top > 7 || y == 0.0f) return 2;
+            return 0;
+        }
+        *out = poly(x, x * x, t[0], 0, inexact);
+    } else if (top < 1071) {
+        const double q = x * t[0].hpi_inv;
+        double rq = std::round(q);
+        const long long n = (long long)rq;
+        const double r = std::fma(-rq, t[0].hpi, x);
+        const double sgn = t[0].sign[n & 3];
+        const Set& p = (n & 2) ? t[1] : t[0];
+        *out = poly(r * sgn, r * r, p, (int)n, inexact);
+    } else {
+        return 0;
+    }
+    const uint32_t ob = math::bits(*out);
+    if ((ob & 0x7fffffffu) < 0x00800000u || (ob & 0x7f800000u) == 0x7f800000u) return 0;
+    return 1;
+}
+}   // namespace sinf_twin
+
+void sinf_matches_the_source() {
+    Rng r;
+    sinf_twin::Set t[2];
+    for (int k = 0; k < 2; k++) {
+        t[k] = {{1.0, 1.0, -1.0, -1.0}, 0.6366197723675814, 1.5707963267948966, 1.0 - 0.5 * k, -0.5 * (1 + 0.01 * k), 0.04166 + 0.001 * k,
+                -0.0013888 - 0.0001 * k, 2.4801e-5 * (1 + k), -0.166666 + 0.0001 * k, 0.0083333 - 0.00001 * k, -0.000198 * (1 + 0.1 * k)};
+    }
+    uint8_t tab[232];
+    std::memset(tab, 0, sizeof tab);
+    std::memcpy(tab, &t[0], 112);
+    std::memcpy(tab + 112, &t[1], 112);
+    int total = 0, value = 0, unchanged = 0, declined = 0, diff = 0, inexact_diff = 0;
+    auto one = [&](float y) {
+        float a = 0, b = 0;
+        bool ia = false, ib = false;
+        const int ka = math::sinf_fast(tab, y, &a, &ia), kb = sinf_twin::sinf_source(t, y, &b, &ib);
+        total++;
+        if (ka != kb) {
+            if (++diff < 4) std::printf("sinf kinds differ: y %08x native %d source %d\n", math::bits(y), ka, kb);
+            return;
+        }
+        if (ka == 1) {
+            value++;
+            if (math::bits(a) != math::bits(b)) {
+                if (++diff < 4) std::printf("sinf differs: y %08x native %08x source %08x\n", math::bits(y), math::bits(a), math::bits(b));
+            }
+            if (ia != ib) inexact_diff++;
+        } else if (ka == 2) {
+            unchanged++;
+        } else {
+            declined++;
+        }
+    };
+    for (int round = 0; round < 3000000; round++) {
+        uint32_t b;
+        switch (round % 4) {
+            case 0: b = (uint32_t)r.next(); break;                                  // any bit pattern
+            case 1: b = ((uint32_t)r.next() & 0x807fffffu) | (((uint32_t)(r.next() % 20) + 1008) << 23); break;   // exponents 1008 .. 1027 /8 .. mostly the handled range
+            case 2: b = f32(0x3f000000u + (uint32_t)(r.next() % 0x04000000u)) == 0.0f ? 0 : 0x3f000000u + (uint32_t)(r.next() % 0x04000000u); b |= (uint32_t)(r.next() & 1) << 31; break;   // 0.5 .. 2^13/..
+            default: b = (uint32_t)(0x39000000u + (r.next() % 0x0a000000u)); b |= (uint32_t)(r.next() & 1) << 31; break;   // 2^-13 .. 2^8
+        }
+        one(f32(b));
+    }
+    // the boundaries of the range tests, and the quadrant edges, both signs
+    for (uint32_t e = 0x3f400000u; e < 0x3f800000u; e += 0x1000u) one(f32(e)), one(-f32(e));
+    for (uint32_t e = 0x42f00000u - 0x1000u; e < 0x42f00000u + 0x1000u; e += 7u) one(f32(e)), one(-f32(e));
+    for (uint32_t e : {0u, 0x80000000u, 1u, 0x80000001u, 0x007fffffu, 0x00800000u, 0x7f800000u, 0xff800000u, 0x7fc00000u, 0x7f800001u})
+        one(f32(e));
+    for (int k = 1; k < 90; k++) {   // multiples of pi / 2, and the floats next to them
+        const float m = (float)(k * 1.5707963267948966);
+        for (int d = -3; d <= 3; d++) one(f32(math::bits(m) + (uint32_t)d)), one(-f32(math::bits(m) + (uint32_t)d));
+    }
+    std::printf("sinf/source: %d inputs, value %d, unchanged %d, declined %d, differences %d (inexact flag %d)\n", total, value, unchanged,
+                declined, diff, inexact_diff);
+    CHECK(diff == 0 && inexact_diff == 0);
+    CHECK(value > total / 4);
+    float o;
+    bool ix;
+    CHECK(math::sinf_fast(tab, 200.0f, &o, &ix) == math::kSinfDecline);
+    int ixi = 0;
+    CHECK(hl_math_sinf(tab, 0.5f, &o, &ixi) == 1 && math::bits(o) != 0);
+    CHECK(hl_math_sinf(tab, 0.0f, &o, &ixi) == 2);
+}
+
+// ---- the skinning matrix kernel (0x81cdff40, JOBS10): matrix times palette matrix times post matrix, against the same
+// arithmetic written as named scalars one float at a time, with the rules of the translation's fast path for a value it
+// does not take (physics-loops.md 39) ----
+namespace skin_twin {
+bool clean(float x, bool fz) {
+    const uint32_t m = math::bits(x) & 0x7fffffffu;
+    return m < 0x7f800000u && !(fz && m != 0 && m < 0x00800000u);
+}
+// the twin's product and sum: false when the translation's fast path would not take the result
+bool mul(float a, float b, float* r) {
+    const float t = a * b;
+    const uint32_t m = math::bits(t) & 0x7fffffffu;
+    *r = t;
+    return m < 0x7f800000u && (m > 0x00800000u || (m == 0 && (a == 0.0f || b == 0.0f)));
+}
+bool add(float a, float b, bool fz, float* r) {
+    const float t = a + b;
+    *r = t;
+    const uint32_t m = math::bits(t) & 0x7fffffffu;
+    if (m >= 0x7f800000u) return false;
+    return !fz || m == 0 || m > 0x00800000u;
+}
+// R = A B, rows of four: the left matrix's lane k of row i multiplies the right matrix's row k
+bool product(const float A[16], const float B[16], bool fz, float R[16]) {
+    for (int i = 0; i < 4; i++)
+        for (int lane = 0; lane < 4; lane++) {
+            float t[3], acc;
+            for (int k = 0; k < 3; k++)
+                if (!mul(B[4 * k + lane], A[4 * i + k], &t[k])) return false;
+            if (i < 3) {
+                if (!add(t[0], t[1], fz, &acc) || !add(acc, t[2], fz, &acc)) return false;
+            } else {
+                if (!add(B[12 + lane], t[0], fz, &acc) || !add(acc, t[1], fz, &acc) || !add(acc, t[2], fz, &acc)) return false;
+            }
+            R[4 * i + lane] = acc;
+        }
+    return true;
+}
+bool entry(const float A[16], const float B[16], const float C[16], bool fz, float S[16]) {
+    for (int k = 0; k < 16; k++)
+        if (!clean(A[k], fz) || !clean(B[k], fz) || !clean(C[k], fz)) return false;
+    float R[16];
+    return product(A, B, fz, R) && product(R, C, fz, S);
+}
+}   // namespace skin_twin
+
+void skin_matches_the_twin() {
+    Rng r;
+    int calls = 0, done = 0, declined_value = 0, declined_alias = 0, diff = 0;
+    for (int round = 0; round < 6000; round++) {
+        const int n = 1 + (int)(r.next() % (round % 7 == 0 ? 130 : 40));
+        const int pal_n = 1 + (int)(r.next() % 20);
+        const bool fz = (r.next() & 1) != 0, inplace = (r.next() & 3) == 0;
+        std::vector<float> in(16 * (size_t)n), pal(16 * (size_t)pal_n), post(16), out(16 * (size_t)n, 7.0f);
+        std::vector<uint16_t> idx((size_t)n);
+        const int kind = round % 6;   // 0 .. 2: ordinary values; 3: one odd value somewhere; 4: ordinary with exact zeros and a fourth column of 0, 0, 0, 1; 5: some tiny values (underflowing products: declined)
+        for (float& f : in) f = r.pick(-50.0f, 50.0f);
+        for (float& f : pal) f = r.pick(-50.0f, 50.0f);
+        for (float& f : post) f = r.pick(-50.0f, 50.0f);
+        if (kind == 5)
+            for (auto* v : {&in, &pal, &post})
+                for (float& f : *v)
+                    if (r.next() % 6 == 0) f = r.uniform(-1.0f, 1.0f) * (r.next() % 2 ? 1e-15f : 1e-21f);
+        if (kind == 4)
+            for (auto* v : {&in, &pal, &post})
+                for (size_t k = 0; k < v->size(); k += 4) (*v)[k + 3] = (k % 16) == 12 ? 1.0f : 0.0f;
+        for (auto& i : idx) i = (uint16_t)(r.next() % (uint64_t)pal_n);
+        if (kind == 3) {
+            static const uint32_t odd[] = {0x7fc00000u, 0x7f800000u, 0xff800000u, 0x00000001u, 0x007fffffu, 0x80000003u, 0x00800000u, 0x0c000000u, 0x7e800000u};
+            std::vector<float>& v = (r.next() & 1) ? in : ((r.next() & 1) ? pal : post);
+            v[r.next() % v.size()] = f32(odd[r.next() % 9]);
+        }
+        std::vector<float> want(16 * (size_t)n);
+        bool all = true;
+        for (int k = 0; k < n && all; k++) all = skin_twin::entry(&in[16 * (size_t)k], &pal[16 * (size_t)idx[k]], post.data(), fz, &want[16 * (size_t)k]);
+        math::SkinArgs a{n, idx.data(), in.data(), pal.data(), post.data(), inplace ? in.data() : out.data(), fz};
+        const std::vector<float> in0 = in;
+        const int rc = math::skin_apply(a);
+        calls++;
+        float* dst = inplace ? in.data() : out.data();
+        if (rc == 0) {
+            if (!all) { if (++diff < 4) std::printf("skin: native done, twin declines (round %d)\n", round); continue; }
+            done++;
+            if (std::memcmp(dst, want.data(), 64 * (size_t)n) != 0 && ++diff < 4) std::printf("skin differs (round %d, n %d)\n", round, n);
+        } else if (rc == 2) {
+            declined_value++;
+            // nothing written
+            if (inplace ? std::memcmp(in.data(), in0.data(), 64 * (size_t)n) != 0 : out != std::vector<float>(16 * (size_t)n, 7.0f)) { diff++; std::printf("skin: written on a decline\n"); }
+            // the twin may take a value the native declines only at the smallest-normal edge: none in these inputs but kind 3's 0x00800000
+            if (all && kind != 3 && ++diff < 4) std::printf("skin: native declines, twin takes (round %d)\n", round);
+        } else {
+            declined_alias++;
+        }
+    }
+    std::printf("skin/twin: %d calls, %d done, %d declined for a value, %d for overlap, %d differences\n", calls, done, declined_value, declined_alias, diff);
+    CHECK(diff == 0 && done > calls / 2 && declined_value > 100 && declined_alias == 0);
+    // the buffers: the output over the palette, the post matrix or the indices is declined, over the input at an offset too, over
+    // the input exactly is the in-place call
+    {
+        std::vector<float> in(16 * 4, 1.5f), pal(16 * 3, 0.5f), post(16, 2.0f);
+        uint16_t idx[4] = {0, 1, 2, 1};
+        math::SkinArgs a{4, idx, in.data(), pal.data(), post.data(), pal.data(), false};
+        CHECK(math::skin_apply(a) == 1);
+        a.out = post.data();
+        CHECK(math::skin_apply(a) == 1);
+        a.out = in.data() + 16;
+        CHECK(math::skin_apply(a) == 1);
+        a.out = in.data();
+        CHECK(math::skin_apply(a) == 0);
+        float o[64];
+        CHECK(hl_math_skin(4, idx, in.data(), pal.data(), post.data(), o, 0) == 0);
     }
 }
 
@@ -3345,6 +4045,11 @@ int main() {
     cloth_range();
     cloth_box();
     cloth_capsule();
+    cloth_collide1();
+    cloth_collide1_clean_form();
+    capsule_box_matches_the_register_twin();
+    sinf_matches_the_source();
+    skin_matches_the_twin();
     vector_blocks();
     motion_fast_matches_the_step();
     sub_step_matches_the_registers();

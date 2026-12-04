@@ -1300,7 +1300,14 @@ static DWORD WINAPI sample_all_thread(void *p) {
     enum { MAXT = 128 };
     static HANDLE th[MAXT];
     static char tn[MAXT][64];
+    static DWORD ttid[MAXT];
     int nt = 0;
+    /* (JOBS7) HOS_SAMPLE_MS: the pause between two rounds (2); HOS_SAMPLE_ONLY=<text>: only threads whose name holds it;
+       HOS_SAMPLE_JOBS=1: each line ends with the job the thread runs, ";#<function>:<object>" */
+    const char *e_ms = getenv("HOS_SAMPLE_MS"), *e_only = getenv("HOS_SAMPLE_ONLY");
+    const int pause_ms = e_ms ? atoi(e_ms) : 2;
+    const int with_jobs = getenv("HOS_SAMPLE_JOBS") != NULL;
+    if (with_jobs) hos_sample_jobs = 1;
     int64_t t0 = 0;
     for (;;) {
         if (GetFileAttributesA(go) == INVALID_FILE_ATTRIBUTES) {
@@ -1334,6 +1341,8 @@ static DWORD WINAPI sample_all_thread(void *p) {
                 }
                 if (!name[0]) { CloseHandle(h); continue; }
                 for (char *q = name; *q; q++) if (*q == ' ' || *q == '|') *q = '_';
+                if (e_only && *e_only && !strstr(name, e_only)) { CloseHandle(h); continue; }
+                ttid[nt] = te.th32ThreadID;
                 th[nt] = h;
                 snprintf(tn[nt], sizeof tn[nt], "%s", name);
                 nt++;
@@ -1342,7 +1351,7 @@ static DWORD WINAPI sample_all_thread(void *p) {
             t0 = hos_now_ns();
             hos_log("prof: all-thread sampling of %d threads into %s (t0 %lld ns)", nt, path, (long long)t0);
         }
-        Sleep(2);
+        Sleep(pause_ms);
         const long ms = (long)((hos_now_ns() - t0) / 1000000);
         for (int i = 0; i < nt; i++) {
             if (SuspendThread(th[i]) == (DWORD)-1) continue;
@@ -1375,12 +1384,17 @@ static DWORD WINAPI sample_all_thread(void *p) {
                 DWORD64 frame;
                 RtlVirtualUnwind(UNW_FLAG_NHANDLER, image, ctx.Rip, f, &ctx, &hd, &frame, NULL);
             }
-            ResumeThread(th[i]);
             /* (TICK-039) HOS_SAMPLE_NS=1: the instant of this thread's sample in ns (hos_now_ns, the clock of HOS_JOBTRACE)
                as a last ";@<ns>" frame, to match a sample to a trace's 50-200 us segments (the line's ms is 1 ms coarse) */
             static int at_ns = -1;
             if (at_ns < 0) at_ns = getenv("HOS_SAMPLE_NS") != NULL;
             if (at_ns && len < (int)sizeof line - 24) snprintf(line + len, sizeof line - len, ";@%lld", (long long)at);
+            if (with_jobs && len < (int)sizeof line - 48) {
+                uint64_t jf, jo;
+                len += (int)strlen(line + len);
+                if (hos_sample_job_of(ttid[i], &jf, &jo)) snprintf(line + len, sizeof line - len, ";#%llx:%llx", (unsigned long long)jf, (unsigned long long)jo);
+            }
+            ResumeThread(th[i]);   /* (JOBS7: after the job is read, which the thread changes once it runs) */
             fprintf(out, "%s\n", line);
         }
     }

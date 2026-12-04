@@ -2,7 +2,7 @@
  "schema": 1,
  "generated_by": "engine/scripts/list_switches.py",
  "scope": "C, C++ and headers under engine/ (engine/tests and vendored trees other than a64-kit excluded) and the Python the builder, the lifter and the scripts run: getenv, std::getenv, _wgetenv, the code's own env helpers and table-driven reads, and os.environ.",
- "count": 1707,
+ "count": 1726,
  "switches": [
   {
    "name": "A64_",
@@ -244,6 +244,31 @@
    "use": null
   },
   {
+   "name": "A64_HOT_LOCALS",
+   "area": "build",
+   "group": "Lift (A64_*)",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "nx2/guest_locals.py",
+     "line": 88
+    },
+    {
+     "path": "nx2/guest_locals.py",
+     "line": 93
+    }
+   ],
+   "default": "0",
+   "values": "a whole number",
+   "explanation": "undocumented: nx2/guest_locals.py:88 reads it as a number: `v = os.environ.get(\"A64_HOT_LOCALS\", \"0\").strip().lower()`. No comment in the source says what it changes.",
+   "comment": null,
+   "documented_in": null,
+   "source": "undocumented",
+   "documented": false,
+   "set_via": "In the build's environment (the builder or the command line), before the build runs.",
+   "use": null
+  },
+  {
    "name": "A64_KEEP_FLAGS",
    "area": "build",
    "group": "Lift (A64_*)",
@@ -297,12 +322,12 @@
    "files": [
     {
      "path": "nx2/guest_locals.py",
-     "line": 95
+     "line": 113
     }
    ],
    "default": "",
    "values": "text",
-   "explanation": "undocumented: nx2/guest_locals.py:95 reads it as a text value: `v = os.environ.get(\"A64_LOCAL_FUNCS\", \"\").strip()`. No comment in the source says what it changes.",
+   "explanation": "undocumented: nx2/guest_locals.py:113 reads it as a text value: `v = os.environ.get(\"A64_LOCAL_FUNCS\", \"\").strip()`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -608,6 +633,27 @@
    "use": null
   },
   {
+   "name": "A64_VBYTES",
+   "area": "build",
+   "group": "Lift (A64_*)",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "nx2/guest_locals.py",
+     "line": 290
+    }
+   ],
+   "default": "unset",
+   "values": "text",
+   "explanation": "undocumented: nx2/guest_locals.py:290 reads it as a text value: `os.environ[\"A64_VBYTES\"] = os.environ[\"A64_VMOVES\"] = \"0\"`. No comment in the source says what it changes.",
+   "comment": null,
+   "documented_in": null,
+   "source": "undocumented",
+   "documented": false,
+   "set_via": "In the build's environment (the builder or the command line), before the build runs.",
+   "use": null
+  },
+  {
    "name": "A64_VECFP",
    "area": "build",
    "group": "Lift (A64_*)",
@@ -629,6 +675,27 @@
    "documented_in": null,
    "source": "comment at nx2/vecfp.py",
    "documented": true,
+   "set_via": "In the build's environment (the builder or the command line), before the build runs.",
+   "use": null
+  },
+  {
+   "name": "A64_VMOVES",
+   "area": "build",
+   "group": "Lift (A64_*)",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "nx2/guest_locals.py",
+     "line": 290
+    }
+   ],
+   "default": "unset",
+   "values": "text",
+   "explanation": "undocumented: nx2/guest_locals.py:290 reads it as a text value: `os.environ[\"A64_VBYTES\"] = os.environ[\"A64_VMOVES\"] = \"0\"`. No comment in the source says what it changes.",
+   "comment": null,
+   "documented_in": null,
+   "source": "undocumented",
+   "documented": false,
    "set_via": "In the build's environment (the builder or the command line), before the build runs.",
    "use": null
   },
@@ -1690,6 +1757,69 @@
    "use": null
   },
   {
+   "name": "HL_DRV_PROBE",
+   "area": "native",
+   "group": "Native engine diagnostics",
+   "audience": "diagnostic",
+   "files": [
+    {
+     "path": "host/hl_math.c",
+     "line": 4345
+    }
+   ],
+   "default": "unset",
+   "values": "text",
+   "explanation": "HL_DRV_PROBE=<file> (JOBS12, a measurement): the loop heads of the physics driver's queue runner 0x8037adc0 ---- A lift hook (HL_PROBE_HOOK on 0x8037adc0, ids from DRV_BASE) stamps each hit of the heads of its loops: id 0 the outer loop of the first queue, 1 the head that pops one controller and calls 0x804f5030 (one body), 2 to 5 the heads of its later loops; id 10 (0x803798c0, the per-entry clearing loop) once an entry. The records (the host clock in ns, the id, the thread) fill a ring from DRV_FROM_S seconds after the first hit until it is full, and are written to <file> at exit: tools read bodies a call, the stretch between hits, and the two graphs of a frame.",
+   "comment": "HL_DRV_PROBE=<file> (JOBS12, a measurement): the loop heads of the physics driver's queue runner 0x8037adc0 ---- A lift hook (HL_PROBE_HOOK on 0x8037adc0, ids from DRV_BASE) stamps each hit of the heads of its loops: id 0 the outer loop of the first queue, 1 the head that pops one controller and calls 0x804f5030 (one body), 2 to 5 the heads of its later loops; id 10 (0x803798c0, the per-entry clearing loop) once an entry. The records (the host clock in ns, the id, the thread) fill a ring from DRV_FROM_S seconds after the first hit until it is full, and are written to <file> at exit: tools read bodies a call, the stretch between hits, and the two graphs of a frame.",
+   "documented_in": null,
+   "source": "comment at host/hl_math.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_DRV_PROBE_FROM_S",
+   "area": "native",
+   "group": "Native engine diagnostics",
+   "audience": "diagnostic",
+   "files": [
+    {
+     "path": "host/hl_math.c",
+     "line": 4349
+    }
+   ],
+   "default": "unset",
+   "values": "text",
+   "explanation": "HL_DRV_PROBE_FROM_S=<s>: record from that many seconds after the first hit of a probe head (default 40); HL_DRV_PROBE_LEN_S=<s>: for that long, then write the file at once (default 25; a full ring writes it earlier).",
+   "comment": "HL_DRV_PROBE_FROM_S=<s>: record from that many seconds after the first hit of a probe head (default 40); HL_DRV_PROBE_LEN_S=<s>: for that long, then write the file at once (default 25; a full ring writes it earlier).",
+   "documented_in": null,
+   "source": "comment at host/hl_math.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_DRV_PROBE_LEN_S",
+   "area": "native",
+   "group": "Native engine diagnostics",
+   "audience": "diagnostic",
+   "files": [
+    {
+     "path": "host/hl_math.c",
+     "line": 4351
+    }
+   ],
+   "default": "unset",
+   "values": "text",
+   "explanation": "HL_DRV_PROBE_FROM_S=<s>: record from that many seconds after the first hit of a probe head (default 40); HL_DRV_PROBE_LEN_S=<s>: for that long, then write the file at once (default 25; a full ring writes it earlier).",
+   "comment": "HL_DRV_PROBE_FROM_S=<s>: record from that many seconds after the first hit of a probe head (default 40); HL_DRV_PROBE_LEN_S=<s>: for that long, then write the file at once (default 25; a full ring writes it earlier).",
+   "documented_in": null,
+   "source": "comment at host/hl_math.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
    "name": "HL_EXPO_GPU",
    "area": "native",
    "group": "Native engine",
@@ -1802,7 +1932,7 @@
    "files": [
     {
      "path": "host/hos_main.c",
-     "line": 1950
+     "line": 1973
     }
    ],
    "default": "unset",
@@ -1823,7 +1953,7 @@
    "files": [
     {
      "path": "host/hos_main.c",
-     "line": 1586
+     "line": 1609
     }
    ],
    "default": "unset",
@@ -2322,11 +2452,11 @@
    "files": [
     {
      "path": "gpu/vk/vk_menu.cpp",
-     "line": 2787
+     "line": 2864
     },
     {
      "path": "gpu/vk/vk_menu.cpp",
-     "line": 2791
+     "line": 2868
     }
    ],
    "default": "off (unset)",
@@ -2347,7 +2477,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_menu.cpp",
-     "line": 2783
+     "line": 2860
     }
    ],
    "default": "0 (unset)",
@@ -2368,7 +2498,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_menu.cpp",
-     "line": 2772
+     "line": 2849
     }
    ],
    "default": "unset",
@@ -2452,7 +2582,7 @@
    "files": [
     {
      "path": "host/hl_math.c",
-     "line": 340
+     "line": 359
     }
    ],
    "default": "unset",
@@ -2473,7 +2603,7 @@
    "files": [
     {
      "path": "host/hl_math.c",
-     "line": 356
+     "line": 375
     }
    ],
    "default": "unset",
@@ -2494,13 +2624,34 @@
    "files": [
     {
      "path": "host/hl_math.c",
-     "line": 340
+     "line": 359
     }
    ],
    "default": "unset",
    "values": "text",
    "explanation": "(The narrow-phase leaves of physics-loops.md section 12: HL_MATH_CHECK clean in kokiri-idle, castle-move and hyrule-walk on the PC 3050, 2026-11-17: 1.8 M support and 0.18 M relxf calls compared, no mismatch).",
    "comment": "(The narrow-phase leaves of physics-loops.md section 12: HL_MATH_CHECK clean in kokiri-idle, castle-move and hyrule-walk on the PC 3050, 2026-11-17: 1.8 M support and 0.18 M relxf calls compared, no mismatch).",
+   "documented_in": null,
+   "source": "comment at host/hl_math.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_MATH_COLLIDE1_PLAIN",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_math.c",
+     "line": 385
+    }
+   ],
+   "default": "unset",
+   "values": "text (`1`, `0` named)",
+   "explanation": "(HL_MATH_COLLIDE1_PLAIN=1: mode 1's loops take only the plain form, for A / B and the check) (HL_MATH_SKIN=0: the skinning unit's gate stays in and declines every call, for A / B under HL_MATH_TIME) (HL_MATH_SINF=0: the sine unit's gate stays in and declines every call: the translation, timed the same way, for A / B).",
+   "comment": "(HL_MATH_COLLIDE1_PLAIN=1: mode 1's loops take only the plain form, for A / B and the check) (HL_MATH_SKIN=0: the skinning unit's gate stays in and declines every call, for A / B under HL_MATH_TIME) (HL_MATH_SINF=0: the sine unit's gate stays in and declines every call: the translation, timed the same way, for A / B).",
    "documented_in": null,
    "source": "comment at host/hl_math.c",
    "documented": true,
@@ -2515,7 +2666,7 @@
    "files": [
     {
      "path": "host/hl_math.c",
-     "line": 360
+     "line": 379
     }
    ],
    "default": "unset",
@@ -2536,7 +2687,7 @@
    "files": [
     {
      "path": "host/hl_math.c",
-     "line": 343
+     "line": 362
     }
    ],
    "default": "off (unset)",
@@ -2557,7 +2708,7 @@
    "files": [
     {
      "path": "host/hl_math.c",
-     "line": 346
+     "line": 365
     }
    ],
    "default": "unset",
@@ -2578,7 +2729,7 @@
    "files": [
     {
      "path": "host/hl_math.c",
-     "line": 349
+     "line": 368
     }
    ],
    "default": "unset",
@@ -2599,13 +2750,55 @@
    "files": [
     {
      "path": "host/hl_math.c",
-     "line": 358
+     "line": 377
     }
    ],
    "default": "unset",
    "values": "text (`1`, `0` named)",
    "explanation": "HL_MATH_DEACT=1: sil answers the deactivation check 0x81830268 natively (exact, checked, but not cheaper than the translation on the laptop: off by default); 2: its named-scalar twin answers (PHYS-L3) HL_MATH_SWEPT_CAST=0: u3 leaves the swept cast (0x817d8c90) to the translation (native since PHYS-L2) HL_MATH_SHAPE_BOXES=0: u3 declines the shapes 0x81a011b0 and 0x818556f0 (native since PHYS-L) HL_MATH_BODY_SCALAR=1: u3's every operation tested one at a time (the exact path, the check's twin).",
    "comment": "HL_MATH_DEACT=1: sil answers the deactivation check 0x81830268 natively (exact, checked, but not cheaper than the translation on the laptop: off by default); 2: its named-scalar twin answers (PHYS-L3) HL_MATH_SWEPT_CAST=0: u3 leaves the swept cast (0x817d8c90) to the translation (native since PHYS-L2) HL_MATH_SHAPE_BOXES=0: u3 declines the shapes 0x81a011b0 and 0x818556f0 (native since PHYS-L) HL_MATH_BODY_SCALAR=1: u3's every operation tested one at a time (the exact path, the check's twin).",
+   "documented_in": null,
+   "source": "comment at host/hl_math.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_MATH_SINF",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_math.c",
+     "line": 381
+    }
+   ],
+   "default": "unset",
+   "values": "text (`1`, `0` named)",
+   "explanation": "(HL_MATH_COLLIDE1_PLAIN=1: mode 1's loops take only the plain form, for A / B and the check) (HL_MATH_SKIN=0: the skinning unit's gate stays in and declines every call, for A / B under HL_MATH_TIME) (HL_MATH_SINF=0: the sine unit's gate stays in and declines every call: the translation, timed the same way, for A / B).",
+   "comment": "(HL_MATH_COLLIDE1_PLAIN=1: mode 1's loops take only the plain form, for A / B and the check) (HL_MATH_SKIN=0: the skinning unit's gate stays in and declines every call, for A / B under HL_MATH_TIME) (HL_MATH_SINF=0: the sine unit's gate stays in and declines every call: the translation, timed the same way, for A / B).",
+   "documented_in": null,
+   "source": "comment at host/hl_math.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_MATH_SKIN",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_math.c",
+     "line": 383
+    }
+   ],
+   "default": "unset",
+   "values": "text (`1`, `0` named)",
+   "explanation": "(HL_MATH_COLLIDE1_PLAIN=1: mode 1's loops take only the plain form, for A / B and the check) (HL_MATH_SKIN=0: the skinning unit's gate stays in and declines every call, for A / B under HL_MATH_TIME) (HL_MATH_SINF=0: the sine unit's gate stays in and declines every call: the translation, timed the same way, for A / B).",
+   "comment": "(HL_MATH_COLLIDE1_PLAIN=1: mode 1's loops take only the plain form, for A / B and the check) (HL_MATH_SKIN=0: the skinning unit's gate stays in and declines every call, for A / B under HL_MATH_TIME) (HL_MATH_SINF=0: the sine unit's gate stays in and declines every call: the translation, timed the same way, for A / B).",
    "documented_in": null,
    "source": "comment at host/hl_math.c",
    "documented": true,
@@ -2620,7 +2813,7 @@
    "files": [
     {
      "path": "host/hl_math.c",
-     "line": 362
+     "line": 387
     }
    ],
    "default": "unset",
@@ -2641,7 +2834,7 @@
    "files": [
     {
      "path": "native/src/c/hl_math.cpp",
-     "line": 159
+     "line": 162
     }
    ],
    "default": "unset",
@@ -2662,13 +2855,13 @@
    "files": [
     {
      "path": "host/hl_math.c",
-     "line": 354
+     "line": 373
     }
    ],
    "default": "unset",
-   "values": "text (`1` named)",
-   "explanation": "The check is running the translated function on this thread: its gate says 0 ---- HL_MATH_TIME=1: what a unit's call costs, native or translated (a measurement, off by default) ---- Every unit's gate (or answer) is up; a call is timed whole (time stamp counter) from the gate's entry to its return: a unit answered natively counts in \"native\", a unit that is off (or a call it declined) runs the translated function under the gate and counts in \"translated\". Counts and mean ticks every 10 s with the other counters.",
-   "comment": "The check is running the translated function on this thread: its gate says 0 ---- HL_MATH_TIME=1: what a unit's call costs, native or translated (a measurement, off by default) ---- Every unit's gate (or answer) is up; a call is timed whole (time stamp counter) from the gate's entry to its return: a unit answered natively counts in \"native\", a unit that is off (or a call it declined) runs the translated function under the gate and counts in \"translated\". Counts and mean ticks every 10 s with the other counters.",
+   "values": "text",
+   "explanation": "(0: The sine's gate declines every call, for A / B under HL_MATH_TIME).",
+   "comment": "(0: The sine's gate declines every call, for A / B under HL_MATH_TIME).",
    "documented_in": null,
    "source": "comment at host/hl_math.c",
    "documented": true,
@@ -2683,12 +2876,12 @@
    "files": [
     {
      "path": "host/hl_math.c",
-     "line": 344
+     "line": 363
     }
    ],
    "default": "unset",
    "values": "text",
-   "explanation": "undocumented: host/hl_math.c:344 reads it as a text value: `chosen = getenv(\"HL_MATH_UNITS\");`. No comment in the source says what it changes.",
+   "explanation": "undocumented: host/hl_math.c:363 reads it as a text value: `chosen = getenv(\"HL_MATH_UNITS\");`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -4281,11 +4474,11 @@
    "files": [
     {
      "path": "host/hos_jobtrace.c",
-     "line": 243
+     "line": 277
     },
     {
      "path": "host/hos_jobtrace.c",
-     "line": 350
+     "line": 384
     }
    ],
    "default": "unset",
@@ -4306,7 +4499,7 @@
    "files": [
     {
      "path": "host/hos_jobtrace.c",
-     "line": 264
+     "line": 298
     }
    ],
    "default": "unset",
@@ -4327,7 +4520,7 @@
    "files": [
     {
      "path": "host/hos_jobtrace.c",
-     "line": 356
+     "line": 390
     }
    ],
    "default": "unset",
@@ -4348,7 +4541,7 @@
    "files": [
     {
      "path": "host/hos_jobtrace.c",
-     "line": 250
+     "line": 284
     }
    ],
    "default": "unset",
@@ -4369,7 +4562,7 @@
    "files": [
     {
      "path": "host/hos_jobtrace.c",
-     "line": 179
+     "line": 213
     }
    ],
    "default": "unset",
@@ -4420,6 +4613,48 @@
    "comment": "HL_STEP_SCAN=<s> (with HL_TRACE=1): which of the game's objects count frames and which count time ---- At <s> seconds every live block of 16 KB or less (512 MB at most) is copied; W seconds later (HL_STEP_SCAN_SECS, 5) each 32-bit word is compared with its copy. Over those W seconds P frames were presented: a word that went up by P (+-1) is a frame counter, one that went up by 60 W (+-3%) counts the game's time in 1/60 s; a float that went up by P, by 60 W or by W (+-3%) the same in floats.",
    "documented_in": null,
    "source": "comment at host/hl_trace.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_STORE_CHECK",
+   "area": "native",
+   "group": "Native engine diagnostics",
+   "audience": "diagnostic",
+   "files": [
+    {
+     "path": "host/hl_storelog.c",
+     "line": 250
+    }
+   ],
+   "default": "unset",
+   "values": "text (`1` named)",
+   "explanation": "HL_STORE_CHECK=1 (needs the check build): the physics driver's body update 0x804f5030(controller, owner) is run as translated, as always, but when the controller asks a driven update (flags +256 bit 7) and its target (three floats at +60) equals the owner's position (+0x8c, +0x9c, +0xac) bit for bit, the stores of the call are logged: (address, size, old, new). Afterwards every byte of the call whose last value is not its first (a net change) is classed by where it lies: the controller record, the owner record, the objects they point to (one more level), the call's own stack, the rest; and every store by whether it wrote the value that was there.",
+   "comment": "HL_STORE_CHECK=1 (needs the check build): the physics driver's body update 0x804f5030(controller, owner) is run as translated, as always, but when the controller asks a driven update (flags +256 bit 7) and its target (three floats at +60) equals the owner's position (+0x8c, +0x9c, +0xac) bit for bit, the stores of the call are logged: (address, size, old, new). Afterwards every byte of the call whose last value is not its first (a net change) is classed by where it lies: the controller record, the owner record, the objects they point to (one more level), the call's own stack, the rest; and every store by whether it wrote the value that was there.",
+   "documented_in": null,
+   "source": "comment at host/hl_storelog.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_STORE_CHECK_EVERY",
+   "area": "native",
+   "group": "Native engine diagnostics",
+   "audience": "diagnostic",
+   "files": [
+    {
+     "path": "host/hl_storelog.c",
+     "line": 252
+    }
+   ],
+   "default": "unset",
+   "values": "text",
+   "explanation": "The table is written to the game log every 10 s, cumulative. HL_STORE_CHECK_EVERY=<n>: log only one at-target call in n (default 1). Nothing the call writes is changed.",
+   "comment": "The table is written to the game log every 10 s, cumulative. HL_STORE_CHECK_EVERY=<n>: log only one at-target call in n (default 1). Nothing the call writes is changed.",
+   "documented_in": null,
+   "source": "comment at host/hl_storelog.c",
    "documented": true,
    "set_via": "In `hookshot_env.txt`, or in the environment.",
    "use": null
@@ -5395,12 +5630,12 @@
    "files": [
     {
      "path": "nx2/build.py",
-     "line": 1053
+     "line": 1056
     }
    ],
    "default": "off (unset)",
    "values": "on or off (0, false, off, no and empty are off)",
-   "explanation": "undocumented: nx2/build.py:1053 reads it as an on/off switch: `GATE = None if os.environ.get(\"HOOKSHOT_MEM_GATE\") == \"0\" else MemoryGate()`. No comment in the source says what it changes.",
+   "explanation": "undocumented: nx2/build.py:1056 reads it as an on/off switch: `GATE = None if os.environ.get(\"HOOKSHOT_MEM_GATE\") == \"0\" else MemoryGate()`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -5648,7 +5883,7 @@
    "files": [
     {
      "path": "host/hos_main.c",
-     "line": 2041
+     "line": 2064
     }
    ],
    "default": "unset",
@@ -5757,12 +5992,12 @@
    "files": [
     {
      "path": "nx2/build.py",
-     "line": 1132
+     "line": 1135
     }
    ],
    "default": "",
    "values": "text",
-   "explanation": "undocumented: nx2/build.py:1132 reads it as a text value: `sdl = os.environ.get(\"HOOKSHOT_SDL2\", \"\") # (libSDL2-2.0.so.0 beside it, when the AppImage brings one)`. No comment in the source says what it changes.",
+   "explanation": "undocumented: nx2/build.py:1135 reads it as a text value: `sdl = os.environ.get(\"HOOKSHOT_SDL2\", \"\") # (libSDL2-2.0.so.0 beside it, when the AppImage brings one)`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -5907,7 +6142,7 @@
    "files": [
     {
      "path": "nx2/build.py",
-     "line": 1055
+     "line": 1058
     },
     {
      "path": "nx2/make_game.py",
@@ -5916,7 +6151,7 @@
    ],
    "default": "unset",
    "values": "text",
-   "explanation": "undocumented: nx2/build.py:1055 reads it as a text value: `counted, expected, pending = os.environ.get(\"HOOKSHOT_TIMES\"), {}, []`. No comment in the source says what it changes.",
+   "explanation": "undocumented: nx2/build.py:1058 reads it as a text value: `counted, expected, pending = os.environ.get(\"HOOKSHOT_TIMES\"), {}, []`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -6031,7 +6266,7 @@
    "files": [
     {
      "path": "nx2/build.py",
-     "line": 924
+     "line": 927
     },
     {
      "path": "nx2/make_game.py",
@@ -6044,7 +6279,7 @@
    ],
    "default": "",
    "values": "text",
-   "explanation": "undocumented: nx2/build.py:924 reads it as a text value: `vk_prebuilt = os.environ.get(\"HOOKSHOT_VK_PREBUILT\", \"\")`. No comment in the source says what it changes.",
+   "explanation": "undocumented: nx2/build.py:927 reads it as a text value: `vk_prebuilt = os.environ.get(\"HOOKSHOT_VK_PREBUILT\", \"\")`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -6123,7 +6358,7 @@
    "files": [
     {
      "path": "host/hos_main.c",
-     "line": 2374
+     "line": 2402
     }
    ],
    "default": "unset",
@@ -6807,16 +7042,16 @@
    "files": [
     {
      "path": "host/display.c",
-     "line": 113
+     "line": 181
     },
     {
      "path": "host/hos_main.c",
-     "line": 2203
+     "line": 2226
     }
    ],
    "default": "off (unset)",
    "values": "on or off (0, false, off, no and empty are off)",
-   "explanation": "undocumented: host/display.c:113 (in `dpi_aware_thread()`) reads it as an on/off switch: `if (getenv(\"HOS_DPI_UNAWARE\")) return;`. No comment in the source says what it changes.",
+   "explanation": "undocumented: host/display.c:181 (in `dpi_aware_thread()`) reads it as an on/off switch: `if (getenv(\"HOS_DPI_UNAWARE\")) return;`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -6832,7 +7067,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_menu.cpp",
-     "line": 2978
+     "line": 3055
     }
    ],
    "default": "0 (unset)",
@@ -6916,7 +7151,7 @@
    "files": [
     {
      "path": "host/hos_main.c",
-     "line": 2398
+     "line": 2426
     }
    ],
    "default": "unset",
@@ -6979,11 +7214,11 @@
    "files": [
     {
      "path": "gpu/vk/vk_menu.cpp",
-     "line": 2987
+     "line": 3065
     },
     {
      "path": "gpu/vk/vk_menu.cpp",
-     "line": 2995
+     "line": 3073
     },
     {
      "path": "host/nn_vi.c",
@@ -7058,11 +7293,11 @@
     },
     {
      "path": "gpu/vk/vk_menu.cpp",
-     "line": 2987
+     "line": 3065
     },
     {
      "path": "gpu/vk/vk_menu.cpp",
-     "line": 2995
+     "line": 3073
     },
     {
      "path": "host/nn_vi.c",
@@ -7427,15 +7662,15 @@
    "files": [
     {
      "path": "gpu/vk/vk_menu.cpp",
-     "line": 3089
+     "line": 3177
     },
     {
      "path": "host/display.c",
-     "line": 358
+     "line": 429
     },
     {
      "path": "host/posix/display_sdl.c",
-     "line": 261
+     "line": 329
     }
    ],
    "default": "off (unset)",
@@ -7783,7 +8018,7 @@
     },
     {
      "path": "host/display.c",
-     "line": 382
+     "line": 453
     },
     {
      "path": "host/hos_crash_dialog.c",
@@ -7795,15 +8030,15 @@
     },
     {
      "path": "host/hos_main.c",
-     "line": 2079
+     "line": 2102
     },
     {
      "path": "host/hos_main.c",
-     "line": 2125
+     "line": 2148
     },
     {
      "path": "host/hos_main.c",
-     "line": 2158
+     "line": 2181
     },
     {
      "path": "host/mkw_glue.c",
@@ -7819,11 +8054,11 @@
     },
     {
      "path": "host/posix/display_sdl.c",
-     "line": 185
+     "line": 253
     },
     {
      "path": "host/posix/display_sdl.c",
-     "line": 220
+     "line": 288
     },
     {
      "path": "host/rx_backend.c",
@@ -7952,7 +8187,7 @@
     },
     {
      "path": "gpu/vk/vk_vma.cpp",
-     "line": 693
+     "line": 707
     },
     {
      "path": "host/hos_hostsplit.c",
@@ -8170,7 +8405,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_menu.cpp",
-     "line": 3240
+     "line": 3329
     },
     {
      "path": "host/nn_hid.c",
@@ -8195,7 +8430,7 @@
    "files": [
     {
      "path": "host/hos_jobtrace.c",
-     "line": 367
+     "line": 401
     }
    ],
    "default": "unset",
@@ -8216,7 +8451,7 @@
    "files": [
     {
      "path": "host/hos_jobtrace.c",
-     "line": 103
+     "line": 137
     }
    ],
    "default": "unset",
@@ -8237,7 +8472,7 @@
    "files": [
     {
      "path": "host/hos_jobtrace.c",
-     "line": 103
+     "line": 137
     }
    ],
    "default": "unset",
@@ -8342,7 +8577,7 @@
    "files": [
     {
      "path": "host/display.c",
-     "line": 199
+     "line": 267
     }
    ],
    "default": "on (unless set to 0, false, off or no)",
@@ -8669,7 +8904,7 @@
    "files": [
     {
      "path": "host/mkw_glue.c",
-     "line": 1464
+     "line": 1478
     }
    ],
    "default": "off (unset)",
@@ -9259,11 +9494,11 @@
    "files": [
     {
      "path": "host/display.c",
-     "line": 377
+     "line": 448
     },
     {
      "path": "host/posix/display_sdl.c",
-     "line": 146
+     "line": 212
     }
    ],
    "default": "0 (unset)",
@@ -9876,7 +10111,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_menu.cpp",
-     "line": 2870
+     "line": 2947
     }
    ],
    "default": "unset",
@@ -9897,11 +10132,11 @@
    "files": [
     {
      "path": "gpu/vk/vk_menu.cpp",
-     "line": 2873
+     "line": 2950
     },
     {
      "path": "host/hos_main.c",
-     "line": 2195
+     "line": 2218
     }
    ],
    "default": "unset",
@@ -9922,12 +10157,12 @@
    "files": [
     {
      "path": "host/hos_main.c",
-     "line": 1229
+     "line": 1252
     }
    ],
    "default": "unset",
    "values": "text",
-   "explanation": "undocumented: host/hos_main.c:1229 (in `oot_teleport()`) reads it as a text value: `const char *event_env = getenv(\"HOS_OOT_TELEPORT_EVENT\");`. No comment in the source says what it changes.",
+   "explanation": "undocumented: host/hos_main.c:1252 (in `oot_teleport()`) reads it as a text value: `const char *event_env = getenv(\"HOS_OOT_TELEPORT_EVENT\");`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -9943,12 +10178,12 @@
    "files": [
     {
      "path": "host/hos_main.c",
-     "line": 1231
+     "line": 1254
     }
    ],
    "default": "unset",
    "values": "text",
-   "explanation": "undocumented: host/hos_main.c:1231 (in `oot_teleport()`) reads it as a text value: `const char *starter_env = getenv(\"HOS_OOT_TELEPORT_STARTER\");`. No comment in the source says what it changes.",
+   "explanation": "undocumented: host/hos_main.c:1254 (in `oot_teleport()`) reads it as a text value: `const char *starter_env = getenv(\"HOS_OOT_TELEPORT_STARTER\");`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -10006,7 +10241,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_menu.cpp",
-     "line": 2979
+     "line": 3056
     },
     {
      "path": "host/nn_applet.c",
@@ -10467,7 +10702,7 @@
     },
     {
      "path": "host/mkw_glue.c",
-     "line": 1393
+     "line": 1407
     },
     {
      "path": "host/posix/prof.c",
@@ -10559,7 +10794,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_menu.cpp",
-     "line": 2977
+     "line": 3054
     }
    ],
    "default": "0 (unset)",
@@ -10689,7 +10924,7 @@
    "files": [
     {
      "path": "host/hos_main.c",
-     "line": 2211
+     "line": 2234
     }
    ],
    "default": "unset",
@@ -10756,7 +10991,7 @@
    "files": [
     {
      "path": "host/hos_main.c",
-     "line": 2121
+     "line": 2144
     }
    ],
    "default": "unset",
@@ -10819,7 +11054,7 @@
    "files": [
     {
      "path": "host/mkw_glue.c",
-     "line": 1395
+     "line": 1409
     },
     {
      "path": "host/posix/prof.c",
@@ -10844,7 +11079,7 @@
    "files": [
     {
      "path": "host/mkw_glue.c",
-     "line": 1397
+     "line": 1411
     },
     {
      "path": "host/posix/prof.c",
@@ -10887,6 +11122,48 @@
    "use": null
   },
   {
+   "name": "HOS_SAMPLE_JOBS",
+   "area": "logging",
+   "group": "Profiling and timing",
+   "audience": "diagnostic",
+   "files": [
+    {
+     "path": "host/mkw_glue.c",
+     "line": 1309
+    }
+   ],
+   "default": "off (unset)",
+   "values": "on or off (0, false, off, no and empty are off); the description names `1`",
+   "explanation": "(JOBS7) HOS_SAMPLE_MS: the pause between two rounds (2); HOS_SAMPLE_ONLY=<text>: only threads whose name holds it; HOS_SAMPLE_JOBS=1: each line ends with the job the thread runs, \";#<function>:<object>\".",
+   "comment": "(JOBS7) HOS_SAMPLE_MS: the pause between two rounds (2); HOS_SAMPLE_ONLY=<text>: only threads whose name holds it; HOS_SAMPLE_JOBS=1: each line ends with the job the thread runs, \";#<function>:<object>\".",
+   "documented_in": null,
+   "source": "comment at host/mkw_glue.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HOS_SAMPLE_MS",
+   "area": "logging",
+   "group": "Profiling and timing",
+   "audience": "diagnostic",
+   "files": [
+    {
+     "path": "host/mkw_glue.c",
+     "line": 1307
+    }
+   ],
+   "default": "unset",
+   "values": "text (`1` named)",
+   "explanation": "(JOBS7) HOS_SAMPLE_MS: the pause between two rounds (2); HOS_SAMPLE_ONLY=<text>: only threads whose name holds it; HOS_SAMPLE_JOBS=1: each line ends with the job the thread runs, \";#<function>:<object>\".",
+   "comment": "(JOBS7) HOS_SAMPLE_MS: the pause between two rounds (2); HOS_SAMPLE_ONLY=<text>: only threads whose name holds it; HOS_SAMPLE_JOBS=1: each line ends with the job the thread runs, \";#<function>:<object>\".",
+   "documented_in": null,
+   "source": "comment at host/mkw_glue.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
    "name": "HOS_SAMPLE_NS",
    "area": "logging",
    "group": "Profiling and timing",
@@ -10894,13 +11171,34 @@
    "files": [
     {
      "path": "host/mkw_glue.c",
-     "line": 1382
+     "line": 1390
     }
    ],
    "default": "off (unset)",
    "values": "on or off (0, false, off, no and empty are off); the description names `1`",
    "explanation": "(TICK-039) HOS_SAMPLE_NS=1: the instant of this thread's sample in ns (hos_now_ns, the clock of HOS_JOBTRACE) as a last \";@<ns>\" frame, to match a sample to a trace's 50-200 us segments (the line's ms is 1 ms coarse).",
    "comment": "(TICK-039) HOS_SAMPLE_NS=1: the instant of this thread's sample in ns (hos_now_ns, the clock of HOS_JOBTRACE) as a last \";@<ns>\" frame, to match a sample to a trace's 50-200 us segments (the line's ms is 1 ms coarse).",
+   "documented_in": null,
+   "source": "comment at host/mkw_glue.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HOS_SAMPLE_ONLY",
+   "area": "logging",
+   "group": "Profiling and timing",
+   "audience": "diagnostic",
+   "files": [
+    {
+     "path": "host/mkw_glue.c",
+     "line": 1307
+    }
+   ],
+   "default": "unset",
+   "values": "text (`1` named)",
+   "explanation": "(JOBS7) HOS_SAMPLE_MS: the pause between two rounds (2); HOS_SAMPLE_ONLY=<text>: only threads whose name holds it; HOS_SAMPLE_JOBS=1: each line ends with the job the thread runs, \";#<function>:<object>\".",
+   "comment": "(JOBS7) HOS_SAMPLE_MS: the pause between two rounds (2); HOS_SAMPLE_ONLY=<text>: only threads whose name holds it; HOS_SAMPLE_JOBS=1: each line ends with the job the thread runs, \";#<function>:<object>\".",
    "documented_in": null,
    "source": "comment at host/mkw_glue.c",
    "documented": true,
@@ -10936,7 +11234,7 @@
    "files": [
     {
      "path": "host/hos_main.c",
-     "line": 2397
+     "line": 2425
     }
    ],
    "default": "off (unset)",
@@ -10961,7 +11259,7 @@
     },
     {
      "path": "host/hos_sdl.c",
-     "line": 141
+     "line": 149
     }
    ],
    "default": "unset",
@@ -11468,7 +11766,7 @@
    "files": [
     {
      "path": "host/mkw_glue.c",
-     "line": 1391
+     "line": 1405
     },
     {
      "path": "host/posix/prof.c",
@@ -11556,7 +11854,7 @@
    "files": [
     {
      "path": "host/hos_main.c",
-     "line": 2328
+     "line": 2356
     }
    ],
    "default": "off (unset)",
@@ -12043,7 +12341,7 @@
    "files": [
     {
      "path": "host/mkw_glue.c",
-     "line": 1399
+     "line": 1413
     },
     {
      "path": "host/posix/prof.c",
@@ -12131,7 +12429,7 @@
    "files": [
     {
      "path": "host/mkw_glue.c",
-     "line": 1401
+     "line": 1415
     }
    ],
    "default": "off (unset)",
@@ -12173,11 +12471,11 @@
    "files": [
     {
      "path": "gpu/vk/vk_menu.cpp",
-     "line": 483
+     "line": 494
     },
     {
      "path": "gpu/vk/vk_menu.cpp",
-     "line": 518
+     "line": 529
     },
     {
      "path": "host/hos_wide_ui.c",
@@ -12223,7 +12521,7 @@
    "files": [
     {
      "path": "host/display.c",
-     "line": 343
+     "line": 414
     }
    ],
    "default": "off (unset)",
@@ -12244,19 +12542,19 @@
    "files": [
     {
      "path": "host/display.c",
-     "line": 337
+     "line": 408
     },
     {
      "path": "host/display.c",
-     "line": 339
+     "line": 410
     },
     {
      "path": "host/posix/display_sdl.c",
-     "line": 238
+     "line": 306
     },
     {
      "path": "host/posix/display_sdl.c",
-     "line": 240
+     "line": 308
     }
    ],
    "default": "unset",
@@ -12680,6 +12978,27 @@
    "use": null
   },
   {
+   "name": "RADV_PERFTEST",
+   "area": "renderer",
+   "group": "Rendering and GPU",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hos_main.c",
+     "line": 830
+    }
+   ],
+   "default": "unset",
+   "values": "text (`1` named)",
+   "explanation": "(Linux, an AMD card) RADV_PERFTEST=nosam before anything loads Vulkan. With resizable BAR RADV puts its command streams and upload buffers in VRAM (\"SAM\"), and the replay thread writes every frame's commands there across PCIe. On an RX 9070 XT with resizable BAR on, suite cl42: the replay thread 5.65 -> 5.37 ms a frame in Kokiri Forest (127.9 -> 131.2 fps) and 7.34 -> 6.90 ms in Zora's Domain (116.0 -> 119.3 fps), 4 rounds of 4 each. Set only when RADV_PERFTEST is unset: a value the user gave is kept as it is. RX_VK_RADV_SAM=1 leaves RADV's own choice.",
+   "comment": "(Linux, an AMD card) RADV_PERFTEST=nosam before anything loads Vulkan. With resizable BAR RADV puts its command streams and upload buffers in VRAM (\"SAM\"), and the replay thread writes every frame's commands there across PCIe. On an RX 9070 XT with resizable BAR on, suite cl42: the replay thread 5.65 -> 5.37 ms a frame in Kokiri Forest (127.9 -> 131.2 fps) and 7.34 -> 6.90 ms in Zora's Domain (116.0 -> 119.3 fps), 4 rounds of 4 each. Set only when RADV_PERFTEST is unset: a value the user gave is kept as it is. RX_VK_RADV_SAM=1 leaves RADV's own choice.",
+   "documented_in": null,
+   "source": "comment at host/hos_main.c",
+   "documented": true,
+   "set_via": "In the process environment (or in a file named by `HOS_ENV_FILE`); `hookshot_env.txt` refuses this one.",
+   "use": null
+  },
+  {
    "name": "RECOMPLAUNCHER",
    "area": "renderer",
    "group": "Rendering and GPU",
@@ -12704,6 +13023,27 @@
    "comment": "(RecompLauncher sets RECOMPLAUNCHER=1 for the program its Play starts and offers a newer release itself, with its own Update button: no second question here. Its team's answer of 24 Nov 2026).",
    "documented_in": null,
    "source": "comment at builder/setup/setup.c",
+   "documented": true,
+   "set_via": "In the process environment (or in a file named by `HOS_ENV_FILE`); `hookshot_env.txt` refuses this one.",
+   "use": null
+  },
+  {
+   "name": "RECOMPLAUNCHER_DATA",
+   "area": "renderer",
+   "group": "Rendering and GPU",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hos_main.c",
+     "line": 2318
+    }
+   ],
+   "default": "unset",
+   "values": "text",
+   "explanation": "(RecompLauncher) its data folder ({data}, RECOMPLAUNCHER_DATA) holds what user/ holds, saves in its save/, on every system; --user still wins.",
+   "comment": "(RecompLauncher) its data folder ({data}, RECOMPLAUNCHER_DATA) holds what user/ holds, saves in its save/, on every system; --user still wins.",
+   "documented_in": null,
+   "source": "comment at host/hos_main.c",
    "documented": true,
    "set_via": "In the process environment (or in a file named by `HOS_ENV_FILE`); `hookshot_env.txt` refuses this one.",
    "use": null
@@ -14564,12 +14904,12 @@
    "files": [
     {
      "path": "nx2/build.py",
-     "line": 825
+     "line": 828
     }
    ],
    "default": "100000",
    "values": "a whole number",
-   "explanation": "undocumented: nx2/build.py:825 reads it as a number: `_cap = \"-capture-tracking-max-uses-to-explore=\" + os.environ.get(\"RX_HOT_CAPTURE\", \"100000\").strip()`. No comment in the source says what it changes.",
+   "explanation": "undocumented: nx2/build.py:828 reads it as a number: `_cap = \"-capture-tracking-max-uses-to-explore=\" + os.environ.get(\"RX_HOT_CAPTURE\", \"100000\").strip()`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -14585,12 +14925,12 @@
    "files": [
     {
      "path": "nx2/build.py",
-     "line": 820
+     "line": 823
     }
    ],
    "default": "",
    "values": "text",
-   "explanation": "undocumented: nx2/build.py:820 reads it as a text value: `hot_fl = hot_fl + os.environ.get(\"RX_HOT_FLAGS\", \"\").split()`. No comment in the source says what it changes.",
+   "explanation": "undocumented: nx2/build.py:823 reads it as a text value: `hot_fl = hot_fl + os.environ.get(\"RX_HOT_FLAGS\", \"\").split()`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -14606,12 +14946,12 @@
    "files": [
     {
      "path": "nx2/build.py",
-     "line": 817
+     "line": 820
     }
    ],
    "default": "O2",
    "values": "text (`1` named)",
-   "explanation": "undocumented: nx2/build.py:817 reads it as a text value: `hot_fl = [(\"-\" + os.environ.get(\"RX_HOT_OPT\", \"O2\")) if f == \"-\" + a.opt else f for f in fl]`. No comment in the source says what it changes.",
+   "explanation": "undocumented: nx2/build.py:820 reads it as a text value: `hot_fl = [(\"-\" + os.environ.get(\"RX_HOT_OPT\", \"O2\")) if f == \"-\" + a.opt else f for f in fl]`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -14949,7 +15289,7 @@
    "files": [
     {
      "path": "nx2/build.py",
-     "line": 563
+     "line": 566
     },
     {
      "path": "nx2/make_game.py",
@@ -14978,9 +15318,9 @@
     }
    ],
    "default": "off (unset)",
-   "values": "on or off (0, false, off, no and empty are off)",
+   "values": "on or off (0, false, off, no and empty are off); the description names `1`",
    "explanation": "The lifted game's stores mark only pages the GPU can read (a bit per page, `host/mark_bitmap.c`, `nx2/rtgen.py`; Longshot 35a4a9fc, #1617). Off by default: measured on the main PC (Ryzen 7 7800X3D, RTX 5070, castle-move, 3 interleaved rounds against the same build without it) 87.0 -> 85.9 fps, inside the runs' spread either way and the 1% lows a little lower, because our mark grouping already removed the cost (Longshot's +11% was on an ungrouped build). Unset or `0` (also `off`, `false`, `no`): every lifted store marks its page, and none of the bitmap is built; the host's own writes mark every page either way.",
-   "comment": "Off by default (RX_MARK_BITMAP=1 turns it on): measured on the main PC # (Ryzen 7 7800X3D, RTX 5070, castle-move, 3 interleaved rounds against the same build without it) 87.0 -> 85.9 fps, # within the runs' spread either way, and the 1% lows a little lower: our mark grouping (A64_MARK_STACK/FRAME, # group_marks: 155k shared marks for 689k stores) already removed the cost Longshot measured on an ungrouped build # (a 5600X: 40.4 -> 46.1 fps). With it off the bitmap is not built either: no 16 MB table, and map_add sets no bits MARK_BITMAP = [\"-DA64_MARK_BITMAP\"] if os.environ.get(\"RX_MARK_BITMAP\", \"\").strip().lower() in (\"1\", \"on\", \"true\", \"yes\") else [] # (hookshot) the host CPU the lifted game and the runtime are built for: x86-64-v3 (AVX2, FMA, BMI1/2, LZCNT, # MOVBE; Haswell and Zen 1 on).",
+   "comment": "Off by default (RX_MARK_BITMAP=1 turns it on): measured on the main PC # (Ryzen 7 7800X3D, RTX 5070, castle-move, 3 interleaved rounds against the same build without it) 87.0 -> 85.9 fps, # within the runs' spread either way, and the 1% lows a little lower: our mark grouping (A64_MARK_STACK/FRAME, # group_marks: 155k shared marks for 689k stores) already removed the cost Longshot measured on an ungrouped build # (a 5600X: 40.4 -> 46.1 fps). With it off the bitmap is not built either: no 16 MB table, and map_add sets no bits MARK_BITMAP = [\"-DA64_MARK_BITMAP\"] if os.environ.get(\"RX_MARK_BITMAP\", \"\").strip().lower() in (\"1\", \"on\", \"true\", \"yes\") else [] # (JOBS13) RX_STORE_LOG=1: a CHECK build whose store helpers log (address, size, old, new) while a host flag is set # (nx2/rtgen.py A64_STORE_LOG, host/hl_storelog.c).",
    "documented_in": "development.md",
    "source": "development.md",
    "documented": true,
@@ -16806,11 +17146,11 @@
    "files": [
     {
      "path": "nx2/build.py",
-     "line": 951
+     "line": 954
     },
     {
      "path": "nx2/build.py",
-     "line": 1144
+     "line": 1147
     }
    ],
    "default": "off (unset)",
@@ -17295,6 +17635,31 @@
    "source": "comment at gpu/render/rx_core.cpp",
    "documented": true,
    "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "RX_STORE_LOG",
+   "area": "build",
+   "group": "Build behaviour and paths",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "nx2/build.py",
+     "line": 556
+    },
+    {
+     "path": "nx2/hl_gates.py",
+     "line": 580
+    }
+   ],
+   "default": "off (unset)",
+   "values": "on or off (0, false, off, no and empty are off); the description names `1`",
+   "explanation": "With it off the bitmap is not built either: no 16 MB table, and map_add sets no bits MARK_BITMAP = [\"-DA64_MARK_BITMAP\"] if os.environ.get(\"RX_MARK_BITMAP\", \"\").strip().lower() in (\"1\", \"on\", \"true\", \"yes\") else [] # (JOBS13) RX_STORE_LOG=1: a CHECK build whose store helpers log (address, size, old, new) while a host flag is set # (nx2/rtgen.py A64_STORE_LOG, host/hl_storelog.c). Off: the helpers and the lifted text are what they were. STORE_LOG = [\"-DA64_STORE_LOG\"] if os.environ.get(\"RX_STORE_LOG\", \"\").strip().lower() in (\"1\", \"on\", \"true\", \"yes\") else [] # (hookshot) the host CPU the lifted game and the runtime are built for: x86-64-v3 (AVX2, FMA, BMI1/2, LZCNT, # MOVBE; Haswell and Zen 1 on).",
+   "comment": "With it off the bitmap is not built either: no 16 MB table, and map_add sets no bits MARK_BITMAP = [\"-DA64_MARK_BITMAP\"] if os.environ.get(\"RX_MARK_BITMAP\", \"\").strip().lower() in (\"1\", \"on\", \"true\", \"yes\") else [] # (JOBS13) RX_STORE_LOG=1: a CHECK build whose store helpers log (address, size, old, new) while a host flag is set # (nx2/rtgen.py A64_STORE_LOG, host/hl_storelog.c). Off: the helpers and the lifted text are what they were. STORE_LOG = [\"-DA64_STORE_LOG\"] if os.environ.get(\"RX_STORE_LOG\", \"\").strip().lower() in (\"1\", \"on\", \"true\", \"yes\") else [] # (hookshot) the host CPU the lifted game and the runtime are built for: x86-64-v3 (AVX2, FMA, BMI1/2, LZCNT, # MOVBE; Haswell and Zen 1 on).",
+   "documented_in": null,
+   "source": "comment at nx2/build.py",
+   "documented": true,
+   "set_via": "In the build's environment (the builder or the command line), before the build runs.",
    "use": null
   },
   {
@@ -17783,7 +18148,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 4829
+     "line": 4856
     }
    ],
    "default": "off (unset)",
@@ -17888,7 +18253,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_vma.cpp",
-     "line": 808
+     "line": 822
     }
    ],
    "default": "on (unless set to 0, false, off or no)",
@@ -18014,7 +18379,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 1422
+     "line": 1449
     }
    ],
    "default": "true",
@@ -18035,7 +18400,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 1006
+     "line": 1033
     }
    ],
    "default": "unset",
@@ -18056,7 +18421,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 3329
+     "line": 3356
     }
    ],
    "default": "unset",
@@ -18077,7 +18442,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 3324
+     "line": 3351
     }
    ],
    "default": "2",
@@ -18098,7 +18463,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 3341
+     "line": 3368
     }
    ],
    "default": "64",
@@ -18119,7 +18484,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 706
+     "line": 733
     }
    ],
    "default": "on (unless set to 0, false, off or no)",
@@ -18140,7 +18505,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 1799
+     "line": 1826
     }
    ],
    "default": "unset",
@@ -18161,7 +18526,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 741
+     "line": 768
     }
    ],
    "default": "unset",
@@ -18182,7 +18547,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 3404
+     "line": 3431
     }
    ],
    "default": "off (unset)",
@@ -18203,7 +18568,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 970
+     "line": 997
     }
    ],
    "default": "unset",
@@ -18224,7 +18589,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 1939
+     "line": 1966
     }
    ],
    "default": "on (unless set to 0, false, off or no)",
@@ -18396,7 +18761,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 3887
+     "line": 3914
     }
    ],
    "default": "off (unset)",
@@ -18417,7 +18782,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 4027
+     "line": 4054
     }
    ],
    "default": "off (unset)",
@@ -18438,7 +18803,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 3719
+     "line": 3746
     }
    ],
    "default": "on (set at the start by host/hos_main.c; =0: off)",
@@ -18480,7 +18845,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 3830
+     "line": 3857
     }
    ],
    "default": "0",
@@ -18501,7 +18866,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 3772
+     "line": 3799
     }
    ],
    "default": "on (set at the start by host/hos_main.c; =0: off)",
@@ -18606,7 +18971,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 1522
+     "line": 1549
     }
    ],
    "default": "0",
@@ -18627,7 +18992,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 1479
+     "line": 1506
     }
    ],
    "default": "0 (unset)",
@@ -18648,7 +19013,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 1463
+     "line": 1490
     }
    ],
    "default": "the engine's own value",
@@ -18732,7 +19097,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 4372
+     "line": 4399
     }
    ],
    "default": "the engine's own value",
@@ -18774,11 +19139,11 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 1587
+     "line": 1614
     },
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 1589
+     "line": 1616
     }
    ],
    "default": "unset",
@@ -18799,7 +19164,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 1757
+     "line": 1784
     }
    ],
    "default": "60000",
@@ -18820,7 +19185,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 1622
+     "line": 1649
     }
    ],
    "default": "0",
@@ -18841,7 +19206,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 1685
+     "line": 1712
     }
    ],
    "default": "unset",
@@ -18862,7 +19227,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 1687
+     "line": 1714
     }
    ],
    "default": "off (unset)",
@@ -18925,7 +19290,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 905
+     "line": 932
     }
    ],
    "default": "0",
@@ -18946,11 +19311,11 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 851
+     "line": 878
     },
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 2035
+     "line": 2062
     }
    ],
    "default": "0 (unset)",
@@ -18971,11 +19336,11 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 917
+     "line": 944
     },
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 1041
+     "line": 1068
     }
    ],
    "default": "off (unset)",
@@ -18996,7 +19361,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 3463
+     "line": 3490
     }
    ],
    "default": "unset",
@@ -19017,7 +19382,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 871
+     "line": 898
     }
    ],
    "default": "the engine's own value",
@@ -19038,7 +19403,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 3448
+     "line": 3475
     }
    ],
    "default": "on (unless set to 0, false, off or no)",
@@ -19193,7 +19558,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 6286
+     "line": 6313
     }
    ],
    "default": "unset",
@@ -19214,11 +19579,11 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 6301
+     "line": 6328
     },
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 6302
+     "line": 6329
     }
    ],
    "default": "512",
@@ -19239,11 +19604,11 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 6303
+     "line": 6330
     },
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 6304
+     "line": 6331
     }
    ],
    "default": "256",
@@ -19264,11 +19629,11 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 6299
+     "line": 6326
     },
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 6300
+     "line": 6327
     }
    ],
    "default": "1800",
@@ -19289,7 +19654,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 6681
+     "line": 6713
     }
    ],
    "default": "off (unset)",
@@ -19310,7 +19675,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 6852
+     "line": 6884
     }
    ],
    "default": "off (unset)",
@@ -20579,7 +20944,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 3156
+     "line": 3183
     }
    ],
    "default": "off (unset)",
@@ -20684,7 +21049,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 3594
+     "line": 3621
     }
    ],
    "default": "off (unset)",
@@ -20705,7 +21070,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 4481
+     "line": 4508
     }
    ],
    "default": "off (unset)",
@@ -20747,7 +21112,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 6197
+     "line": 6224
     }
    ],
    "default": "1",
@@ -20768,7 +21133,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 6201
+     "line": 6228
     }
    ],
    "default": "1",
@@ -20789,7 +21154,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 6193
+     "line": 6220
     }
    ],
    "default": "on (unless set to 0, false, off or no)",
@@ -20894,7 +21259,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 3231
+     "line": 3258
     }
    ],
    "default": "unset",
@@ -21062,7 +21427,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 6600
+     "line": 6632
     }
    ],
    "default": "0",
@@ -21125,7 +21490,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 4086
+     "line": 4113
     }
    ],
    "default": "off (unset)",
@@ -21442,7 +21807,7 @@
     },
     {
      "path": "gpu/vk/vk_menu.cpp",
-     "line": 321
+     "line": 332
     }
    ],
    "default": "unset",
@@ -21484,11 +21849,11 @@
    "files": [
     {
      "path": "gpu/vk/vk_menu.cpp",
-     "line": 357
+     "line": 368
     },
     {
      "path": "gpu/vk/vk_menu.cpp",
-     "line": 2970
+     "line": 3047
     }
    ],
    "default": "unset",
@@ -22415,7 +22780,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 2463
+     "line": 2490
     }
    ],
    "default": "0",
@@ -22751,7 +23116,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 7125
+     "line": 7157
     }
    ],
    "default": "60",
@@ -22772,7 +23137,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 7368
+     "line": 7400
     }
    ],
    "default": "off (unset)",
@@ -22793,7 +23158,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 7094
+     "line": 7126
     }
    ],
    "default": "unset",
@@ -22814,7 +23179,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 7309
+     "line": 7341
     }
    ],
    "default": "off (unset)",
@@ -22835,7 +23200,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 7342
+     "line": 7374
     }
    ],
    "default": "off (unset)",
@@ -23132,15 +23497,15 @@
     },
     {
      "path": "gpu/vk/vk_menu.cpp",
-     "line": 475
+     "line": 486
     },
     {
      "path": "gpu/vk/vk_menu.cpp",
-     "line": 548
+     "line": 616
     },
     {
      "path": "gpu/vk/vk_menu.cpp",
-     "line": 578
+     "line": 646
     }
    ],
    "default": "off (unset)",
@@ -23329,7 +23694,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 5042
+     "line": 5069
     }
    ],
    "default": "off (unset)",
@@ -23350,7 +23715,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_menu.cpp",
-     "line": 2728
+     "line": 2805
     }
    ],
    "default": "unset",
@@ -23727,7 +24092,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_menu.cpp",
-     "line": 2964
+     "line": 3041
     }
    ],
    "default": "0 (unset)",
@@ -23890,7 +24255,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 7277
+     "line": 7309
     }
    ],
    "default": "unset",
@@ -24171,7 +24536,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 3782
+     "line": 3809
     }
    ],
    "default": "off (unset)",
@@ -24192,7 +24557,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 4115
+     "line": 4142
     }
    ],
    "default": "unset",
@@ -24213,7 +24578,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 4322
+     "line": 4349
     },
     {
      "path": "host/rx_backend.c",
@@ -24368,7 +24733,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 2252
+     "line": 2279
     }
    ],
    "default": "off (unset)",
@@ -24653,7 +25018,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_menu.cpp",
-     "line": 2966
+     "line": 3043
     }
    ],
    "default": "unset",
@@ -24875,15 +25240,15 @@
     },
     {
      "path": "gpu/vk/vk_menu.cpp",
-     "line": 475
+     "line": 486
     },
     {
      "path": "gpu/vk/vk_menu.cpp",
-     "line": 548
+     "line": 616
     },
     {
      "path": "gpu/vk/vk_menu.cpp",
-     "line": 578
+     "line": 646
     }
    ],
    "default": "off (unset)",
@@ -25231,7 +25596,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 7168
+     "line": 7200
     }
    ],
    "default": "512",
@@ -25273,7 +25638,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 7317
+     "line": 7349
     }
    ],
    "default": "off (unset)",
@@ -25775,7 +26140,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 7003
+     "line": 7035
     }
    ],
    "default": "off (unset)",
@@ -26094,12 +26459,12 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 4293
+     "line": 4320
     }
    ],
    "default": "-1",
    "values": "a whole number",
-   "explanation": "undocumented: gpu/vk/vk_texture.cpp:4293 (in `texture_get()`) reads it as a number: `static const int64_t log_from = getenv(\"RX_VK_LOG_MADE\") ? atoll(getenv(\"RX_VK_LOG_MADE\")) : -1;`. No comment in the source says what it changes.",
+   "explanation": "undocumented: gpu/vk/vk_texture.cpp:4320 (in `texture_get()`) reads it as a number: `static const int64_t log_from = getenv(\"RX_VK_LOG_MADE\") ? atoll(getenv(\"RX_VK_LOG_MADE\")) : -1;`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -26270,12 +26635,12 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 4622
+     "line": 4649
     }
    ],
    "default": "unset",
    "values": "text",
-   "explanation": "undocumented: gpu/vk/vk_texture.cpp:4622 (in `texture_touch()`) reads it as a text value: `if (partial && getenv(\"RX_VK_LOG_PARTIAL\")) {`. No comment in the source says what it changes.",
+   "explanation": "undocumented: gpu/vk/vk_texture.cpp:4649 (in `texture_touch()`) reads it as a text value: `if (partial && getenv(\"RX_VK_LOG_PARTIAL\")) {`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -26459,7 +26824,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 3058
+     "line": 3085
     }
    ],
    "default": "off (unset)",
@@ -26522,7 +26887,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 4832
+     "line": 4859
     }
    ],
    "default": "off (unset)",
@@ -26564,7 +26929,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 5119
+     "line": 5146
     }
    ],
    "default": "off (unset)",
@@ -26585,7 +26950,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 2773
+     "line": 2800
     }
    ],
    "default": "-1",
@@ -26677,7 +27042,7 @@
     },
     {
      "path": "gpu/vk/vk_menu.cpp",
-     "line": 2958
+     "line": 3035
     }
    ],
    "default": "2",
@@ -26698,7 +27063,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 6546
+     "line": 6578
     }
    ],
    "default": "192",
@@ -26719,7 +27084,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_vma.cpp",
-     "line": 670
+     "line": 684
     }
    ],
    "default": "on (unless set to 0, false, off or no)",
@@ -26828,7 +27193,7 @@
     },
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 6759
+     "line": 6791
     }
    ],
    "default": "unset",
@@ -26891,7 +27256,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_menu.cpp",
-     "line": 3297
+     "line": 3386
     }
    ],
    "default": "unset",
@@ -28186,7 +28551,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 5546
+     "line": 5573
     }
    ],
    "default": "off (unset)",
@@ -28207,7 +28572,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 5286
+     "line": 5313
     }
    ],
    "default": "off (unset)",
@@ -28312,11 +28677,11 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 6643
+     "line": 6675
     },
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 7076
+     "line": 7108
     }
    ],
    "default": "off (unset)",
@@ -28647,7 +29012,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 4532
+     "line": 4559
     }
    ],
    "default": "off (unset)",
@@ -28990,7 +29355,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 4935
+     "line": 4962
     }
    ],
    "default": "off (unset)",
@@ -29317,15 +29682,15 @@
    "files": [
     {
      "path": "nx2/build.py",
-     "line": 771
+     "line": 774
     },
     {
      "path": "nx2/build.py",
-     "line": 808
+     "line": 811
     },
     {
      "path": "nx2/build.py",
-     "line": 1039
+     "line": 1042
     }
    ],
    "default": "off (unset)",
@@ -29769,7 +30134,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_menu.cpp",
-     "line": 2965
+     "line": 3042
     }
    ],
    "default": "0 (unset)",
@@ -29790,7 +30155,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_menu.cpp",
-     "line": 362
+     "line": 373
     },
     {
      "path": "gpu/vk/vk_replay.cpp",
@@ -30062,7 +30427,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 4129
+     "line": 4156
     }
    ],
    "default": "unset",
@@ -30192,7 +30557,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 4071
+     "line": 4098
     }
    ],
    "default": "off (unset)",
@@ -31442,7 +31807,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_internal.h",
-     "line": 820
+     "line": 830
     }
    ],
    "default": "unset",
@@ -31463,7 +31828,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_internal.h",
-     "line": 859
+     "line": 869
     }
    ],
    "default": "unset",
@@ -31698,6 +32063,27 @@
    "comment": "(Each of the game's queues has one of its own, as the console's channels do: their command buffers are replayed in turns at their event waits (submit_job), and one's draws went on with what another's had set. A queue seen first starts from the state the replay was at, as all of them did before. The queue-less replays (RX_VK_ASYNC=0, the bench) keep the one above. RX_VK_QUEUE_STATE=0: one for all of them, as before.).",
    "documented_in": null,
    "source": "comment at gpu/vk/vk_replay.cpp",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "RX_VK_RADV_SAM",
+   "area": "renderer",
+   "group": "Rendering and GPU",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hos_main.c",
+     "line": 829
+    }
+   ],
+   "default": "unset",
+   "values": "text (`1` named)",
+   "explanation": "Set only when RADV_PERFTEST is unset: a value the user gave is kept as it is. RX_VK_RADV_SAM=1 leaves RADV's own choice. Decided in main() beside driver_env_choose (the setenv is safe only while this is the one thread); the note goes to stderr now and to the game's log once it is open.",
+   "comment": "Set only when RADV_PERFTEST is unset: a value the user gave is kept as it is. RX_VK_RADV_SAM=1 leaves RADV's own choice. Decided in main() beside driver_env_choose (the setenv is safe only while this is the one thread); the note goes to stderr now and to the game's log once it is open.",
+   "documented_in": null,
+   "source": "comment at host/hos_main.c",
    "documented": true,
    "set_via": "In `hookshot_env.txt`, or in the environment.",
    "use": null
@@ -32142,7 +32528,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 4016
+     "line": 4043
     }
    ],
    "default": "0",
@@ -32389,7 +32775,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_menu.cpp",
-     "line": 2972
+     "line": 3049
     }
    ],
    "default": "0 (unset)",
@@ -32641,11 +33027,11 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 4509
+     "line": 4536
     },
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 5613
+     "line": 5640
     }
    ],
    "default": "unset",
@@ -32708,7 +33094,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 4558
+     "line": 4585
     }
    ],
    "default": "off (unset)",
@@ -32984,7 +33370,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 3206
+     "line": 3233
     }
    ],
    "default": "0 (unset)",
@@ -33114,11 +33500,11 @@
    "files": [
     {
      "path": "gpu/vk/vk_menu.cpp",
-     "line": 3313
+     "line": 3402
     },
     {
      "path": "gpu/vk/vk_menu.cpp",
-     "line": 3318
+     "line": 3407
     },
     {
      "path": "gpu/vk/vk_replay.cpp",
@@ -33474,7 +33860,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_internal.h",
-     "line": 820
+     "line": 830
     },
     {
      "path": "gpu/vk/vk_replay.cpp",
@@ -33583,7 +33969,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 6620
+     "line": 6652
     }
    ],
    "default": "256",
@@ -33625,7 +34011,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 5889
+     "line": 5916
     }
    ],
    "default": "unset",
@@ -33772,13 +34158,34 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 6517
+     "line": 6549
     }
    ],
    "default": "2",
    "values": "a whole number",
    "explanation": "(And up to 256 MB of the ones staged into in the last 2 s stay whatever `keep` is. An arena is free for reuse once the GPU finished the submission that read it, which is after the next frame staged, so frames that stage in a row need two taking turns: with 64 MB kept, the idle one of the two went at every second present and the frame after made a 64 MB arena again, 9 to 41 ms each on a Steam Deck. RX_VK_STAGING_BURST_S=<n>: that long, 0: as before) (not while VRAM is near what the driver allows, pool_pressure as the frame before left it: on a card of 6.5 GB or less the arenas are VRAM behind the BAR, and the 192 MB more would come off what the load's textures need).",
    "comment": "(And up to 256 MB of the ones staged into in the last 2 s stay whatever `keep` is. An arena is free for reuse once the GPU finished the submission that read it, which is after the next frame staged, so frames that stage in a row need two taking turns: with 64 MB kept, the idle one of the two went at every second present and the frame after made a 64 MB arena again, 9 to 41 ms each on a Steam Deck. RX_VK_STAGING_BURST_S=<n>: that long, 0: as before) (not while VRAM is near what the driver allows, pool_pressure as the frame before left it: on a card of 6.5 GB or less the arenas are VRAM behind the BAR, and the 192 MB more would come off what the load's textures need).",
+   "documented_in": null,
+   "source": "comment at gpu/vk/vk_texture.cpp",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "RX_VK_STAGING_HOST",
+   "area": "renderer",
+   "group": "Rendering and GPU",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "gpu/vk/vk_texture.cpp",
+     "line": 681
+    }
+   ],
+   "default": "unset",
+   "values": "text (`0` named)",
+   "explanation": "(RX_VK_STAGING_HOST) without resizable BAR the DEVICE_LOCAL | HOST_VISIBLE heap is 256 MB (RX 9070 XT, BAR0 256 MB), and two 64 MB arenas kept through the Market took it to 347 of 256 MB with the recording streams and the page table: the GPU took 9.1 ms a frame there, 8.1 once they were freed. When that heap is 512 MB or less, an arena goes there only while it fits under the driver's budget with 32 MB to spare, else in system memory. Every arena in system memory cost Kokiri Forest 3.6 fps (suite cl36), so it is only the fallback. RX_VK_STAGING_HOST=0 / 1: always as before / always in system memory (0 as before, 1 always system memory, 2 budget-aware).",
+   "comment": "(RX_VK_STAGING_HOST) without resizable BAR the DEVICE_LOCAL | HOST_VISIBLE heap is 256 MB (RX 9070 XT, BAR0 256 MB), and two 64 MB arenas kept through the Market took it to 347 of 256 MB with the recording streams and the page table: the GPU took 9.1 ms a frame there, 8.1 once they were freed. When that heap is 512 MB or less, an arena goes there only while it fits under the driver's budget with 32 MB to spare, else in system memory. Every arena in system memory cost Kokiri Forest 3.6 fps (suite cl36), so it is only the fallback. RX_VK_STAGING_HOST=0 / 1: always as before / always in system memory (0 as before, 1 always system memory, 2 budget-aware).",
    "documented_in": null,
    "source": "comment at gpu/vk/vk_texture.cpp",
    "documented": true,
@@ -33793,7 +34200,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 6509
+     "line": 6541
     }
    ],
    "default": "30",
@@ -33814,7 +34221,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 6500
+     "line": 6527
     }
    ],
    "default": "0 (unset)",
@@ -34783,7 +35190,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_vma.cpp",
-     "line": 801
+     "line": 815
     }
    ],
    "default": "0",
@@ -34804,7 +35211,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 3998
+     "line": 4025
     }
    ],
    "default": "0",
@@ -34930,7 +35337,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 4689
+     "line": 4716
     }
    ],
    "default": "off (unset)",
@@ -34972,15 +35379,15 @@
    "files": [
     {
      "path": "gpu/vk/vk_menu.cpp",
-     "line": 2836
+     "line": 2913
     },
     {
      "path": "gpu/vk/vk_menu.cpp",
-     "line": 2847
+     "line": 2924
     },
     {
      "path": "gpu/vk/vk_menu.cpp",
-     "line": 2971
+     "line": 3048
     }
    ],
    "default": "unset",
@@ -35022,7 +35429,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_menu.cpp",
-     "line": 2835
+     "line": 2912
     }
    ],
    "default": "off (unset)",
@@ -35043,7 +35450,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 3261
+     "line": 3288
     }
    ],
    "default": "2048",
@@ -35064,7 +35471,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 3262
+     "line": 3289
     }
    ],
    "default": "1536",
@@ -35106,7 +35513,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 3284
+     "line": 3311
     }
    ],
    "default": "64",
@@ -35306,7 +35713,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 5590
+     "line": 5617
     }
    ],
    "default": "unset",
@@ -35327,7 +35734,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 5589
+     "line": 5616
     }
    ],
    "default": "off (unset)",
@@ -35528,7 +35935,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_menu.cpp",
-     "line": 3269
+     "line": 3358
     }
    ],
    "default": "unset",
@@ -35549,7 +35956,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 3363
+     "line": 3390
     }
    ],
    "default": "unset",
@@ -35570,7 +35977,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 3366
+     "line": 3393
     }
    ],
    "default": "off (unset)",
@@ -35591,12 +35998,12 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 2924
+     "line": 2951
     }
    ],
    "default": "off (unset)",
    "values": "on or off (0, false, off, no and empty are off)",
-   "explanation": "undocumented: gpu/vk/vk_texture.cpp:2924 (in `upload_inner()`) reads it as an on/off switch: `static const bool check = getenv(\"RX_VK_UNSWIZZLE_CHECK\") != nullptr;`. No comment in the source says what it changes.",
+   "explanation": "undocumented: gpu/vk/vk_texture.cpp:2951 (in `upload_inner()`) reads it as an on/off switch: `static const bool check = getenv(\"RX_VK_UNSWIZZLE_CHECK\") != nullptr;`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -35612,7 +36019,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 4556
+     "line": 4583
     }
    ],
    "default": "off (unset)",
@@ -35633,7 +36040,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 4445
+     "line": 4472
     }
    ],
    "default": "the engine's own value",
@@ -35654,7 +36061,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 4437
+     "line": 4464
     }
    ],
    "default": "the engine's own value",
@@ -35675,7 +36082,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 4438
+     "line": 4465
     }
    ],
    "default": "off (unset)",
@@ -35696,7 +36103,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_menu.cpp",
-     "line": 2974
+     "line": 3051
     }
    ],
    "default": "0 (unset)",
@@ -35834,7 +36241,7 @@
     },
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 2373
+     "line": 2400
     }
    ],
    "default": "unset",
@@ -35876,15 +36283,15 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 6651
+     "line": 6683
     },
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 6663
+     "line": 6695
     },
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 6846
+     "line": 6878
     }
    ],
    "default": "70",
@@ -35905,7 +36312,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 6845
+     "line": 6877
     }
    ],
    "default": "80",
@@ -36223,12 +36630,12 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 2445
+     "line": 2472
     }
    ],
    "default": "unset",
    "values": "text",
-   "explanation": "undocumented: gpu/vk/vk_texture.cpp:2445 (in `watch_tex()`) reads it as a text value: `if (const char* e = getenv(\"RX_VK_WATCH_DIM\")) sscanf(e, \"%ux%u\", &w, &h);`. No comment in the source says what it changes.",
+   "explanation": "undocumented: gpu/vk/vk_texture.cpp:2472 (in `watch_tex()`) reads it as a text value: `if (const char* e = getenv(\"RX_VK_WATCH_DIM\")) sscanf(e, \"%ux%u\", &w, &h);`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -36244,7 +36651,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 5695
+     "line": 5722
     }
    ],
    "default": "unset",
@@ -36319,11 +36726,11 @@
     },
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 2450
+     "line": 2477
     },
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 7544
+     "line": 7576
     },
     {
      "path": "gpu/vk/vk_xfer.cpp",
@@ -36373,7 +36780,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 2433
+     "line": 2460
     }
    ],
    "default": "unset",
@@ -36843,7 +37250,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 3732
+     "line": 3759
     },
     {
      "path": "host/hos_main.c",
@@ -36852,7 +37259,7 @@
    ],
    "default": "on (set at the start by host/hos_main.c; =0: off)",
    "values": "text",
-   "explanation": "undocumented: gpu/vk/vk_texture.cpp:3732 (in `work_seg_begin()`) reads it as a text value: `const char* e = getenv(\"RX_VK_WORK_LOCAL\");`. No comment in the source says what it changes.",
+   "explanation": "undocumented: gpu/vk/vk_texture.cpp:3759 (in `work_seg_begin()`) reads it as a text value: `const char* e = getenv(\"RX_VK_WORK_LOCAL\");`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -36868,7 +37275,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 643
+     "line": 644
     }
    ],
    "default": "on (unless set to 0, false, off or no)",
@@ -36910,7 +37317,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 2662
+     "line": 2689
     }
    ],
    "default": "off (unset)",
@@ -37203,7 +37610,7 @@
    "files": [
     {
      "path": "host/hos_sdl.c",
-     "line": 377
+     "line": 426
     }
    ],
    "default": "unset",
@@ -37224,7 +37631,7 @@
    "files": [
     {
      "path": "host/posix/display_sdl.c",
-     "line": 199
+     "line": 267
     }
    ],
    "default": "unset",
@@ -37245,7 +37652,7 @@
    "files": [
     {
      "path": "host/posix/display_sdl.c",
-     "line": 199
+     "line": 267
     }
    ],
    "default": "unset",
@@ -37571,7 +37978,7 @@
     },
     {
      "path": "host/posix/display_sdl.c",
-     "line": 197
+     "line": 265
     }
    ],
    "default": "unset",

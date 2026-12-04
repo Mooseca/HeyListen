@@ -50,6 +50,13 @@ int capsule_apply(const CapsuleArgs& a);
 bool capsule_ends(const float r20[4], const float r30[4], const float r40[4], const float r50[4], const float t20[4],
                   const float t30[4], bool fz, float a[4], float b[4]);
 
+// The candidate box of collide and solve (0x81b507e0): the same two end points, then per lane the minimum and the maximum of
+// them started from `start` and its sign-flipped copy (the guest's constant vector, read from its image by the caller),
+// the minimum less and the maximum plus the scalar radius + margin (all four lanes). A NaN lane is carried as Arm does; a
+// signalling NaN, an infinity, or a value outside the rules of hl/math/Exact.h returns false, nothing written.
+bool capsule_box(const float r20[4], const float r30[4], const float r40[4], const float r50[4], const float t20[4],
+                 const float t30[4], const float start[4], float radius, float margin, bool fz, float lo[4], float hi[4]);
+
 // What the guest's helper makes of the two ends (0x81b50724): one over the capsule's squared length, as it computes it
 // (the length by the reciprocal square root refined twice, squared, then one divided by it). False (nothing written) on a
 // value outside the rules, or a squared length that is not above the largest subnormal (the helper then divides by zero).

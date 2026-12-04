@@ -613,6 +613,7 @@ struct Arena {
     uint8_t* mapped = nullptr;
     uint64_t size = 0, used = 0, value = 0;   // value: the last submission that reads it
     std::chrono::steady_clock::time_point used_at;   // (when it last staged something)
+    bool in_bar = false;   // (RX_VK_STAGING_HOST budget-aware: placed in the small device-local host-visible heap)
 };
 std::vector<Arena> arenas;
 constexpr uint64_t kArena = 64ull << 20;
@@ -671,8 +672,33 @@ Staging staging(uint64_t n, uint64_t align = 256) {
     void* m = nullptr;
     MemKindScope mem_kind_(MemKind::Staging);   // (TICK-038: RX_VK_RES_LOG)
     const auto t_make = std::chrono::steady_clock::now();
-    if (!create_buffer(a.size, VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, true, a.buffer,
-                       a.allocation, &m) || !m)
+    // (RX_VK_STAGING_HOST) without resizable BAR the DEVICE_LOCAL | HOST_VISIBLE heap is 256 MB (RX 9070 XT, BAR0 256 MB), and two
+    // 64 MB arenas kept through the Market took it to 347 of 256 MB with the recording streams and the page table: the GPU took
+    // 9.1 ms a frame there, 8.1 once they were freed. When that heap is 512 MB or less, an arena goes there only while it fits
+    // under the driver's budget with 32 MB to spare, else in system memory. Every arena in system memory cost Kokiri Forest
+    // 3.6 fps (suite cl36), so it is only the fallback. RX_VK_STAGING_HOST=0 / 1: always as before / always in system memory
+    static const int staging_mode = [] {   // (0 as before, 1 always system memory, 2 budget-aware)
+        const char* e = getenv("RX_VK_STAGING_HOST");
+        const uint64_t bar = bar_heap_size();
+        const bool small_bar = bar && bar <= (512ull << 20);
+        // (without VK_EXT_memory_budget the driver cannot say when that heap is full: the arenas stay there, as before, rather
+        // than all going to system memory, the slower place in Kokiri Forest)
+        const int m = e ? (atoi(e) != 0 ? 1 : 0) : (small_bar && bar_heap_budgeted() ? 2 : 0);
+        if (!e && small_bar && !m)
+            logf("vk: staging arenas: in the device-local host-visible heap, as before (it is %llu MB, but the driver has no "
+                 "VK_EXT_memory_budget to say when it is full)", (unsigned long long)(bar >> 20));
+        if (m) logf("vk: staging arenas: %s (RX_VK_STAGING_HOST; the device-local host-visible heap is %llu MB)",
+                    m == 1 ? "in system memory" : "in system memory when the device-local host-visible heap has no room", (unsigned long long)(bar >> 20));
+        return m;
+    }();
+    const bool staging_host = staging_mode == 1 || (staging_mode == 2 && !bar_heap_fits(a.size));
+    if (staging_mode == 2) {
+        static std::atomic<int> placed_logged{0};
+        if (placed_logged.fetch_add(1, std::memory_order_relaxed) < 16)
+            logf("vk: staging arena of %llu MB placed in %s", (unsigned long long)(a.size >> 20), staging_host ? "system memory (no room)" : "the device-local host-visible heap");
+    }
+    const VkBufferUsageFlags su = VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
+    if (!(staging_host ? create_buffer_host(a.size, su, a.buffer, a.allocation, &m) : create_buffer(a.size, su, true, a.buffer, a.allocation, &m)) || !m)
         return {};
     {   // (hookshot: what making a staging arena costs the replay thread: on a card with resizable BAR it is VRAM the driver hands
         // out, and a scene change made several right after the idle ones were freed)
@@ -683,6 +709,7 @@ Staging staging(uint64_t n, uint64_t align = 256) {
         if (ms > 5 && slow_logged++ < 24) logf("vk: a staging arena of %llu MB took %.1f ms to make", (unsigned long long)(a.size >> 20), ms);
     }
     a.mapped = (uint8_t*)m;
+    a.in_bar = staging_mode == 2 && !staging_host;
     a.value = rec_value, a.used = n;
     a.used_at = std::chrono::steady_clock::now();
     arenas.push_back(a);
@@ -6502,6 +6529,11 @@ void texture_frame(uint64_t completed) {
             return (vram_usage(&used, &allowed) && allowed <= (6ull << 30) + (512ull << 20) ? 64ull : 256ull) << 20;
         }();
         uint64_t kept = 0;
+        // (RX_VK_STAGING_HOST budget-aware) an idle arena in the small device-local host-visible heap is freed at once while that heap
+        // is over the driver's budget: it had room when it was made, then the recording streams and the page table grew (Market:
+        // one kept arena held it at 291 of 256 MB until its 30 s were up). The next one made goes to system memory
+        bool bar_over = false;
+        for (const Arena& x : arenas) if (x.in_bar) { bar_over = bar_heap_over(); break; }
         for (auto it = arenas.begin(); it != arenas.end();) {
             const bool idle = it->value <= completed && it->value != rec_value;
             // (and one nothing has staged into for 30 s: Kokiri Forest's gameplay stages next to nothing, and the 64 MB it kept are VRAM
@@ -6517,7 +6549,7 @@ void texture_frame(uint64_t completed) {
             static const int64_t burst_s = getenv("RX_VK_STAGING_BURST_S") ? atoll(getenv("RX_VK_STAGING_BURST_S")) : 2;
             const bool recent = burst_s && !pool_pressure && std::chrono::steady_clock::now() - it->used_at < std::chrono::seconds(burst_s);
             const uint64_t allowed = recent ? std::max<uint64_t>(keep, 256ull << 20) : keep;
-            if (idle && (it->size > kArena || kept + it->size > allowed || stale)) {
+            if (idle && (it->size > kArena || kept + it->size > allowed || stale || (it->in_bar && bar_over))) {
                 destroy_buffer(it->buffer, it->allocation);
                 it = arenas.erase(it);
                 continue;
