@@ -2402,7 +2402,7 @@ static int oc_extract(const Ctx *c, hl_math_occ *o, uint8_t **self_out, size_t *
     if (c->fpcr & ~FPCR_FZ) return OC_FPCR;
     if (c->x[9] != 0) return OC_STATE;
     const uint64_t sv = c->x[19], tv = c->x[20], sp = c->x[31];
-    if (!hl_game_ok(sv, 0x700) || !hl_game_ok(sp, 0xb0) || !hl_game_ok(OC_FAR_SCALE, 4)) return OC_LAYOUT;
+    if (!hl_game_ok(sv, 0x700) || !hl_game_ok(OC_FAR_SCALE, 4)) return OC_LAYOUT;   /* (sp: the running function's own frame; the main thread's stack is a range hl_game_ok does not list) */
     uint8_t *const self = (uint8_t *)GP(sv);
     if (self[1] & 3u) return OC_STATE;   /* (the debug dump and the loop's tail test) */
     const int32_t gw = (int32_t)G32(sv + 0x510), gh = (int32_t)G32(sv + 0x514), tw = (int32_t)G32(sv + 0x5c0), th = (int32_t)G32(sv + 0x5c4);
