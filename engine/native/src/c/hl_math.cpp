@@ -11,6 +11,7 @@
 #include "hl/bridge/MathBridge.h"
 #include "hl/math/Bounds.h"
 #include "hl/math/Capsule.h"
+#include "hl/math/OccRaster.h"
 #include "hl/math/Cloth.h"
 #include "hl/math/Collide1.h"
 #include "hl/math/Deact.h"
@@ -681,4 +682,29 @@ extern "C" int hl_math_relative_transform(const void* a, const void* b, void* ou
         return 0;
     std::memcpy(out, &r, sizeof r);
     return 1;
+}
+
+extern "C" int hl_math_occ_raster(hl_math_occ* o) {
+    math::OccArgs a;
+    a.grid_w = o->grid_w, a.grid_h = o->grid_h, a.tile_w = o->tile_w, a.tile_h = o->tile_h;
+    a.x_cnt = o->x_cnt, a.z_cnt = o->z_cnt, a.mip_cap = o->mip_cap, a.mip_desc_cnt = o->mip_desc_cnt;
+    a.full_mask = o->full_mask, a.flag_mask = o->flag_mask, a.flag_hi_bit = o->flag_hi_bit;
+    a.tile_dim = o->tile_dim, a.n_mips = o->n_mips, a.max_mip_cfg = o->max_mip_cfg, a.interior = o->interior != 0;
+    a.y_min = o->y_min, a.y_max = o->y_max, a.height_step = o->height_step, a.far_depth = o->far_depth;
+    a.far_scale = o->far_scale, a.cull_min_z = o->cull_min_z, a.clamp_depth_min = o->clamp_depth_min;
+    a.flag_depth_thresh = o->flag_depth_thresh, a.bias = o->bias;
+    a.sw = o->sw, a.sw_m1 = o->sw_m1, a.sh = o->sh, a.sh_m1 = o->sh_m1;
+    for (int i = 0; i < 4; i++) a.vx[i] = o->vx[i], a.vy[i] = o->vy[i], a.vz[i] = o->vz[i], a.vw[i] = o->vw[i];
+    a.screen_h = o->screen_h;
+    a.heights = o->heights, a.cell_flags = o->cell_flags, a.x_bounds = o->x_bounds, a.z_bounds = o->z_bounds;
+    a.mip_descs = o->mip_descs, a.tiles = o->tiles, a.mips = o->mips;
+    a.pixel_count = 0, a.global_min = a.global_max = 0.0f, a.global_flags = a.max_mip_out = 0, a.cells_kept = 0;
+    for (float& f : a.stats) f = 0.0f;
+    const int r = math::occ_apply(a);
+    if (r != 0) return r;
+    o->pixel_count = a.pixel_count;
+    for (int i = 0; i < 4; i++) o->stats[i] = a.stats[i];
+    o->global_min = a.global_min, o->global_max = a.global_max;
+    o->global_flags = a.global_flags, o->max_mip_out = a.max_mip_out, o->cells_kept = a.cells_kept;
+    return 0;
 }
