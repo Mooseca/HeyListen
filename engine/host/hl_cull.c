@@ -127,8 +127,8 @@ static void cu_init(void) {
 }
 static volatile LONG cu_epoch, cu_waiters;
 static int cu_wake;
-typedef BOOL (WINAPI *CuWaitFn)(volatile VOID *, PVOID, SIZE_T, DWORD);
-typedef VOID (WINAPI *CuWakeFn)(PVOID);
+typedef BOOL (WINAPI *CuWaitFn)(volatile void *, PVOID, SIZE_T, DWORD);
+typedef void (WINAPI *CuWakeFn)(PVOID);
 static CuWaitFn cu_wait_fn;   /* (KernelBase's WaitOnAddress / WakeByAddressAll: looked up, so that no import library is needed) */
 static CuWakeFn cu_wake_fn;
 static DWORD cu_wake_ms = 1;
