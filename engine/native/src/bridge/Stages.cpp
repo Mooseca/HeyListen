@@ -21,7 +21,26 @@
 
 namespace hl::bridge {
 
+std::atomic<int> g_detached{0};
+static Stages* g_stages_for_join = nullptr;
+
 namespace {
+// HL_SCHED_DETACH=1 (SCHED1, off by default): the frame's last stage (the 9-fence graph, run by the module job 0x83b001c0) is not
+// waited for by the thread that starts its worker: the worker runs on, and the wait, the registered count's decrement and the stage's
+// end are done by a JOIN, called (a) at the next registration of a stage (the actors' or the module system's), (b) at the begin of a
+// job whose function is in HL_SCHED_JOIN_FNS (hex, comma separated; module-group jobs on non-executor threads only: a join on an
+// executor can wait for its own core's worker). HL_SCHED_JOIN_MODULE=0 leaves the module registration out of (a).
+const bool detach_on = std::getenv("HL_SCHED_DETACH") && std::atoi(std::getenv("HL_SCHED_DETACH")) != 0;
+const bool join_at_module = !(std::getenv("HL_SCHED_JOIN_MODULE") && std::atoi(std::getenv("HL_SCHED_JOIN_MODULE")) == 0);
+const std::vector<GuestAddr>& join_fns() {
+    static const std::vector<GuestAddr> v = [] {
+        std::vector<GuestAddr> r;
+        if (const char* e = std::getenv("HL_SCHED_JOIN_FNS"))
+            for (const char* p = e; *p;) { char* q; const unsigned long x = std::strtoul(p, &q, 16); if (q == p) break; r.push_back(x); p = *q == ',' ? q + 1 : q; }
+        return r;
+    }();
+    return v;
+}
 
 // The guest's plain loads and stores are relaxed; its read-modify-writes (ldset, ldclr, ldadd, cas) one sequentially
 // consistent atomic operation each; its `dmb ish` a full fence.
@@ -285,6 +304,7 @@ void Stages::overlap_graph(GuestAddr s_at) {
 }
 
 void Stages::register_workers(GuestThread as, GuestAddr set, uint64_t send) {
+    if (g_detached.load(std::memory_order_relaxed)) join_detached(as, "registration");
     stats_.registrations.fetch_add(1, std::memory_order_relaxed);
     if (!overlap_spec().empty() || std::getenv("HL_PHASE_LOG") || std::getenv("HL_PHASE_WSET")) {
         if (const GuestAddr sch = ld(&at<guest::WorkerSet>(set)->scheduler)) overlap_graph(sch);
@@ -323,6 +343,7 @@ bool Stages::register_module_gate(GuestThread as, GuestAddr set, GuestAddr group
 }
 
 void Stages::register_module(GuestThread as, GuestAddr set, GuestAddr g_at) {
+    if (join_at_module && g_detached.load(std::memory_order_relaxed)) join_detached(as, "module registration");
     stats_.mod_registrations.fetch_add(1, std::memory_order_relaxed);
     guest::WorkerSet* w = at<guest::WorkerSet>(set);
     guest::Group* g = at<guest::Group>(g_at);
@@ -533,6 +554,7 @@ void Stages::last_stage(GuestThread as, GuestAddr manager) {
         return;
     }
     const uint32_t c = core(as);
+    if (detach_on) g_stages_for_join = this;
     // (0x83acfbd0) this core's registered worker not sent its message yet: the count, the mask and the array read once
     const int32_t n = (int32_t)ld(&w->count);
     const uint32_t mask = ld(&w->registered_mask);
@@ -552,6 +574,16 @@ void Stages::last_stage(GuestThread as, GuestAddr manager) {
         if (options_.check && !note_started(set, index)) violation("a worker started twice in one last stage", found);
         start(as, found);
         stats_.last_workers.fetch_add(1, std::memory_order_relaxed);
+        if (detach_on) {   // (SCHED1: the join does the wait, the decrement and the stage's end)
+            {
+                std::lock_guard lock(join_mu_);
+                pending_.push_back({found, set, manager});
+                detached_sched_ = ld(&w->scheduler);
+            }
+            g_detached.fetch_add(1, std::memory_order_seq_cst);
+            runtime_.job_mark(0, 0, 0, 8);
+            return;
+        }
         await_done(as, set, found, -1);
     } else {   // (0x83acfc20) else the own context, when the owner takes part and it is this core's and not started
         if (!(ld(&w->flags) & kOwnerTakesPart) || (ld(&w->own_context.flags) & kSentMessage) ||
@@ -574,6 +606,37 @@ void Stages::last_stage(GuestThread as, GuestAddr manager) {
     stats_.last_ends.fetch_add(1, std::memory_order_relaxed);
     if (options_.check) check_stage_end(set, true, 0);
     end_last_stage(manager);
+}
+
+// SCHED1: every detached worker's end waited for (the same wait, lane step and decrement as the last stage's own), the stage ended by
+// the one that brings the count to zero. One joiner at a time; the others wait on the mutex, so that nobody passes before the end.
+void Stages::join_detached(GuestThread as, const char* why) {
+    (void)why;
+    std::lock_guard lock(join_mu_);
+    if (pending_.empty()) return;
+    runtime_.job_mark(0, 0, 0, 6);
+    std::vector<Pending> v;
+    v.swap(pending_);
+    for (const Pending& p : v) {
+        await_done(as, p.set, p.worker, -1);
+        guest::WorkerSet* w = at<guest::WorkerSet>(p.set);
+        const uint32_t was = w->registered_count.fetch_sub(1, std::memory_order_seq_cst);
+        if (options_.check && (int32_t)was <= 0) stats_.below_zero.fetch_add(1, std::memory_order_relaxed);
+        if (was == 1) {
+            stats_.last_ends.fetch_add(1, std::memory_order_relaxed);
+            if (options_.check) check_stage_end(p.set, true, 0);
+            end_last_stage(p.manager);
+        }
+    }
+    g_detached.store(0, std::memory_order_seq_cst);
+    runtime_.job_mark(0, 0, 0, 7);
+}
+
+void detach_join_hook(GuestThread as, GuestAddr fn, GuestAddr scheduler) {
+    Stages* s = g_stages_for_join;
+    if (!s) return;
+    if (scheduler == s->detached_sched_) return;   // (the detached graph's own jobs)
+    for (GuestAddr f : join_fns()) if (f == fn) { s->join_detached(as, "job"); return; }
 }
 
 // (0x83acfd68) the low byte of the actor manager's state word set to 0.

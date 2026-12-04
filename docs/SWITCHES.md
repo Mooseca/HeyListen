@@ -10,7 +10,7 @@ python -I engine/scripts/list_switches.py
 
 and commit both files. A test (`engine/tests/test_switches_documented.py`) fails when a switch read in the source is missing here or the data file is out of date.
 
-1726 switches: 56 players may be told to use, 425 diagnostic, 1245 developer-only; 1498 have a real explanation and 228 are marked `undocumented`.
+1732 switches: 56 players may be told to use, 425 diagnostic, 1251 developer-only; 1502 have a real explanation and 230 are marked `undocumented`.
 
 ## How to set a switch
 
@@ -69,7 +69,7 @@ The entries below say what each one does, its values and default, and when it is
 | [Memory and textures](#memory-and-textures) | 249 | 10 | 0 | 239 |
 | [Audio](#audio) | 15 | 5 | 10 | 0 |
 | [Input and controllers](#input-and-controllers) | 14 | 1 | 13 | 0 |
-| [Native engine (`HL_*`)](#native-engine-hl_) | 184 | 1 | 53 | 130 |
+| [Native engine (`HL_*`)](#native-engine-hl_) | 190 | 1 | 53 | 136 |
 | [Host and OS (`HOS_*` and the system's variables)](#host-and-os-hos_-and-the-systems-variables) | 146 | 10 | 0 | 136 |
 | [Telemetry and crash reports](#telemetry-and-crash-reports) | 12 | 0 | 12 | 0 |
 | [Diagnostics and logging](#diagnostics-and-logging) | 323 | 0 | 323 | 0 |
@@ -9679,7 +9679,7 @@ HOS_INPUT_SCRIPT_ONLY=1 (test runs): the player's keyboard, mouse and pads are n
 
 ## Native engine (`HL_*`)
 
-184 switches of the native engine (`HL_*`).
+190 switches of the native engine (`HL_*`).
 
 ### Main loop
 
@@ -10147,7 +10147,7 @@ The fences' own chain is kept, so the stage's end still waits for every job. HL_
 
 **When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `native/src/bridge/Stages.cpp:224` and 2 more places.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `native/src/bridge/Stages.cpp:243` and 2 more places.
 
 #### `HL_PROFILE_BATCH_S` - diagnostic
 
@@ -11109,7 +11109,7 @@ HL_PHASE_OVERLAP=a>b,c>d (JOBS6, off by default): in the actors' stage graph the
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `native/src/bridge/Stages.cpp:207`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `native/src/bridge/Stages.cpp:226`.
 
 #### `HL_PHASE_WSET` - developer
 
@@ -11119,7 +11119,7 @@ HL_PHASE_OVERLAP=a>b,c>d (JOBS6, off by default): in the actors' stage graph the
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_wset.c:418` and 2 more places.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_wset.c:491` and 2 more places.
 
 #### `HL_PHASE_WSET_AT` - developer
 
@@ -11129,27 +11129,27 @@ From HL_PHASE_WSET_AT seconds on (default 80, in play), at the next frame graph 
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_wset.c:420`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_wset.c:493`.
 
 #### `HL_PHASE_WSET_FINE` - developer
 
-undocumented: host/hos_wset.c:422 (in `hos_wset_init()`) reads it as a text value: `if ((e = getenv("HL_PHASE_WSET_FINE"))) fine_on = atoi(e) != 0;`. No comment in the source says what it changes.
+undocumented: host/hos_wset.c:495 (in `hos_wset_init()`) reads it as a text value: `if ((e = getenv("HL_PHASE_WSET_FINE"))) fine_on = atoi(e) != 0;`. No comment in the source says what it changes.
 
 **Values:** text (`0` named). **Default:** unset.
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_wset.c:422`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_wset.c:495`.
 
 #### `HL_PHASE_WSET_FINE_S` - developer
 
-undocumented: host/hos_wset.c:424 (in `hos_wset_init()`) reads it as a text value: `if ((e = getenv("HL_PHASE_WSET_FINE_S")) && atof(e) > 0) fine_s = atof(e);`. No comment in the source says what it changes.
+undocumented: host/hos_wset.c:497 (in `hos_wset_init()`) reads it as a text value: `if ((e = getenv("HL_PHASE_WSET_FINE_S")) && atof(e) > 0) fine_s = atof(e);`. No comment in the source says what it changes.
 
 **Values:** text. **Default:** unset.
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_wset.c:424`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_wset.c:497`.
 
 #### `HL_PHASE_WSET_FRAMES` - developer
 
@@ -11159,17 +11159,37 @@ After HL_PHASE_WSET_FRAMES frames (default 4, a frame being 24 fences of the fra
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_wset.c:421`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_wset.c:494`.
 
-#### `HL_PHASE_WSET_MAXG` - developer
+#### `HL_PHASE_WSET_FRAMES2` - developer
 
-undocumented: host/hos_wset.c:423 (in `hos_wset_init()`) reads it as a text value: `if ((e = getenv("HL_PHASE_WSET_MAXG")) && atoi(e) > 1) max_groups = atoi(e);`. No comment in the source says what it changes.
+undocumented: host/hos_wset.c:503 (in `hos_wset_init()`) reads it as a text value: `if ((e = getenv("HL_PHASE_WSET_FRAMES2")) && atoi(e) > 0) want_frames2 = atoi(e);`. No comment in the source says what it changes.
 
 **Values:** text. **Default:** unset.
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_wset.c:423`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_wset.c:503`.
+
+#### `HL_PHASE_WSET_MAXFN` - developer
+
+undocumented: host/hos_wset.c:504 (in `hos_wset_init()`) reads it as a text value: `if ((e = getenv("HL_PHASE_WSET_MAXFN")) && atoi(e) > 0) max_fn = atoi(e);`. No comment in the source says what it changes.
+
+**Values:** text. **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_wset.c:504`.
+
+#### `HL_PHASE_WSET_MAXG` - developer
+
+undocumented: host/hos_wset.c:496 (in `hos_wset_init()`) reads it as a text value: `if ((e = getenv("HL_PHASE_WSET_MAXG")) && atoi(e) > 1) max_groups = atoi(e);`. No comment in the source says what it changes.
+
+**Values:** text. **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_wset.c:496`.
 
 #### `HL_PHASE_WSET_OUT` - developer
 
@@ -11179,7 +11199,17 @@ After HL_PHASE_WSET_FRAMES frames (default 4, a frame being 24 fences of the fra
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_wset.c:425`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_wset.c:506`.
+
+#### `HL_PHASE_WSET_TARGET` - developer
+
+(SCHED1: HL_PHASE_WSET_TARGET=hex,hex: stage 2 traces the pages these jobs write, whoever touches them; and the stream is kept in order) (jobs whose begin and end are markers: the targets and 0x83b001c0).
+
+**Values:** text. **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_wset.c:498`.
 
 #### `HL_PREFAULT` - developer
 
@@ -11360,6 +11390,36 @@ That memset is the cost; no fault is taken by a loader, and nothing is read by t
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
 **Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_regionkeep.c:55`.
+
+#### `HL_SCHED_DETACH` - developer
+
+HL_SCHED_DETACH=1 (SCHED1, off by default): the frame's last stage (the 9-fence graph, run by the module job 0x83b001c0) is not waited for by the thread that starts its worker: the worker runs on, and the wait, the registered count's decrement and the stage's end are done by a JOIN, called (a) at the next registration of a stage (the actors' or the module system's), (b) at the begin of a job whose function is in HL_SCHED_JOIN_FNS (hex, comma separated; module-group jobs on non-executor threads only: a join on an executor can wait for its own core's worker). HL_SCHED_JOIN_MODULE=0 leaves the module registration out of (a).
+
+**Values:** text (`0`, `1` named). **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `native/src/bridge/Stages.cpp:33`.
+
+#### `HL_SCHED_JOIN_FNS` - developer
+
+HL_SCHED_DETACH=1 (SCHED1, off by default): the frame's last stage (the 9-fence graph, run by the module job 0x83b001c0) is not waited for by the thread that starts its worker: the worker runs on, and the wait, the registered count's decrement and the stage's end are done by a JOIN, called (a) at the next registration of a stage (the actors' or the module system's), (b) at the begin of a job whose function is in HL_SCHED_JOIN_FNS (hex, comma separated; module-group jobs on non-executor threads only: a join on an executor can wait for its own core's worker). HL_SCHED_JOIN_MODULE=0 leaves the module registration out of (a).
+
+**Values:** text (`1`, `0` named). **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `native/src/bridge/Stages.cpp:38`.
+
+#### `HL_SCHED_JOIN_MODULE` - developer
+
+HL_SCHED_DETACH=1 (SCHED1, off by default): the frame's last stage (the 9-fence graph, run by the module job 0x83b001c0) is not waited for by the thread that starts its worker: the worker runs on, and the wait, the registered count's decrement and the stage's end are done by a JOIN, called (a) at the next registration of a stage (the actors' or the module system's), (b) at the begin of a job whose function is in HL_SCHED_JOIN_FNS (hex, comma separated; module-group jobs on non-executor threads only: a join on an executor can wait for its own core's worker). HL_SCHED_JOIN_MODULE=0 leaves the module registration out of (a).
+
+**Values:** text (`0`, `1` named). **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `native/src/bridge/Stages.cpp:34`.
 
 #### `HL_SHIPPED_STATES` - developer
 

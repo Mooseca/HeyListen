@@ -45,7 +45,8 @@ enum { G_OTHER = 100, G_NOJOB = 200, kFences = 24 };
 
 typedef struct { uint32_t page, fn; uint16_t group; uint8_t kind, pad; } Ev;
 typedef struct { uint32_t fn; uint16_t group; } Frm;
-typedef struct { uint64_t cell; uint32_t fn; uint16_t group; uint8_t kind, pad; } Fev;   /* (stage 2: a 16-byte cell of a traced page) */
+typedef struct { uint64_t cell; uint32_t fn; uint16_t group; uint8_t kind, tid; } Fev;   /* (stage 2: a 16-byte cell of a traced page; kinds 1 read, 2 write, 3 to 6 the markers below; tid: the thread's index in the .thr file) */
+enum { K_MBEGIN = 3, K_MEND = 4, K_MREG = 5, K_MFENCE = 6, K_MJOIN = 7, K_MDETACH = 8 };   /* (SCHED1: markers in the event stream: a marked job's begin / end (cell = its object), the frame graph's registration, a fence's end (cell = ordinal), a detached stage's join (begin 6 / end 7 job marks), a detach) */
 typedef struct { Frm stk[16]; int depth; uint32_t *pg; uint32_t np, cap; uint32_t pend[4]; int npend; } Tls;
 
 static uint8_t *st;                 /* (a byte a page of the window: S_*) */
@@ -57,6 +58,17 @@ static volatile LONG stage = 1;   /* 1: page sets, 2: the pages two groups share
 static int fine_on = 1;
 static uint64_t traced_pages, shared_all;
 static int max_groups = 5;
+static uint32_t target_fn[8], ntarget;   /* (SCHED1: HL_PHASE_WSET_TARGET=hex,hex: stage 2 traces the pages these jobs write, whoever touches them; and the stream is kept in order) */
+static uint32_t mark_fn[8], nmark;       /* (jobs whose begin and end are markers: the targets and 0x83b001c0) */
+static int want_frames2;
+static const int kDedupeBits = 22;
+static volatile uint64_t *dedupe;
+static volatile LONG64 n_dup;
+static volatile LONG mk_seq;   /* (markers so far: an access repeated across a marker is recorded again) */
+static int max_fn = 24;
+static struct { char name[64]; unsigned long tid; } thr[256];
+static volatile LONG nthr;
+static __thread int my_thr;   /* (index + 1) */
 static double fine_s = 25;
 static volatile LONG64 n_lost_step, n_steps;
 static volatile LONG64 nev, dropped, n_fault, n_arm_calls, n_rearm_pages, n_bg, n_kernel, n_fail;
@@ -108,6 +120,35 @@ static void close_pages_locked(uint32_t *pg, uint32_t n) {
     }
 }
 
+static uint8_t thread_idx(void) {
+    if (my_thr) return (uint8_t)(my_thr - 1);
+    const LONG i = InterlockedIncrement(&nthr) - 1;
+    if (i >= 255) { my_thr = 256; return 255; }
+    HosThread *t = hos_self();
+    thr[i].tid = GetCurrentThreadId();
+    if (t) snprintf(thr[i].name, sizeof thr[i].name, "%s", hos_thread_name(t));
+    else {
+        PWSTR d = NULL;
+        if (SUCCEEDED(GetThreadDescription(GetCurrentThread(), &d)) && d && d[0]) snprintf(thr[i].name, sizeof thr[i].name, "host:%ls", d);
+        else snprintf(thr[i].name, sizeof thr[i].name, "host:%lu", GetCurrentThreadId());
+        if (d) LocalFree(d);
+    }
+    for (char *p = thr[i].name; *p; p++) if (*p == ' ') *p = '_';
+    my_thr = (int)i + 1;
+    return (uint8_t)i;
+}
+static int is_target(uint32_t fn) { for (uint32_t i = 0; i < ntarget; i++) if (target_fn[i] == fn) return 1; return 0; }
+static int is_marked(uint32_t fn) { for (uint32_t i = 0; i < nmark; i++) if (mark_fn[i] == fn) return 1; return 0; }
+/* (a marker in the event stream; stage 2 only) */
+static void mark_ev(uint8_t kind, uint64_t cell, uint32_t fn, uint16_t group) {
+    if (stage != 2 || !fevs) return;
+    const LONG64 i = InterlockedIncrement64(&nfev) - 1;
+    if ((uint64_t)i >= kFevCap) { InterlockedIncrement64(&fdropped); return; }
+    InterlockedIncrement(&mk_seq);
+    Fev *e = &fevs[i];
+    e->cell = cell; e->kind = kind; e->fn = fn; e->group = group; e->tid = thread_idx();
+}
+
 static void record(uint32_t page, uint8_t kind) {
     const LONG64 i = InterlockedIncrement64(&nev) - 1;
     if ((uint64_t)i >= kEvCap) { InterlockedIncrement64(&dropped); return; }
@@ -135,11 +176,22 @@ static LONG CALLBACK wset_handler(EXCEPTION_POINTERS *info) {
     const int write = rec->ExceptionInformation[0] == 1;
     if (stage == 2 && st[page] == S_TRACE) {
         const uint64_t a = (uint64_t)(p - A64_MEM);
-        const LONG64 i = InterlockedIncrement64(&nfev) - 1;
-        if ((uint64_t)i < kFevCap) {
+        int dup = 0;
+        if (dedupe) {   /* (SCHED1: an access identical to the cell's last recorded one (kind, job function, group, thread) says nothing new: the order of the others is kept) */
+            const int k = (tl.depth > 0 ? (tl.depth > 16 ? 16 : tl.depth) - 1 : -1);
+            const uint64_t fn = k >= 0 ? tl.stk[k].fn : 0, gr = k >= 0 ? tl.stk[k].group : G_NOJOB;
+            uint64_t h = (a >> 4) * 0x9E3779B97F4A7C15ull ^ (fn << 3) * 0xC2B2AE3D27D4EB4Full ^ (gr << 17) ^ ((uint64_t)thread_idx() << 40) ^ (write ? 0x5555555555555555ull : 0) ^ ((uint64_t)mk_seq << 48);
+            h = (h ^ (h >> 29)) * 0xBF58476D1CE4E5B9ull; h |= 1;
+            volatile uint64_t *slot = &dedupe[((a >> 4) * 0x9E3779B97F4A7C15ull) >> (64 - kDedupeBits)];
+            if (*slot == h) dup = 1; else *slot = h;
+        }
+        const LONG64 i = dup ? -1 : InterlockedIncrement64(&nfev) - 1;
+        if (dup) { InterlockedIncrement64(&n_dup); }
+        else if ((uint64_t)i < kFevCap) {
             Fev *e = &fevs[i];
             e->cell = a >> 4;
             e->kind = write ? K_WRITE : K_READ;
+            e->tid = thread_idx();
             if (tl.depth > 0) { const int k = (tl.depth > 16 ? 16 : tl.depth) - 1; e->group = tl.stk[k].group; e->fn = tl.stk[k].fn; }
             else { e->group = G_NOJOB; e->fn = 0; }
         } else InterlockedIncrement64(&fdropped);
@@ -255,16 +307,22 @@ static void to_stage2_locked(void) {
     if (!cbits) { finish_locked(); return; }
     for (uint64_t i = 0; i < n;) {
         uint64_t j = i;
-        uint32_t mask = 0;
-        int w = 0;
+        uint32_t mask = 0, fns[64];
+        int w = 0, tw = 0, nf = 0;
         while (j < n && evs[j].page == evs[i].page) {
             const uint32_t g = evs[j].group;
             const uint32_t bit = g <= kFences ? g : g == G_OTHER ? kFences + 1 : 31;
             if (bit != 31) { mask |= 1u << bit; if (evs[j].kind == K_WRITE) w = 1; }
+            if (ntarget && evs[j].kind == K_WRITE && is_target(evs[j].fn)) tw = 1;
+            if (nf < 64) { int k = 0; for (; k < nf; k++) if (fns[k] == evs[j].fn) break; if (k == nf) fns[nf++] = evs[j].fn; } else nf = 64;
             j++;
         }
         const int pc = __builtin_popcount(mask);
-        if (w && pc >= 2 && pc <= max_groups) { cbits[evs[i].page >> 3] |= (uint8_t)(1u << (evs[i].page & 7)); traced_pages++; }
+        if (ntarget) {   /* (SCHED1: the pages a target job writes, but the infrastructure's: touched by more than max_fn job functions) */
+            if (tw && nf <= max_fn) { cbits[evs[i].page >> 3] |= (uint8_t)(1u << (evs[i].page & 7)); traced_pages++; }
+            else if (tw) shared_all++;
+        }
+        else if (w && pc >= 2 && pc <= max_groups) { cbits[evs[i].page >> 3] |= (uint8_t)(1u << (evs[i].page & 7)); traced_pages++; }
         else if (w && pc > max_groups) shared_all++;
         i = j;
     }
@@ -322,21 +380,32 @@ static void finish_locked(void) {
     }
     if (fevs && nfev) {
         const uint64_t m = (uint64_t)nfev < kFevCap ? (uint64_t)nfev : kFevCap;
+        if (ntarget) {   /* (SCHED1: the stream in the order it was recorded, raw, and the thread names) */
+            char p2[600];
+            snprintf(p2, sizeof p2, "%s.bin", out_path);
+            FILE *fb = fopen(p2, "wb");
+            if (fb) { fwrite(fevs, sizeof(Fev), (size_t)m, fb); fclose(fb); }
+            snprintf(p2, sizeof p2, "%s.thr", out_path);
+            fb = fopen(p2, "w");
+            if (fb) { const LONG nt = nthr < 255 ? nthr : 255; for (LONG q = 0; q < nt; q++) fprintf(fb, "%ld %lu %s\n", (long)q, thr[q].tid, thr[q].name); fclose(fb); }
+        }
         qsort(fevs, (size_t)m, sizeof(Fev), fev_cmp);
         fprintf(f, "#F fine events %llu dropped %lld traced pages %llu, not traced (over %d groups) %llu, steps %lld, lost steps %lld\n", (unsigned long long)m, (long long)fdropped, (unsigned long long)traced_pages, max_groups, (unsigned long long)shared_all, (long long)n_steps, (long long)n_lost_step);
         for (uint64_t i = 0; i < m; i++) {
             if (i && !fev_cmp(&fevs[i], &fevs[i - 1])) continue;
+            if (fevs[i].kind > K_WRITE) continue;
             fprintf(f, "F %u %llx %u %x\n", fevs[i].group, (unsigned long long)fevs[i].cell, fevs[i].kind, fevs[i].fn);
         }
     }
     fclose(f);
-    hos_log("wset: %llu events, %llu distinct lines, %lld faults, written to %s", (unsigned long long)n, (unsigned long long)lines, (long long)n_fault, out_path);
+    hos_log("wset: %llu events, %llu distinct lines, %lld faults, written to %s (repeats not recorded: %lld)", (unsigned long long)n, (unsigned long long)lines, (long long)n_fault, out_path, (long long)n_dup);
 }
 
 /* the dispatcher's job marks: kind 1 begin, 0 end, 4 the 24-fence frame graph registered (obj 0, fn 0, scheduler) */
 void hos_wset_job(uint64_t obj, uint64_t fn, uint64_t sched, int kind) {
     if (kind == 5) { if (fn < kFences) fence_obj[fn] = obj; return; }
     if (kind == 4) {
+        mark_ev(K_MREG, 0, 0, 0);
         frame_sched = sched;
         if (!sched_known) InterlockedExchange(&sched_known, 1);
         if (!active && !finished && (double)(hos_now_ns() - t_init) / 1e9 >= at_s) {
@@ -351,6 +420,7 @@ void hos_wset_job(uint64_t obj, uint64_t fn, uint64_t sched, int kind) {
         return;
     }
     if (!active) return;
+    if (kind >= 6) { mark_ev(kind == 8 ? K_MDETACH : K_MJOIN, kind == 7, (uint32_t)fn, (uint16_t)(kind == 7)); return; }   /* (SCHED1: Stages.cpp: 6 a join begins, 7 it ends, 8 a stage was detached) */
     if (kind == 1) {
         if (tl.np) {   /* (the enclosing job's pages: closed, it opens them again as it needs them) */
             AcquireSRWLockExclusive(&lk);
@@ -362,6 +432,7 @@ void hos_wset_job(uint64_t obj, uint64_t fn, uint64_t sched, int kind) {
             tl.stk[tl.depth].fn = (uint32_t)fn;
             tl.stk[tl.depth].group = (sched == frame_sched) ? (uint16_t)cur_phase : G_OTHER;
         }
+        if (nmark && is_marked((uint32_t)fn)) mark_ev(K_MBEGIN, obj, (uint32_t)fn, tl.stk[tl.depth < 16 ? tl.depth : 15].group);
         tl.depth++;
         return;
     }
@@ -374,6 +445,7 @@ void hos_wset_job(uint64_t obj, uint64_t fn, uint64_t sched, int kind) {
             tl.np = 0;
         }
         tl.depth--;
+        if (nmark && is_marked((uint32_t)fn)) mark_ev(K_MEND, obj, (uint32_t)fn, 0);
         if ((uint32_t)fn == kFence && sched == frame_sched) {
             int ord = -1;
             for (int k = 0; k < kFences; k++) if (fence_obj[k] == obj) { ord = k; break; }
@@ -384,12 +456,13 @@ void hos_wset_job(uint64_t obj, uint64_t fn, uint64_t sched, int kind) {
                 if (wrapped) fence_ends++;   /* (a new execution of the graph) */
                 last_ord = ord;
                 cur_phase = ord + 1;
+                mark_ev(K_MFENCE, (uint64_t)ord, 0, (uint16_t)(ord + 1));
                 if (stage == 1) {
                     close_pages_locked(bg, bg_n);
                     bg_n = 0;
                     if (wrapped) scan_locked();   /* (an execution's end: the pages committed meanwhile) */
                     if (fence_ends >= want_frames) { if (fine_on) to_stage2_locked(); else finish_locked(); }
-                } else if (fence_ends >= want_frames) finish_locked();
+                } else if (fence_ends >= want_frames2) finish_locked();
             }
             ReleaseSRWLockExclusive(&lk);
         }
@@ -422,12 +495,21 @@ void hos_wset_init(void) {
     if ((e = getenv("HL_PHASE_WSET_FINE"))) fine_on = atoi(e) != 0;
     if ((e = getenv("HL_PHASE_WSET_MAXG")) && atoi(e) > 1) max_groups = atoi(e);
     if ((e = getenv("HL_PHASE_WSET_FINE_S")) && atof(e) > 0) fine_s = atof(e);
+    if ((e = getenv("HL_PHASE_WSET_TARGET"))) {
+        for (const char *p = e; *p && ntarget < 8;) { char *q; const unsigned long v = strtoul(p, &q, 16); if (q == p) break; target_fn[ntarget++] = (uint32_t)v; p = *q == ',' ? q + 1 : q; }
+        for (uint32_t i = 0; i < ntarget; i++) mark_fn[nmark++] = target_fn[i];
+        if (ntarget) mark_fn[nmark++] = 0x83b001c0u;
+    }
+    if ((e = getenv("HL_PHASE_WSET_FRAMES2")) && atoi(e) > 0) want_frames2 = atoi(e);
+    if ((e = getenv("HL_PHASE_WSET_MAXFN")) && atoi(e) > 0) max_fn = atoi(e);
+    if (!want_frames2) want_frames2 = want_frames;
     out_path = getenv("HL_PHASE_WSET_OUT");
     if (!out_path || !*out_path) out_path = "wset.txt";
     st = (uint8_t *)VirtualAlloc(NULL, (SIZE_T)NPAGES, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
     evs = (Ev *)VirtualAlloc(NULL, (SIZE_T)(kEvCap * sizeof(Ev)), MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
     fevs = (Fev *)VirtualAlloc(NULL, (SIZE_T)(kFevCap * sizeof(Fev)), MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
     if (!st || !evs || !fevs) { hos_log("wset: no memory for its tables: off"); return; }
+    if (ntarget) dedupe = (volatile uint64_t *)VirtualAlloc(NULL, (SIZE_T)8 << kDedupeBits, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
     t_init = hos_now_ns();
     hos_wset_on = 1;
     hos_log("wset on (HL_PHASE_WSET): armed at the first frame graph after %.0f s, %d frames, written to %s", at_s, want_frames, out_path);
