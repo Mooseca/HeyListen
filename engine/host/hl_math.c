@@ -69,7 +69,7 @@
      HL_MATH_PROBE_SOLVER=1 count what the contact solver's solveJacobians 0x8177b2a0 is given and which of its loops run
                       (a measurement)
      HL_MATH_TIME=1   every unit's gate up and each call timed whole, native or translated (a measurement: timed())
-     HL_MATH_OCC=1    the occlusion rasterizer 0x808226e0 native (unit "occ", off by default; =0 off; checked under HL_MATH_CHECK=1)
+     HL_MATH_OCC=1    the occlusion rasterizer 0x808226e0 native (unit "occ", native by default; =0 off; checked under HL_MATH_CHECK=1)
    The counters also say which FPCR values the calls came with (the open question of physics-loops.md 4.1). */
 #include "hl_host.h"
 #include "hl/c/hl_math.h"
@@ -266,9 +266,11 @@ static Unit units[UNITS] = {
     [SINF] = {.name = "sinf", .guest = 0x85751760ULL, .validated = 1, .gate = &hl_gate_on_85751760},
     /* (the skinning matrix kernel, under the skinning step 0x81db9a40: skin_gate through its gate; physics-loops.md 39) */
     [SKIN] = {.name = "skin", .guest = 0x81cdff40ULL, .validated = 1, .gate = &hl_gate_on_81cdff40},
-    /* (the software occlusion rasterizer's cell loop and Hi-Z pyramid, from a hook inside the translation of 0x808226e0: oc_hook; off by
-       default until the check has run clean over the four scenes and the native path is cheaper: HL_MATH_UNITS=occ or HL_MATH_OCC=1) */
-    [OCC] = {.name = "occ", .guest = 0x808226e0ULL, .validated = 0},
+    /* (the software occlusion rasterizer's cell loop and Hi-Z pyramid, from a hook inside the translation of 0x808226e0: oc_hook;
+       validated on the PC 3050 (2026-12-04, build o3053): the replay check compared 14,179 calls on Market, Field, Kakariko and Kokiri with no
+       mismatch (and 12,590 more in the build before), 20 runs of 100 s native without a crash; about 380-420k ticks a call native against
+       1.77-1.90M translated; HL_MATH_OCC=0 or HL_MATH_UNITS without occ turns it off) */
+    [OCC] = {.name = "occ", .guest = 0x808226e0ULL, .validated = 1},
 };
 
 /* ---- switches ---- */
@@ -404,7 +406,7 @@ __attribute__((constructor)) static void hl_math_switches(void) {
         if (u->gate) *u->gate = u->native_on || u->check_on || time_on;
     }
     {
-        const char *oc = getenv("HL_MATH_OCC");   /* (1: the occlusion rasterizer native (checked under HL_MATH_CHECK=1); 0: off; unset: HL_MATH_UNITS) */
+        const char *oc = getenv("HL_MATH_OCC");   /* (1: the occlusion rasterizer native (checked under HL_MATH_CHECK=1); 0: off; unset: native, or as HL_MATH_UNITS says) */
         if (oc && oc[0]) {
             Unit *u = &units[OCC];
             const int on = atoi(oc) == 1;
@@ -2321,7 +2323,7 @@ static void dl_arrive(Ctx *c) {   /* the hit of 0x81787ee4 */
    replays: the hook runs the kernel on copies of the tiles and the pyramid and keeps the outputs, lets the translation run, and
    the hit of the epilogue (id +1) compares the real tiles, the pyramid, self +0x690 .. +0x6db, x8, the callee-saved registers
    and sp with the plan's (FPSR only counted). HL_MATH_TIME=1 times the whole region, hook to epilogue, by thread name:
-   the native path, or the translation (the unit off, or declined). Off by default (HL_MATH_UNITS=occ or HL_MATH_OCC=1). */
+   the native path, or the translation (the unit off, or declined). Native by default (HL_MATH_OCC=0 turns it off). */
 enum { OC_HITS, OC_ANSWERED, OC_FPCR, OC_STATE, OC_LAYOUT, OC_VALUE, OC_COMPARED, OC_MISMATCH, OC_UNRESOLVED, OC_FPSR, OC_COUNT };
 static const char *const oc_name[OC_COUNT] = {"hits", "answered", "fpcr", "state", "layout", "value", "compared", "mismatches",
                                               "unresolved", "fpsr-differs"};

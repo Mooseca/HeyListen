@@ -9977,7 +9977,7 @@ HL_DRV_PROBE=<file> (JOBS12, a measurement): the loop heads of the physics drive
 
 **When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_math.c:4626`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_math.c:4644`.
 
 #### `HL_DRV_PROBE_FROM_S` - diagnostic
 
@@ -9987,7 +9987,7 @@ HL_DRV_PROBE_FROM_S=<s>: record from that many seconds after the first hit of a 
 
 **When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_math.c:4630`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_math.c:4648`.
 
 #### `HL_DRV_PROBE_LEN_S` - diagnostic
 
@@ -9997,7 +9997,7 @@ HL_DRV_PROBE_FROM_S=<s>: record from that many seconds after the first hit of a 
 
 **When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_math.c:4632`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_math.c:4650`.
 
 #### `HL_EXPO_LOG` - diagnostic
 
@@ -10061,43 +10061,43 @@ It ran every stage on the pool in the castle scene, but one run of four stalled:
 
 #### `HL_MATH_CHECK` - diagnostic
 
-(1: The occlusion rasterizer native (checked under HL_MATH_CHECK=1); 0: off; unset: HL_MATH_UNITS).
+(1: The occlusion rasterizer native (checked under HL_MATH_CHECK=1); 0: off; unset: native, or as HL_MATH_UNITS says).
 
 **Values:** text (`1` named). **Default:** unset.
 
 **When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_math.c:366`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_math.c:368`.
 
 #### `HL_MATH_LOG` - diagnostic
 
-The game gets the translated results only. Counts and the first mismatches, with their inputs and both outputs, go to the log HL_MATH_LOG=1 the counters every 10 s (always with the check) HL_MATH_PROBE_CLOTH=1 count what Havok Cloth's collide and solve 0x81b5a3c0 is called with (a measurement) HL_MATH_PROBE_SOLVER=1 count what the contact solver's solveJacobians 0x8177b2a0 is given and which of its loops run (a measurement) HL_MATH_TIME=1 every unit's gate up and each call timed whole, native or translated (a measurement: timed()) HL_MATH_OCC=1 the occlusion rasterizer 0x808226e0 native (unit "occ", off by default; =0 off; checked under HL_MATH_CHECK=1) The counters also say which FPCR values the calls came with (the open question of physics-loops.md 4.1).
+The game gets the translated results only. Counts and the first mismatches, with their inputs and both outputs, go to the log HL_MATH_LOG=1 the counters every 10 s (always with the check) HL_MATH_PROBE_CLOTH=1 count what Havok Cloth's collide and solve 0x81b5a3c0 is called with (a measurement) HL_MATH_PROBE_SOLVER=1 count what the contact solver's solveJacobians 0x8177b2a0 is given and which of its loops run (a measurement) HL_MATH_TIME=1 every unit's gate up and each call timed whole, native or translated (a measurement: timed()) HL_MATH_OCC=1 the occlusion rasterizer 0x808226e0 native (unit "occ", native by default; =0 off; checked under HL_MATH_CHECK=1) The counters also say which FPCR values the calls came with (the open question of physics-loops.md 4.1).
 
 **Values:** on or off (0, false, off, no and empty are off); the description names `1`, `0`. **Default:** off (unset).
 
 **When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_math.c:369`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_math.c:371`.
 
 #### `HL_MATH_PROBE_CLOTH` - diagnostic
 
-The game gets the translated results only. Counts and the first mismatches, with their inputs and both outputs, go to the log HL_MATH_LOG=1 the counters every 10 s (always with the check) HL_MATH_PROBE_CLOTH=1 count what Havok Cloth's collide and solve 0x81b5a3c0 is called with (a measurement) HL_MATH_PROBE_SOLVER=1 count what the contact solver's solveJacobians 0x8177b2a0 is given and which of its loops run (a measurement) HL_MATH_TIME=1 every unit's gate up and each call timed whole, native or translated (a measurement: timed()) HL_MATH_OCC=1 the occlusion rasterizer 0x808226e0 native (unit "occ", off by default; =0 off; checked under HL_MATH_CHECK=1) The counters also say which FPCR values the calls came with (the open question of physics-loops.md 4.1).
+The game gets the translated results only. Counts and the first mismatches, with their inputs and both outputs, go to the log HL_MATH_LOG=1 the counters every 10 s (always with the check) HL_MATH_PROBE_CLOTH=1 count what Havok Cloth's collide and solve 0x81b5a3c0 is called with (a measurement) HL_MATH_PROBE_SOLVER=1 count what the contact solver's solveJacobians 0x8177b2a0 is given and which of its loops run (a measurement) HL_MATH_TIME=1 every unit's gate up and each call timed whole, native or translated (a measurement: timed()) HL_MATH_OCC=1 the occlusion rasterizer 0x808226e0 native (unit "occ", native by default; =0 off; checked under HL_MATH_CHECK=1) The counters also say which FPCR values the calls came with (the open question of physics-loops.md 4.1).
 
 **Values:** text (`1`, `0` named). **Default:** unset.
 
 **When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_math.c:372`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_math.c:374`.
 
 #### `HL_MATH_PROBE_SOLVER` - diagnostic
 
-The game gets the translated results only. Counts and the first mismatches, with their inputs and both outputs, go to the log HL_MATH_LOG=1 the counters every 10 s (always with the check) HL_MATH_PROBE_CLOTH=1 count what Havok Cloth's collide and solve 0x81b5a3c0 is called with (a measurement) HL_MATH_PROBE_SOLVER=1 count what the contact solver's solveJacobians 0x8177b2a0 is given and which of its loops run (a measurement) HL_MATH_TIME=1 every unit's gate up and each call timed whole, native or translated (a measurement: timed()) HL_MATH_OCC=1 the occlusion rasterizer 0x808226e0 native (unit "occ", off by default; =0 off; checked under HL_MATH_CHECK=1) The counters also say which FPCR values the calls came with (the open question of physics-loops.md 4.1).
+The game gets the translated results only. Counts and the first mismatches, with their inputs and both outputs, go to the log HL_MATH_LOG=1 the counters every 10 s (always with the check) HL_MATH_PROBE_CLOTH=1 count what Havok Cloth's collide and solve 0x81b5a3c0 is called with (a measurement) HL_MATH_PROBE_SOLVER=1 count what the contact solver's solveJacobians 0x8177b2a0 is given and which of its loops run (a measurement) HL_MATH_TIME=1 every unit's gate up and each call timed whole, native or translated (a measurement: timed()) HL_MATH_OCC=1 the occlusion rasterizer 0x808226e0 native (unit "occ", native by default; =0 off; checked under HL_MATH_CHECK=1) The counters also say which FPCR values the calls came with (the open question of physics-loops.md 4.1).
 
 **Values:** text (`1`, `0` named). **Default:** unset.
 
 **When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_math.c:375`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_math.c:377`.
 
 #### `HL_MATH_SWEPT_DUMP` - diagnostic
 
@@ -10779,7 +10779,7 @@ Native under HL_MATH=1: zero mismatches over full runs in the three scenes the b
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_math.c:366`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_math.c:368`.
 
 #### `HL_MATH_BODY_SCALAR` - developer
 
@@ -10789,7 +10789,7 @@ HL_MATH_DEACT=1: sil answers the deactivation check 0x81830268 natively (exact, 
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_math.c:382`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_math.c:384`.
 
 #### `HL_MATH_COLLIDE1_PLAIN` - developer
 
@@ -10799,7 +10799,7 @@ HL_MATH_DEACT=1: sil answers the deactivation check 0x81830268 natively (exact, 
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_math.c:392`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_math.c:394`.
 
 #### `HL_MATH_DEACT` - developer
 
@@ -10809,17 +10809,17 @@ HL_MATH_DEACT=1: sil answers the deactivation check 0x81830268 natively (exact, 
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_math.c:386`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_math.c:388`.
 
 #### `HL_MATH_OCC` - developer
 
-(The software occlusion rasterizer's cell loop and Hi-Z pyramid, from a hook inside the translation of 0x808226e0: oc_hook; off by default until the check has run clean over the four scenes and the native path is cheaper: HL_MATH_UNITS=occ or HL_MATH_OCC=1).
+(The software occlusion rasterizer's cell loop and Hi-Z pyramid, from a hook inside the translation of 0x808226e0: oc_hook; validated on the PC 3050 (2026-12-04, build o3053): the replay check compared 14,179 calls on Market, Field, Kakariko and Kokiri with no mismatch (and 12,000 more in the earlier builds' checks), 20 runs of 100 s native without a crash; about 380-420k ticks a call native against 1.77-1.90M translated; HL_MATH_OCC=0 or HL_MATH_UNITS without occ turns it off).
 
-**Values:** text (`1` named). **Default:** unset.
+**Values:** text (`0` named). **Default:** unset.
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_math.c:407`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_math.c:409`.
 
 #### `HL_MATH_SHAPE_BOXES` - developer
 
@@ -10829,7 +10829,7 @@ HL_MATH_DEACT=1: sil answers the deactivation check 0x81830268 natively (exact, 
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_math.c:384`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_math.c:386`.
 
 #### `HL_MATH_SINF` - developer
 
@@ -10839,7 +10839,7 @@ HL_MATH_DEACT=1: sil answers the deactivation check 0x81830268 natively (exact, 
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_math.c:388`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_math.c:390`.
 
 #### `HL_MATH_SKIN` - developer
 
@@ -10849,7 +10849,7 @@ HL_MATH_DEACT=1: sil answers the deactivation check 0x81830268 natively (exact, 
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_math.c:390`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_math.c:392`.
 
 #### `HL_MATH_SWEPT_CAST` - developer
 
@@ -10859,7 +10859,7 @@ HL_MATH_DEACT=1: sil answers the deactivation check 0x81830268 natively (exact, 
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_math.c:394`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_math.c:396`.
 
 #### `HL_MATH_TIME` - developer
 
@@ -10869,17 +10869,17 @@ HL_MATH_DEACT=1: sil answers the deactivation check 0x81830268 natively (exact, 
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_math.c:380`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_math.c:382`.
 
 #### `HL_MATH_UNITS` - developer
 
-undocumented: host/hl_math.c:370 reads it as a text value: `chosen = getenv("HL_MATH_UNITS");`. No comment in the source says what it changes.
+undocumented: host/hl_math.c:372 reads it as a text value: `chosen = getenv("HL_MATH_UNITS");`. No comment in the source says what it changes.
 
 **Values:** text. **Default:** unset.
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_math.c:370`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_math.c:372`.
 
 #### `HL_MEM_ACCOUNT` - developer
 

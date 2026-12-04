@@ -1764,7 +1764,7 @@
    "files": [
     {
      "path": "host/hl_math.c",
-     "line": 4626
+     "line": 4644
     }
    ],
    "default": "unset",
@@ -1785,7 +1785,7 @@
    "files": [
     {
      "path": "host/hl_math.c",
-     "line": 4630
+     "line": 4648
     }
    ],
    "default": "unset",
@@ -1806,7 +1806,7 @@
    "files": [
     {
      "path": "host/hl_math.c",
-     "line": 4632
+     "line": 4650
     }
    ],
    "default": "unset",
@@ -2582,7 +2582,7 @@
    "files": [
     {
      "path": "host/hl_math.c",
-     "line": 366
+     "line": 368
     }
    ],
    "default": "unset",
@@ -2603,7 +2603,7 @@
    "files": [
     {
      "path": "host/hl_math.c",
-     "line": 382
+     "line": 384
     }
    ],
    "default": "unset",
@@ -2624,13 +2624,13 @@
    "files": [
     {
      "path": "host/hl_math.c",
-     "line": 366
+     "line": 368
     }
    ],
    "default": "unset",
    "values": "text (`1` named)",
-   "explanation": "(1: The occlusion rasterizer native (checked under HL_MATH_CHECK=1); 0: off; unset: HL_MATH_UNITS).",
-   "comment": "(1: The occlusion rasterizer native (checked under HL_MATH_CHECK=1); 0: off; unset: HL_MATH_UNITS).",
+   "explanation": "(1: The occlusion rasterizer native (checked under HL_MATH_CHECK=1); 0: off; unset: native, or as HL_MATH_UNITS says).",
+   "comment": "(1: The occlusion rasterizer native (checked under HL_MATH_CHECK=1); 0: off; unset: native, or as HL_MATH_UNITS says).",
    "documented_in": null,
    "source": "comment at host/hl_math.c",
    "documented": true,
@@ -2645,7 +2645,7 @@
    "files": [
     {
      "path": "host/hl_math.c",
-     "line": 392
+     "line": 394
     }
    ],
    "default": "unset",
@@ -2666,7 +2666,7 @@
    "files": [
     {
      "path": "host/hl_math.c",
-     "line": 386
+     "line": 388
     }
    ],
    "default": "unset",
@@ -2687,13 +2687,13 @@
    "files": [
     {
      "path": "host/hl_math.c",
-     "line": 369
+     "line": 371
     }
    ],
    "default": "off (unset)",
    "values": "on or off (0, false, off, no and empty are off); the description names `1`, `0`",
-   "explanation": "The game gets the translated results only. Counts and the first mismatches, with their inputs and both outputs, go to the log HL_MATH_LOG=1 the counters every 10 s (always with the check) HL_MATH_PROBE_CLOTH=1 count what Havok Cloth's collide and solve 0x81b5a3c0 is called with (a measurement) HL_MATH_PROBE_SOLVER=1 count what the contact solver's solveJacobians 0x8177b2a0 is given and which of its loops run (a measurement) HL_MATH_TIME=1 every unit's gate up and each call timed whole, native or translated (a measurement: timed()) HL_MATH_OCC=1 the occlusion rasterizer 0x808226e0 native (unit \"occ\", off by default; =0 off; checked under HL_MATH_CHECK=1) The counters also say which FPCR values the calls came with (the open question of physics-loops.md 4.1).",
-   "comment": "The game gets the translated results only. Counts and the first mismatches, with their inputs and both outputs, go to the log HL_MATH_LOG=1 the counters every 10 s (always with the check) HL_MATH_PROBE_CLOTH=1 count what Havok Cloth's collide and solve 0x81b5a3c0 is called with (a measurement) HL_MATH_PROBE_SOLVER=1 count what the contact solver's solveJacobians 0x8177b2a0 is given and which of its loops run (a measurement) HL_MATH_TIME=1 every unit's gate up and each call timed whole, native or translated (a measurement: timed()) HL_MATH_OCC=1 the occlusion rasterizer 0x808226e0 native (unit \"occ\", off by default; =0 off; checked under HL_MATH_CHECK=1) The counters also say which FPCR values the calls came with (the open question of physics-loops.md 4.1).",
+   "explanation": "The game gets the translated results only. Counts and the first mismatches, with their inputs and both outputs, go to the log HL_MATH_LOG=1 the counters every 10 s (always with the check) HL_MATH_PROBE_CLOTH=1 count what Havok Cloth's collide and solve 0x81b5a3c0 is called with (a measurement) HL_MATH_PROBE_SOLVER=1 count what the contact solver's solveJacobians 0x8177b2a0 is given and which of its loops run (a measurement) HL_MATH_TIME=1 every unit's gate up and each call timed whole, native or translated (a measurement: timed()) HL_MATH_OCC=1 the occlusion rasterizer 0x808226e0 native (unit \"occ\", native by default; =0 off; checked under HL_MATH_CHECK=1) The counters also say which FPCR values the calls came with (the open question of physics-loops.md 4.1).",
+   "comment": "The game gets the translated results only. Counts and the first mismatches, with their inputs and both outputs, go to the log HL_MATH_LOG=1 the counters every 10 s (always with the check) HL_MATH_PROBE_CLOTH=1 count what Havok Cloth's collide and solve 0x81b5a3c0 is called with (a measurement) HL_MATH_PROBE_SOLVER=1 count what the contact solver's solveJacobians 0x8177b2a0 is given and which of its loops run (a measurement) HL_MATH_TIME=1 every unit's gate up and each call timed whole, native or translated (a measurement: timed()) HL_MATH_OCC=1 the occlusion rasterizer 0x808226e0 native (unit \"occ\", native by default; =0 off; checked under HL_MATH_CHECK=1) The counters also say which FPCR values the calls came with (the open question of physics-loops.md 4.1).",
    "documented_in": null,
    "source": "comment at host/hl_math.c",
    "documented": true,
@@ -2708,13 +2708,13 @@
    "files": [
     {
      "path": "host/hl_math.c",
-     "line": 407
+     "line": 409
     }
    ],
    "default": "unset",
-   "values": "text (`1` named)",
-   "explanation": "(The software occlusion rasterizer's cell loop and Hi-Z pyramid, from a hook inside the translation of 0x808226e0: oc_hook; off by default until the check has run clean over the four scenes and the native path is cheaper: HL_MATH_UNITS=occ or HL_MATH_OCC=1).",
-   "comment": "(The software occlusion rasterizer's cell loop and Hi-Z pyramid, from a hook inside the translation of 0x808226e0: oc_hook; off by default until the check has run clean over the four scenes and the native path is cheaper: HL_MATH_UNITS=occ or HL_MATH_OCC=1).",
+   "values": "text (`0` named)",
+   "explanation": "(The software occlusion rasterizer's cell loop and Hi-Z pyramid, from a hook inside the translation of 0x808226e0: oc_hook; validated on the PC 3050 (2026-12-04, build o3053): the replay check compared 14,179 calls on Market, Field, Kakariko and Kokiri with no mismatch (and 12,000 more in the earlier builds' checks), 20 runs of 100 s native without a crash; about 380-420k ticks a call native against 1.77-1.90M translated; HL_MATH_OCC=0 or HL_MATH_UNITS without occ turns it off).",
+   "comment": "(The software occlusion rasterizer's cell loop and Hi-Z pyramid, from a hook inside the translation of 0x808226e0: oc_hook; validated on the PC 3050 (2026-12-04, build o3053): the replay check compared 14,179 calls on Market, Field, Kakariko and Kokiri with no mismatch (and 12,000 more in the earlier builds' checks), 20 runs of 100 s native without a crash; about 380-420k ticks a call native against 1.77-1.90M translated; HL_MATH_OCC=0 or HL_MATH_UNITS without occ turns it off).",
    "documented_in": null,
    "source": "comment at host/hl_math.c",
    "documented": true,
@@ -2729,13 +2729,13 @@
    "files": [
     {
      "path": "host/hl_math.c",
-     "line": 372
+     "line": 374
     }
    ],
    "default": "unset",
    "values": "text (`1`, `0` named)",
-   "explanation": "The game gets the translated results only. Counts and the first mismatches, with their inputs and both outputs, go to the log HL_MATH_LOG=1 the counters every 10 s (always with the check) HL_MATH_PROBE_CLOTH=1 count what Havok Cloth's collide and solve 0x81b5a3c0 is called with (a measurement) HL_MATH_PROBE_SOLVER=1 count what the contact solver's solveJacobians 0x8177b2a0 is given and which of its loops run (a measurement) HL_MATH_TIME=1 every unit's gate up and each call timed whole, native or translated (a measurement: timed()) HL_MATH_OCC=1 the occlusion rasterizer 0x808226e0 native (unit \"occ\", off by default; =0 off; checked under HL_MATH_CHECK=1) The counters also say which FPCR values the calls came with (the open question of physics-loops.md 4.1).",
-   "comment": "The game gets the translated results only. Counts and the first mismatches, with their inputs and both outputs, go to the log HL_MATH_LOG=1 the counters every 10 s (always with the check) HL_MATH_PROBE_CLOTH=1 count what Havok Cloth's collide and solve 0x81b5a3c0 is called with (a measurement) HL_MATH_PROBE_SOLVER=1 count what the contact solver's solveJacobians 0x8177b2a0 is given and which of its loops run (a measurement) HL_MATH_TIME=1 every unit's gate up and each call timed whole, native or translated (a measurement: timed()) HL_MATH_OCC=1 the occlusion rasterizer 0x808226e0 native (unit \"occ\", off by default; =0 off; checked under HL_MATH_CHECK=1) The counters also say which FPCR values the calls came with (the open question of physics-loops.md 4.1).",
+   "explanation": "The game gets the translated results only. Counts and the first mismatches, with their inputs and both outputs, go to the log HL_MATH_LOG=1 the counters every 10 s (always with the check) HL_MATH_PROBE_CLOTH=1 count what Havok Cloth's collide and solve 0x81b5a3c0 is called with (a measurement) HL_MATH_PROBE_SOLVER=1 count what the contact solver's solveJacobians 0x8177b2a0 is given and which of its loops run (a measurement) HL_MATH_TIME=1 every unit's gate up and each call timed whole, native or translated (a measurement: timed()) HL_MATH_OCC=1 the occlusion rasterizer 0x808226e0 native (unit \"occ\", native by default; =0 off; checked under HL_MATH_CHECK=1) The counters also say which FPCR values the calls came with (the open question of physics-loops.md 4.1).",
+   "comment": "The game gets the translated results only. Counts and the first mismatches, with their inputs and both outputs, go to the log HL_MATH_LOG=1 the counters every 10 s (always with the check) HL_MATH_PROBE_CLOTH=1 count what Havok Cloth's collide and solve 0x81b5a3c0 is called with (a measurement) HL_MATH_PROBE_SOLVER=1 count what the contact solver's solveJacobians 0x8177b2a0 is given and which of its loops run (a measurement) HL_MATH_TIME=1 every unit's gate up and each call timed whole, native or translated (a measurement: timed()) HL_MATH_OCC=1 the occlusion rasterizer 0x808226e0 native (unit \"occ\", native by default; =0 off; checked under HL_MATH_CHECK=1) The counters also say which FPCR values the calls came with (the open question of physics-loops.md 4.1).",
    "documented_in": null,
    "source": "comment at host/hl_math.c",
    "documented": true,
@@ -2750,13 +2750,13 @@
    "files": [
     {
      "path": "host/hl_math.c",
-     "line": 375
+     "line": 377
     }
    ],
    "default": "unset",
    "values": "text (`1`, `0` named)",
-   "explanation": "The game gets the translated results only. Counts and the first mismatches, with their inputs and both outputs, go to the log HL_MATH_LOG=1 the counters every 10 s (always with the check) HL_MATH_PROBE_CLOTH=1 count what Havok Cloth's collide and solve 0x81b5a3c0 is called with (a measurement) HL_MATH_PROBE_SOLVER=1 count what the contact solver's solveJacobians 0x8177b2a0 is given and which of its loops run (a measurement) HL_MATH_TIME=1 every unit's gate up and each call timed whole, native or translated (a measurement: timed()) HL_MATH_OCC=1 the occlusion rasterizer 0x808226e0 native (unit \"occ\", off by default; =0 off; checked under HL_MATH_CHECK=1) The counters also say which FPCR values the calls came with (the open question of physics-loops.md 4.1).",
-   "comment": "The game gets the translated results only. Counts and the first mismatches, with their inputs and both outputs, go to the log HL_MATH_LOG=1 the counters every 10 s (always with the check) HL_MATH_PROBE_CLOTH=1 count what Havok Cloth's collide and solve 0x81b5a3c0 is called with (a measurement) HL_MATH_PROBE_SOLVER=1 count what the contact solver's solveJacobians 0x8177b2a0 is given and which of its loops run (a measurement) HL_MATH_TIME=1 every unit's gate up and each call timed whole, native or translated (a measurement: timed()) HL_MATH_OCC=1 the occlusion rasterizer 0x808226e0 native (unit \"occ\", off by default; =0 off; checked under HL_MATH_CHECK=1) The counters also say which FPCR values the calls came with (the open question of physics-loops.md 4.1).",
+   "explanation": "The game gets the translated results only. Counts and the first mismatches, with their inputs and both outputs, go to the log HL_MATH_LOG=1 the counters every 10 s (always with the check) HL_MATH_PROBE_CLOTH=1 count what Havok Cloth's collide and solve 0x81b5a3c0 is called with (a measurement) HL_MATH_PROBE_SOLVER=1 count what the contact solver's solveJacobians 0x8177b2a0 is given and which of its loops run (a measurement) HL_MATH_TIME=1 every unit's gate up and each call timed whole, native or translated (a measurement: timed()) HL_MATH_OCC=1 the occlusion rasterizer 0x808226e0 native (unit \"occ\", native by default; =0 off; checked under HL_MATH_CHECK=1) The counters also say which FPCR values the calls came with (the open question of physics-loops.md 4.1).",
+   "comment": "The game gets the translated results only. Counts and the first mismatches, with their inputs and both outputs, go to the log HL_MATH_LOG=1 the counters every 10 s (always with the check) HL_MATH_PROBE_CLOTH=1 count what Havok Cloth's collide and solve 0x81b5a3c0 is called with (a measurement) HL_MATH_PROBE_SOLVER=1 count what the contact solver's solveJacobians 0x8177b2a0 is given and which of its loops run (a measurement) HL_MATH_TIME=1 every unit's gate up and each call timed whole, native or translated (a measurement: timed()) HL_MATH_OCC=1 the occlusion rasterizer 0x808226e0 native (unit \"occ\", native by default; =0 off; checked under HL_MATH_CHECK=1) The counters also say which FPCR values the calls came with (the open question of physics-loops.md 4.1).",
    "documented_in": null,
    "source": "comment at host/hl_math.c",
    "documented": true,
@@ -2771,7 +2771,7 @@
    "files": [
     {
      "path": "host/hl_math.c",
-     "line": 384
+     "line": 386
     }
    ],
    "default": "unset",
@@ -2792,7 +2792,7 @@
    "files": [
     {
      "path": "host/hl_math.c",
-     "line": 388
+     "line": 390
     }
    ],
    "default": "unset",
@@ -2813,7 +2813,7 @@
    "files": [
     {
      "path": "host/hl_math.c",
-     "line": 390
+     "line": 392
     }
    ],
    "default": "unset",
@@ -2834,7 +2834,7 @@
    "files": [
     {
      "path": "host/hl_math.c",
-     "line": 394
+     "line": 396
     }
    ],
    "default": "unset",
@@ -2876,7 +2876,7 @@
    "files": [
     {
      "path": "host/hl_math.c",
-     "line": 380
+     "line": 382
     }
    ],
    "default": "unset",
@@ -2897,12 +2897,12 @@
    "files": [
     {
      "path": "host/hl_math.c",
-     "line": 370
+     "line": 372
     }
    ],
    "default": "unset",
    "values": "text",
-   "explanation": "undocumented: host/hl_math.c:370 reads it as a text value: `chosen = getenv(\"HL_MATH_UNITS\");`. No comment in the source says what it changes.",
+   "explanation": "undocumented: host/hl_math.c:372 reads it as a text value: `chosen = getenv(\"HL_MATH_UNITS\");`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
