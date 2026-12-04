@@ -93,6 +93,84 @@ def hot_locals():
     raise SystemExit("A64_HOT_LOCALS=%s: 1 or 0" % os.environ.get("A64_HOT_LOCALS"))
 
 
+def hot_vlocals():
+    """A64_HOT_VLOCALS (lift time, so in the lift key; off unless 1): the hot functions' vector registers (all they name) as one 128-bit
+    local each (`__m128i vN_`), loaded at entry, read whole by the FP blocks, written back before calls (v0-v15 that may have changed),
+    returns, tail calls, indirect jumps, SVCs and traps, and read again after a call (v0-v15; v16-v31 are dead at calls and returns by
+    the Arm ABI, as in every function with locals). Idea of totk-pc-recomp's recomp/vlocals.py (MIT, valentderah and contributors:
+    `--v-locals`, u128 locals in host registers, v8-v15 low halves trusted: not here, all of v0-v15 are reloaded). JOBS8's two-word
+    locals stalled on store forwarding; a 128-bit local read whole does not (tools/bench/lifter_mb --vlocals). The general registers
+    stay in the context unless A64_HOT_LOCALS=1 too"""
+    v = os.environ.get("A64_HOT_VLOCALS", "0").strip().lower()
+    if v in ("", "0", "off", "false", "no"):
+        return False
+    if v in ("1", "on", "true", "yes"):
+        import nativefp
+        if not (nativefp.native_fp() and nativefp.local_vregs()):
+            raise SystemExit("A64_HOT_VLOCALS=1 needs A64_NATIVE_FP and A64_LOCAL_VREGS on (their helpers hold the 128-bit accessors)")
+        return True
+    raise SystemExit("A64_HOT_VLOCALS=%s: 1 or 0" % os.environ.get("A64_HOT_VLOCALS"))
+
+
+def vlocals_k():
+    """A64_HOT_VLOCALS_K (lift time, so in the lift key; 0 = every vector register a function names): how many of them, the most named,
+    are 128-bit locals (totk-pc-recomp's `--v-locals 8`); the others stay in the context"""
+    v = os.environ.get("A64_HOT_VLOCALS_K", "0").strip()
+    if not v.isdigit():
+        raise SystemExit("A64_HOT_VLOCALS_K=%s: a number" % v)
+    return int(v)
+
+
+def vlocals_names():
+    """A64_HOT_VLOCALS_FUNCS (lift time; unset or `all`: every hot function): a file, one `f_<address>` a line, naming the hot functions
+    that get A64_HOT_VLOCALS. The others are written as without the option, to the byte (static counts choose them: the option
+    removes context accesses and adds host stack accesses, and wins only in some functions)"""
+    v = os.environ.get("A64_HOT_VLOCALS_FUNCS", "").strip()
+    if v.lower() in ("", "all"):
+        return None
+    if not os.path.isfile(v):
+        raise SystemExit("A64_HOT_VLOCALS_FUNCS=%s: not a file" % v)
+    with open(v, encoding="ascii") as f:
+        return {w for line in f for w in line.split()[:1] if w.startswith("f_")}
+
+
+def hot_flags():
+    """A64_HOT_FLAGS (lift time, so in the lift key; on unless 0, since LIFT1 proved it exact and cheaper): the hot functions get the four flags as C locals (LIFT1, game-cpu.md
+    "Seventeenth session"), as every other function has them: a compare and the branch that reads it become one host compare and the
+    flag bytes are written to the context only where control leaves (tail calls, indirect jumps, SVCs, traps), not after every
+    compare. Ideas of totk-pc-recomp's recomp/flags.py (MIT, valentderah and contributors: a compare of a known kind keeps its
+    operands, the packed form only where something reads it) and SavageWindRecomp's tools/flags.py (MIT, Revivedx and contributors,
+    built on LAS Recomp: a jump out stores flags only when the target can read them), here on this lifter's own flag locals
+    (a64_lift.localize_regs) plus a text pass for the two helpers that write the flags through the context pointer"""
+    # A64_HOT_FLAGS=0 turns it off (lift time, on by default): the hot functions keep n, z, c, v in C locals, so a compare and its branch fuse and the flag bytes are
+    # stored to the context only where control leaves the function (the other 99.9 % of the code does this already)
+    v = os.environ.get("A64_HOT_FLAGS", "1").strip().lower()
+    if v in ("0", "off", "false", "no"):
+        return False
+    if v in ("", "1", "on", "true", "yes"):
+        return True
+    raise SystemExit("A64_HOT_FLAGS=%s: 1 or 0" % os.environ.get("A64_HOT_FLAGS"))
+
+
+# the scalar FCMP's fast path as plain1 writes it, `if (!a64_fcmp32(c,A,B))` (its exact block follows, with the flag stores the dead-flag pass
+# left), and the FP blocks' commit of its flags
+FCMP_CALL = re.compile(r"a64_fcmp(32|64)\(c,([^,;()]+),([^,;()]+)\)")
+FCMP_COMMIT = re.compile(r"a64_bk_fcmp_commit\(c, (\w+)\);")
+FLAG_HELPERS = ("a64_fcmp32(", "a64_fcmp64(", "a64_fcmp_set(", "a64_bk_fcmp_commit(", "a64_set_nzcv(", "nzcv")
+
+
+def fuse_flags(text):
+    """(text, ok): a hot function's text with the two helpers that write the flags through `c` (a64_fcmp32/64 and the FP blocks' commit)
+    written out as the flags' own stores (`c->n = ...`), where the lift's flag locals can rename them. ok is False when anything else of
+    the text still names a flag helper: that function keeps its flags in the context"""
+    # (the helper's own result: 1 when it set the flags, which it writes all four of; the code form a64_fcmp32k gives is the same compare)
+    text = FCMP_CALL.sub(lambda m: "({ const uint32_t _fk = a64_fcmp%sk(c,%s,%s); if (_fk) { c->n=(uint8_t)(_fk&1); c->z=(uint8_t)(_fk>>1&1); "
+                         "c->c=(uint8_t)!(_fk&1); c->v=0; } _fk != 0; })" % (m.group(1), m.group(2), m.group(3)), text)
+    text = FCMP_COMMIT.sub(lambda m: "{ const uint32_t _bf = %s; c->n = (uint8_t)(_bf & 1u); c->z = (uint8_t)(_bf >> 1 & 1u); "
+                           "c->c = (uint8_t)!(_bf & 1u); c->v = 0; }" % m.group(1), text)
+    return text, not any(h in text for h in FLAG_HELPERS)
+
+
 def keep_hot(lifter):
     """the hot functions (A64_HOT_FUNCS) keep the context: into lifter.no_local, and into lifter.plain1 (written without
     nx2/vecfp.py's `if` and nx2/fastvec.py's rewrite: the PGO profile was recorded on their control flow, which a wrapped
@@ -101,8 +179,12 @@ def keep_hot(lifter):
     the gates and the splices name were put there before: keep_mentioned, keep_spliced, keep_entered_below stay in the context)"""
     names = a64_lift.hot_functions()
     hot = {e for e in lifter.funcs if lifter.fname(e) in names}
-    if not hot_locals():
+    lifter.hotflags = (hot - lifter.no_local) if hot_flags() else set()   # (before the union: what an edit, a gate or a splice names stays)
+    if not (hot_locals() or hot_vlocals()):
         lifter.no_local |= hot
+    elif not hot_locals() and vlocals_names() is not None:   # (A64_HOT_VLOCALS_FUNCS: the others keep the context, as without the option)
+        names_v = vlocals_names()
+        lifter.no_local |= {e for e in hot if lifter.fname(e) not in names_v}
     lifter.plain1 |= hot - lifter.plain0
     return len(hot)
 
@@ -224,6 +306,7 @@ def check_patched(gen):
 
 
 _keep = [False]   # (the function being emitted keeps its context: emit_function below sets it for localize_regs)
+_hotflags = [None]   # (A64_HOT_FLAGS: the entry of the hot function being emitted with flag locals, else None)
 _hot = [None]     # (A64_HOT_LOCALS: the entry of the hot function being emitted with locals, else None)
 _pre_hot = set()  # (the hot functions whose hot passes ran before the locals: the lift's own call of hot_text leaves them as they are)
 _chain = [lambda text: text]   # (the lift's hot_text, with every pass installed on it: install_hot)
@@ -278,12 +361,17 @@ def install():
         finally:
             a64_lift.local_flags = local_flags
 
-    def hot_localized(text, dirty):
+    def hot_localized(text, dirty, flags=False):
         """(A64_HOT_LOCALS) a hot function with locals: the hot passes on the text first (their shapes spell c->vreg[N], c->x[N] and
         the helpers' names: after the renaming they would find nothing), then the general and vector registers as locals; the flags
         stay in the context: the text is the plain1 one (a64_fcmp32 and the FP blocks' commit write c->n, c->z ... themselves)"""
         text = _chain[0](text)
-        a64_lift.local_flags = lambda: False
+        return hot_localized_pre(text, dirty, flags)
+
+    def hot_localized_pre(text, dirty, flags=False):
+        """hot_localized on a text the hot passes were already applied to (flags: the flags as locals too, A64_HOT_FLAGS)"""
+        if not flags:
+            a64_lift.local_flags = lambda: False
         # (nativefp.localize_regs runs nx2/fastvec.py's two passes on a function with locals before it renames the vector registers: a
         # hot function is written without them, the PGO profile was recorded on the control flow they change)
         saved = {n: os.environ.get(n) for n in ("A64_VBYTES", "A64_VMOVES")}
@@ -293,11 +381,18 @@ def install():
         # and the blocks' loads and stores of a run are one 16-byte access each)
         import nativefp
         vref = nativefp.VREG_REF
-        nativefp.VREG_REF = re.compile(r"(?!)")
+        wide = hot_vlocals()
+        if not wide:
+            nativefp.VREG_REF = re.compile(r"(?!)")
+        nativefp.WIDE[0] = wide             # (A64_HOT_VLOCALS: 128-bit locals for the vector registers, and the general
+        nativefp.NOGPR[0] = not hot_locals()   # registers stay in the context unless A64_HOT_LOCALS=1 too)
+        nativefp.VK[0] = vlocals_k() if wide else 0
         try:
             return base_localize(text, True, dirty)
         finally:
             nativefp.VREG_REF = vref
+            nativefp.WIDE[0] = nativefp.NOGPR[0] = False
+            nativefp.VK[0] = 0
             a64_lift.local_flags = local_flags
             for n, v in saved.items():
                 if v is None:
@@ -305,7 +400,20 @@ def install():
                 else:
                     os.environ[n] = v
 
+    def hot_flag_localized(text, local, dirty):
+        """(A64_HOT_FLAGS) a hot function whose flags are locals: the hot passes on the text first (as hot_localized), the two flag helpers
+        written out, then the lift's own renaming of c->n, c->z, c->c, c->v (stored back at the tail exits' marks); the registers as the
+        function would have them otherwise (the context, or locals under A64_HOT_LOCALS). Not fused: the function as before"""
+        text = _chain[0](text)
+        _pre_hot.add(_hotflags[0])
+        fused, ok = fuse_flags(text)
+        if local:
+            return hot_localized_pre(fused if ok else text, dirty, ok)
+        return base_localize(fused, False, None) if ok else kept(text)
+
     def localize_regs(text, local, dirty):
+        if _hotflags[0] is not None:
+            return hot_flag_localized(text, _hot[0] is not None, dirty)
         if _keep[0]:
             return kept(text)
         if _hot[0] is not None:
@@ -344,7 +452,8 @@ def install():
 
     def emit_function(self, e, texts):
         _keep[0] = e in self.no_local
-        _hot[0] = e if (hot_locals() and e in self.plain1 and e not in self.no_local and not _keep[0]) else None
+        _hotflags[0] = e if e in getattr(self, "hotflags", ()) and e not in self.plain0 else None
+        _hot[0] = e if ((hot_locals() or hot_vlocals()) and e in self.plain1 and e not in self.no_local and not _keep[0]) else None
         try:
             if e in self.plain0:
                 texts = _View(texts, plain0_of)
@@ -356,6 +465,7 @@ def install():
         finally:
             _keep[0] = False
             _hot[0] = None
+            _hotflags[0] = None
 
     a64_lift.localize_regs = localize_regs
     a64_lift.op_text = op_text
@@ -379,7 +489,7 @@ def install_hot():
     """A64_HOT_LOCALS: a64_lift.hot_text wrapped, after every pass that wraps it (nx2/nativefp.py): a hot function written with locals
     had the whole hot_text applied before its registers were renamed (hot_localized), so the lift's call after it must not apply it
     again. Once; nothing with the option off"""
-    if not hot_locals() or getattr(install_hot, "done", False):
+    if not (hot_locals() or hot_flags() or hot_vlocals()) or getattr(install_hot, "done", False):
         return
     install_hot.done = True
     chain = a64_lift.hot_text

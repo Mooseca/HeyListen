@@ -20,7 +20,7 @@ import tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "nx2"))
 sys.path.insert(0, os.path.join(ROOT, "third_party", "a64-kit", "lift"))
-for _n in ("A64_LOCAL_REGS", "A64_LOCAL_FLAGS", "A64_PACKED_FLAGS", "A64_LOCAL_FUNCS", "A64_HOT_FUNCS", "A64_HOT_LOCALS"):
+for _n in ("A64_LOCAL_REGS", "A64_LOCAL_FLAGS", "A64_PACKED_FLAGS", "A64_LOCAL_FUNCS", "A64_HOT_FUNCS", "A64_HOT_LOCALS", "A64_HOT_FLAGS"):
     os.environ.pop(_n, None)
 import cmpflags  # noqa: E402
 import guest_locals as gl  # noqa: E402
@@ -250,7 +250,75 @@ def check_vregs():
         os.environ.pop("A64_LOCAL_REGS", None)
 
 
+def check_hot_flags():
+    """(LIFT1) A64_HOT_FLAGS: the switch, keep_hot's hotflags set (the functions an edit names stay out), fuse_flags on the two helpers' texts"""
+    if not gl.hot_flags():
+        fail("hot_flags: off with the variable unset")
+    os.environ["A64_HOT_FLAGS"] = "0"
+    try:
+        if gl.hot_flags():
+            fail("hot_flags: A64_HOT_FLAGS=0 is on")
+        os.environ["A64_HOT_FLAGS"] = "2"
+        try:
+            gl.hot_flags()
+            fail("hot_flags: a bad value was accepted")
+        except SystemExit:
+            pass
+    finally:
+        os.environ.pop("A64_HOT_FLAGS", None)
+    exact = ("{ uint64_t _a=0,_b=0; memcpy(&_a,c->vreg[1],4); memcpy(&_b,c->vreg[2],4); const uint64_t _sign=0x80000000ULL, _x=1; "
+             "c->n=(uint8_t)_lt; c->z=(uint8_t)_eq; c->c=(uint8_t)!_lt; c->v=0; } }")
+    text = "    { if (!a64_fcmp32(c,c->vreg[1],c->vreg[2])) %s }\n    a64_bk_fcmp_commit(c, _bfl);\n" % exact
+    out, ok = gl.fuse_flags(text)
+    if not ok or "a64_fcmp32(" in out or "a64_bk_fcmp_commit" in out or "a64_fcmp32k(c,c->vreg[1],c->vreg[2])" not in out:
+        fail("hot_flags: fuse_flags: %r" % out)
+    if out.count("c->n") != 3 or exact not in out:
+        fail("hot_flags: the exact block or the commit lost: %r" % out)
+    if gl.fuse_flags("    a64_set_nzcv(c, 1, 2, 3, 4);")[1] or gl.fuse_flags("    a64_fcmp_set(c, 1, 0);")[1]:
+        fail("hot_flags: a flag helper left in the text was accepted")
+    # the renaming the lift does on such a text: every flag access a local, stored back at a tail exit's mark
+    import a64_lift
+    named = a64_lift.FLAG_REF.sub(lambda m: "f%s_" % m.group(1), out)
+    if a64_lift.FLAG_REF.search(named):
+        fail("hot_flags: a flag access of the fused text escaped the renaming: %r" % named)
+
+
+def check_hot_vlocals():
+    """(LIFT2) A64_HOT_VLOCALS: the switch, and the text localize_regs makes of a hot function with 128-bit vector locals"""
+    if gl.hot_vlocals():
+        fail("hot_vlocals: on with the variable unset")
+    os.environ["A64_HOT_VLOCALS"] = "2"
+    try:
+        gl.hot_vlocals()
+        fail("hot_vlocals: a bad value was accepted")
+    except SystemExit:
+        pass
+    finally:
+        os.environ.pop("A64_HOT_VLOCALS", None)
+    import nativefp
+    nativefp.WIDE[0], nativefp.NOGPR[0] = True, True
+    try:
+        m = chr(1)   # (the lift's marks: a call's store, the reload after it, a return's store)
+        text = ("void f_80000000(Ctx *__restrict A64_NOESC c) {" + chr(10) + "__m128i _b1 = a64_bk_ld(c->vreg[1]); a64_bk_st(c->vreg[2], _b1);" + chr(10) +
+                "a64_vset64(c->vreg[3], 5ULL); " + m + "C0" + m + " f_80000010(c); " + m + "B0" + m + " memcpy(&_a, c->vreg[3], 4);" + chr(10) +
+                m + "A0" + m + " return;" + chr(10) + "}")
+        allv = (0xFFFF << nativefp.VSHIFT)
+        out = nativefp.localize_regs(text, True, ([allv], [allv]))
+    finally:
+        nativefp.WIDE[0], nativefp.NOGPR[0] = False, False
+    for want in ("__m128i v1_ = a64_vl_ld(c->vreg[1]),", "= v1_;", "a64_vl_st(&v2_, _b1)", "a64_vset64(((uint64_t *)&v3_), 5ULL)",
+                 "a64_vl_put(c->vreg[3], v3_);", "v3_ = a64_vl_ld(c->vreg[3]);", "memcpy(&_a, ((uint64_t *)&v3_), 4)"):
+        if want not in out:
+            fail("hot_vlocals: %r missing from %r" % (want, out))
+    if "c->vreg" in out.replace("a64_vl_ld(c->vreg", "").replace("a64_vl_put(c->vreg", ""):
+        fail("hot_vlocals: a context access of a vector register is left: %r" % out)
+    if "x0_" in out or "c->x[" in out.replace("c->x[", "") and False:
+        fail("hot_vlocals: a general register became a local with NOGPR: %r" % out)
+
+
 def main():
+    check_hot_flags()
+    check_hot_vlocals()
     check_switches()
     check_sets()
     check_undo()
