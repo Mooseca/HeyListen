@@ -4653,6 +4653,7 @@ __attribute__((constructor)) static void hl_drv_switches(void) {
 }
 void hl_math_probe_hit(Ctx *A64_NOESC c, unsigned i) {
     (void)c;
+    if (i >= 4000) { extern void hl_cull_hit(Ctx *A64_NOESC, unsigned); hl_cull_hit(c, i); return; }   /* (the culling item's probes: host/hl_cull.c) */
     if (i >= OCC_BASE) {   /* (the occlusion rasterizer's hook: 2000 the loops' set-up, 2001 the epilogue) */
         if (i == OCC_BASE + 1) oc_arrive(c);
         return;
@@ -4682,6 +4683,7 @@ void hl_math_probe_hit(Ctx *A64_NOESC c, unsigned i) {
 }
 /* a label of the contact solver's hook written "A>B": 0x8177b9d0 (id 70), where the normal rows begin; non-zero takes the jump */
 int hl_math_probe_jump(Ctx *A64_NOESC c, unsigned i) {
+    if (i >= 4000) { extern int hl_cull_jump(Ctx *A64_NOESC, unsigned); return hl_cull_jump(c, i); }   /* (host/hl_cull.c) */
     if (i >= OCC_BASE) return i == OCC_BASE ? oc_hook(c) : 0;   /* (0x80822b6c, the occlusion rasterizer's loops) */
     if (i >= DP_BASE) {
         dp_hit(i - DP_BASE);

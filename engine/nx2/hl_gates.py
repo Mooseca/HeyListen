@@ -217,10 +217,13 @@ def movie_site(s, addr, off):
 #   hl_math_probe_hit(c, base + i) after the head of each loop label listed (i its place in the list, from 0): which loops of a
 #   long function run, how often. A label written "A>B" calls hl_math_probe_jump(c, base + i) instead and goes to the label B
 #   of the same function when it returns non-zero (the contact solver's native rows: host/hl_math.c).
+#   A token "*" puts the same hit after every atomic OR / add on a 32-bit word of the function (a wake after a store: host/hl_cull.c).
 # Each goes in only where its function's text hashes as recorded, both lines of a kind or none. The marker is the address
 # plus one, as a step hook's (one hook a function), so a tree that does not ask for it takes it out as a stale gate.
 WANT_LIFT = re.compile(r'^HL_(SOUND|SOLVER|WHOLE|HEAP|NEW|BGM|TURN|HORSE|FLOOR|DRIVE|LOOP|POSE|SONG|OCB|TALK|NAVITURN|WRAP|PROBE)_HOOK\(\s*([0-9a-f]{8})\s*,\s*"([0-9a-f,]*)"((?:\s*,\s*(?:\d+|"[^"\n]*"))*)\s*\)',
                        re.M)
+# (a probe token "*": the lifted atomic OR / add on a 32-bit word, as the lift writes it, a whole line from its start)
+ATOMIC_RE = re.compile(r"^\{ uint64_t _a = c->x\[\d+\]; uint32_t \*_p = \(uint32_t \*\)A64_PTR\(_a\); uint32_t _o = __atomic_fetch_(?:or|add)\([^\n]*\n", re.M)
 CUT = "    c->x[%d]=recomp_fp_to_int(c->vreg[0][0]&UINT64_C(0xffffffff),32,32,1,3,c->fpcr,&c->fpsr);\n"
 SOUND_SLOT = "g_module_base + 0x80435000ULL + (int64_t)75927552"   # (the page of the step's pointer, whose +2192 holds it)
 SOUND_LOAD = ("    c->x[8]=" + SOUND_SLOT + ";\n"
@@ -379,7 +382,10 @@ def lift_lines(kind, addr, args, body=None):
         base = args[1] if len(args) > 1 else 0   # (a hook's numbers start there: several probed functions share the call)
         out = []
         for i, token in enumerate(args[0].split()):
-            if ">" in token:   # (a label "A>B": the hook may take the jump to B, as the function would have gone there)
+            if token == "*":
+                out += ["    { extern void hl_math_probe_hit(Ctx *A64_NOESC, unsigned); hl_math_probe_hit(c, %du); }" % (base + i) + mark
+                        for _ in ATOMIC_RE.finditer(body)]
+            elif ">" in token:   # (a label "A>B": the hook may take the jump to B, as the function would have gone there)
                 out.append("    { extern int hl_math_probe_jump(Ctx *A64_NOESC, unsigned); if (hl_math_probe_jump(c, %du)) goto L_%s; }"
                            % (base + i, token.split(">")[1]) + mark)
             else:
@@ -508,6 +514,9 @@ def lift_places(body, addr, kind, args):
             return None
         places = []
         for token in args[0].split():
+            if token == "*":   # (every atomic OR / add of the function: the place right after its line)
+                places += [m.end() for m in ATOMIC_RE.finditer(body)]
+                continue
             label, _, to = token.partition(">")
             anchor = "L_%s:; A64_POLL(c);\n" % label
             if body.count(anchor) == 0:   # (a label only a forward branch reaches carries no poll)

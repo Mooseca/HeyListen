@@ -10,7 +10,7 @@ python -I engine/scripts/list_switches.py
 
 and commit both files. A test (`engine/tests/test_switches_documented.py`) fails when a switch read in the source is missing here or the data file is out of date.
 
-1737 switches: 56 players may be told to use, 425 diagnostic, 1256 developer-only; 1507 have a real explanation and 230 are marked `undocumented`.
+1743 switches: 56 players may be told to use, 426 diagnostic, 1261 developer-only; 1513 have a real explanation and 230 are marked `undocumented`.
 
 ## How to set a switch
 
@@ -69,7 +69,7 @@ The entries below say what each one does, its values and default, and when it is
 | [Memory and textures](#memory-and-textures) | 249 | 10 | 0 | 239 |
 | [Audio](#audio) | 15 | 5 | 10 | 0 |
 | [Input and controllers](#input-and-controllers) | 14 | 1 | 13 | 0 |
-| [Native engine (`HL_*`)](#native-engine-hl_) | 194 | 1 | 53 | 140 |
+| [Native engine (`HL_*`)](#native-engine-hl_) | 200 | 1 | 54 | 145 |
 | [Host and OS (`HOS_*` and the system's variables)](#host-and-os-hos_-and-the-systems-variables) | 147 | 10 | 0 | 137 |
 | [Telemetry and crash reports](#telemetry-and-crash-reports) | 12 | 0 | 12 | 0 |
 | [Diagnostics and logging](#diagnostics-and-logging) | 323 | 0 | 323 | 0 |
@@ -9679,7 +9679,7 @@ HOS_INPUT_SCRIPT_ONLY=1 (test runs): the player's keyboard, mouse and pads are n
 
 ## Native engine (`HL_*`)
 
-194 switches of the native engine (`HL_*`).
+200 switches of the native engine (`HL_*`).
 
 ### Main loop
 
@@ -9988,6 +9988,16 @@ HL_COOP_PUPPET_ACTOR=<actor name> what is created (default Animal_Cow_LinkHouse:
 **When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
 
 **Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_coop.c:1024`.
+
+#### `HL_CULL_LOG` - diagnostic
+
+(CULL, a measurement) HL_CULL_LOG=<file>: the culling group's window (the calls of the item 0x8009bb80 with their ticks, the 20 us poll sleeps of f_800998a0 with their time and thread CPU cycles, the time of each rx_nvn_invalidate), written once to <file>; unset: nothing is measured (CULL) HL_CULL_AT=<s> (75), HL_CULL_SECS=<s> (6): when the window begins, from the start, and how long it lasts; HL_CULL_PROF=1: the item's blocks counted too.
+
+**Values:** text (`1` named). **Default:** unset.
+
+**When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_cull.c:117`.
 
 #### `HL_DISPATCH_CHECK` - diagnostic
 
@@ -10660,6 +10670,56 @@ HL_COOP_MAXV=<m/s>: the most for 1 and 2, default 60) HL_COOP_TURN_SIGN=-1 (turn
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
 **Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_coop.c:1028`.
+
+#### `HL_CULL_AT` - developer
+
+(CULL, a measurement) HL_CULL_LOG=<file>: the culling group's window (the calls of the item 0x8009bb80 with their ticks, the 20 us poll sleeps of f_800998a0 with their time and thread CPU cycles, the time of each rx_nvn_invalidate), written once to <file>; unset: nothing is measured (CULL) HL_CULL_AT=<s> (75), HL_CULL_SECS=<s> (6): when the window begins, from the start, and how long it lasts; HL_CULL_PROF=1: the item's blocks counted too.
+
+**Values:** text (`1` named). **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_cull.c:120`.
+
+#### `HL_CULL_PROF` - developer
+
+(CULL, a measurement) HL_CULL_LOG=<file>: the culling group's window (the calls of the item 0x8009bb80 with their ticks, the 20 us poll sleeps of f_800998a0 with their time and thread CPU cycles, the time of each rx_nvn_invalidate), written once to <file>; unset: nothing is measured (CULL) HL_CULL_AT=<s> (75), HL_CULL_SECS=<s> (6): when the window begins, from the start, and how long it lasts; HL_CULL_PROF=1: the item's blocks counted too.
+
+**Values:** on or off (0, false, off, no and empty are off); the description names `1`. **Default:** off (unset).
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_cull.c:121`.
+
+#### `HL_CULL_SECS` - developer
+
+(CULL, a measurement) HL_CULL_LOG=<file>: the culling group's window (the calls of the item 0x8009bb80 with their ticks, the 20 us poll sleeps of f_800998a0 with their time and thread CPU cycles, the time of each rx_nvn_invalidate), written once to <file>; unset: nothing is measured (CULL) HL_CULL_AT=<s> (75), HL_CULL_SECS=<s> (6): when the window begins, from the start, and how long it lasts; HL_CULL_PROF=1: the item's blocks counted too.
+
+**Values:** text (`1` named). **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_cull.c:120`.
+
+#### `HL_CULL_WAKE` - developer
+
+(CULL) HL_CULL_WAKE=<0|1> (1; 0 is the old 20 us poll): the culling group's wait for the other jobs' items (f_800998a0 polls its views with a 20 us SleepThread, a yield loop that spends a core) waits on an event instead: every atomic of the item's work wakes it, and it looks again at once; the jobs and what they compute are the same, the waiter only runs sooner. HL_CULL_WAKE_US=<us> (1000): the longest a wait lasts, for a store the wake does not see (rounded up to whole ms).
+
+**Values:** text. **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_cull.c:138`.
+
+#### `HL_CULL_WAKE_US` - developer
+
+(CULL) HL_CULL_WAKE=<0|1> (1; 0 is the old 20 us poll): the culling group's wait for the other jobs' items (f_800998a0 polls its views with a 20 us SleepThread, a yield loop that spends a core) waits on an event instead: every atomic of the item's work wakes it, and it looks again at once; the jobs and what they compute are the same, the waiter only runs sooner. HL_CULL_WAKE_US=<us> (1000): the longest a wait lasts, for a store the wake does not see (rounded up to whole ms).
+
+**Values:** text. **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_cull.c:138`.
 
 #### `HL_DISPATCH` - developer
 
