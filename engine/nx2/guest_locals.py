@@ -94,19 +94,19 @@ def hot_locals():
 
 
 def hot_flags():
-    """A64_HOT_FLAGS (lift time, so in the lift key; off unless 1): the hot functions get the four flags as C locals (LIFT1, game-cpu.md
+    """A64_HOT_FLAGS (lift time, so in the lift key; on unless 0, since LIFT1 proved it exact and cheaper): the hot functions get the four flags as C locals (LIFT1, game-cpu.md
     "Seventeenth session"), as every other function has them: a compare and the branch that reads it become one host compare and the
     flag bytes are written to the context only where control leaves (tail calls, indirect jumps, SVCs, traps), not after every
     compare. Ideas of totk-pc-recomp's recomp/flags.py (MIT, valentderah and contributors: a compare of a known kind keeps its
     operands, the packed form only where something reads it) and SavageWindRecomp's tools/flags.py (MIT, Revivedx and contributors,
     built on LAS Recomp: a jump out stores flags only when the target can read them), here on this lifter's own flag locals
     (a64_lift.localize_regs) plus a text pass for the two helpers that write the flags through the context pointer"""
-    # A64_HOT_FLAGS=1 (lift time, off by default): the hot functions keep n, z, c, v in C locals, so a compare and its branch fuse and the flag bytes are
+    # A64_HOT_FLAGS=0 turns it off (lift time, on by default): the hot functions keep n, z, c, v in C locals, so a compare and its branch fuse and the flag bytes are
     # stored to the context only where control leaves the function (the other 99.9 % of the code does this already)
-    v = os.environ.get("A64_HOT_FLAGS", "0").strip().lower()
-    if v in ("", "0", "off", "false", "no"):
+    v = os.environ.get("A64_HOT_FLAGS", "1").strip().lower()
+    if v in ("0", "off", "false", "no"):
         return False
-    if v in ("1", "on", "true", "yes"):
+    if v in ("", "1", "on", "true", "yes"):
         return True
     raise SystemExit("A64_HOT_FLAGS=%s: 1 or 0" % os.environ.get("A64_HOT_FLAGS"))
 

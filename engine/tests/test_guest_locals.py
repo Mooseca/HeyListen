@@ -252,12 +252,12 @@ def check_vregs():
 
 def check_hot_flags():
     """(LIFT1) A64_HOT_FLAGS: the switch, keep_hot's hotflags set (the functions an edit names stay out), fuse_flags on the two helpers' texts"""
-    if gl.hot_flags():
-        fail("hot_flags: on with the variable unset")
-    os.environ["A64_HOT_FLAGS"] = "1"
+    if not gl.hot_flags():
+        fail("hot_flags: off with the variable unset")
+    os.environ["A64_HOT_FLAGS"] = "0"
     try:
-        if not gl.hot_flags():
-            fail("hot_flags: A64_HOT_FLAGS=1 is off")
+        if gl.hot_flags():
+            fail("hot_flags: A64_HOT_FLAGS=0 is on")
         os.environ["A64_HOT_FLAGS"] = "2"
         try:
             gl.hot_flags()

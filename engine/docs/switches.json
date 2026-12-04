@@ -233,9 +233,9 @@
      "line": 111
     }
    ],
-   "default": "0",
-   "values": "a whole number (`1` in the description)",
-   "explanation": "Lift time, off by default (LIFT1, `nx2/guest_locals.py`): the hot functions keep the four flags in C locals as every other function does, so a compare and its branch fuse into one host compare and the flag bytes reach the context only where control leaves the function. Ideas of totk-pc-recomp and SavageWindRecomp (MIT).",
+   "default": "1",
+   "values": "a whole number (`0` in the description)",
+   "explanation": "Lift time, on by default (LIFT1, `nx2/guest_locals.py`): the hot functions keep the four flags in C locals as every other function does, so a compare and its branch fuse into one host compare and the flag bytes reach the context only where control leaves the function. `=0` writes them to the context as before. Ideas of totk-pc-recomp and SavageWindRecomp (MIT).",
    "comment": null,
    "documented_in": "development.md",
    "source": "development.md",

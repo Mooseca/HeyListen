@@ -16563,9 +16563,9 @@ undocumented: third_party/a64-kit/lift/a64_lift.py:2289 reads it as an on/off sw
 
 #### `A64_HOT_FLAGS` - developer
 
-Lift time, off by default (LIFT1, `nx2/guest_locals.py`): the hot functions keep the four flags in C locals as every other function does, so a compare and its branch fuse into one host compare and the flag bytes reach the context only where control leaves the function. Ideas of totk-pc-recomp and SavageWindRecomp (MIT).
+Lift time, on by default (LIFT1, `nx2/guest_locals.py`): the hot functions keep the four flags in C locals as every other function does, so a compare and its branch fuse into one host compare and the flag bytes reach the context only where control leaves the function. `=0` writes them to the context as before. Ideas of totk-pc-recomp and SavageWindRecomp (MIT).
 
-**Values:** a whole number (`1` in the description). **Default:** 0.
+**Values:** a whole number (`0` in the description). **Default:** 1.
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
