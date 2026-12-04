@@ -233,9 +233,12 @@ static void cb_thread_join(void *user, void *handle) {
 
 static void cb_job_mark(void *user, uint64_t obj, uint64_t fn, uint64_t scheduler, int begin) {
     (void)user;
-    if (__builtin_expect(hos_sample_jobs, 0) && begin != 2) hos_sample_job_mark(obj, fn, begin);
+    if (__builtin_expect(hos_wset_on, 0) && (begin <= 1 || begin >= 4)) hos_wset_job(obj, fn, scheduler, begin);   /* (JOBS9: HL_PHASE_WSET) */
+    if (__builtin_expect(hos_sample_jobs, 0) && begin <= 1) hos_sample_job_mark(obj, fn, begin);
     if (__builtin_expect(hos_jt_on, 0)) {
         if (begin == 2) HOS_JT(JT_MARK, 40, obj);   /* (a job made ready: its object) */
+        else if (begin == 3) HOS_JT(JT_EDGE, obj, fn);   /* (JOBS6: a finished job's object, its dependent's object) */
+        else if (begin >= 4) {}   /* (JOBS9: the frame graph's registration: the write-set tool's) */
         else hos_jt_job(obj, fn, scheduler, begin);
     }
 }

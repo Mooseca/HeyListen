@@ -246,12 +246,19 @@ enum {
     JT_Q_WAIT_B, JT_Q_WAIT_E, JT_Q_SIGNAL,                     /* message queue / semaphore (a object) */
     JT_K_WAIT_B, JT_K_WAIT_E, JT_K_WAKE,                       /* kernel wait (a address, b lr) / wake (a the HosThread woken) */
     JT_MARK,                                                    /* free use (a, b) */
-    JT_JOB_B, JT_JOB_E                                          /* (TICK-042) a job run by the dispatcher f_8004ab40 (a the job
+    JT_JOB_B, JT_JOB_E,                                         /* (TICK-042) a job run by the dispatcher f_8004ab40 (a the job
                                                                    object x0, b target | call site << 32), with a diagnostic lift */
+    JT_EDGE                                                     /* (JOBS6) a job completed and made one dependent's count go down: a the
+                                                                   finished job's object, b the dependent's object (the native dispatcher) */
 };
 /* (TICK-042) the job marks: called around f_8004ab40's indirect calls in a diagnostic build only (the patched lifted C); one
    load and a branch outside the trace window */
 void hos_jt_job(uint64_t obj, uint64_t target, uint64_t site, int begin);
+/* (JOBS9) HL_PHASE_WSET, hos_wset.c: the page write / read sets of the frame graph's phases; begin 4 = the 24-fence frame graph registered */
+extern int hos_wset_on;
+void hos_wset_job(uint64_t obj, uint64_t fn, uint64_t sched, int kind);
+void hos_wset_release(uint64_t addr, uint64_t size);
+void hos_wset_init(void);
 extern volatile int hos_sample_jobs;   /* (JOBS7: HOS_SAMPLE_JOBS) */
 void hos_sample_job_mark(uint64_t obj, uint64_t fn, int begin);
 int hos_sample_job_of(unsigned long tid, uint64_t *fn, uint64_t *obj);
