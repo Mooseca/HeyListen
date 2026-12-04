@@ -2,7 +2,7 @@
  "schema": 1,
  "generated_by": "engine/scripts/list_switches.py",
  "scope": "C, C++ and headers under engine/ (engine/tests and vendored trees other than a64-kit excluded) and the Python the builder, the lifter and the scripts run: getenv, std::getenv, _wgetenv, the code's own env helpers and table-driven reads, and os.environ.",
- "count": 1734,
+ "count": 1743,
  "switches": [
   {
    "name": "A64_",
@@ -1689,6 +1689,132 @@
    "comment": "HL_COOP_MAXV=<m/s>: the most for 1 and 2, default 60) HL_COOP_TURN_SIGN=-1 (turn the other way round, if the body's axis is the other hand) HL_COOP_PUPPET_FIX=1 (the test puppet stays where it first stood: what its body does when the player walks into it) HL_COOP_PUPPET_FACE=back (the test puppet turned round, facing a camera behind the player) HL_COOP_HOST=<port> the session: this game is the host (UDP; host/hl_coop_net.c); the puppet is then the other player HL_COOP_JOIN=<ip>:<port> the session: this game joins the host at that address HL_COOP_PASS=<passphrase> the shared secret of a session (the packets are keyed with it; never logged) HL_COOP_CHAIN=<index>,<link0>,<link1> hex: the scene-to-player walk's slots, for a game build that moved them (default 15,40,50).",
    "documented_in": null,
    "source": "comment at host/hl_coop.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_CULL_AT",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_cull.c",
+     "line": 120
+    }
+   ],
+   "default": "unset",
+   "values": "text (`1` named)",
+   "explanation": "(CULL, a measurement) HL_CULL_LOG=<file>: the culling group's window (the calls of the item 0x8009bb80 with their ticks, the 20 us poll sleeps of f_800998a0 with their time and thread CPU cycles, the time of each rx_nvn_invalidate), written once to <file>; unset: nothing is measured (CULL) HL_CULL_AT=<s> (75), HL_CULL_SECS=<s> (6): when the window begins, from the start, and how long it lasts; HL_CULL_PROF=1: the item's blocks counted too.",
+   "comment": "(CULL, a measurement) HL_CULL_LOG=<file>: the culling group's window (the calls of the item 0x8009bb80 with their ticks, the 20 us poll sleeps of f_800998a0 with their time and thread CPU cycles, the time of each rx_nvn_invalidate), written once to <file>; unset: nothing is measured (CULL) HL_CULL_AT=<s> (75), HL_CULL_SECS=<s> (6): when the window begins, from the start, and how long it lasts; HL_CULL_PROF=1: the item's blocks counted too.",
+   "documented_in": null,
+   "source": "comment at host/hl_cull.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_CULL_LOG",
+   "area": "native",
+   "group": "Native engine diagnostics",
+   "audience": "diagnostic",
+   "files": [
+    {
+     "path": "host/hl_cull.c",
+     "line": 117
+    }
+   ],
+   "default": "unset",
+   "values": "text (`1` named)",
+   "explanation": "(CULL, a measurement) HL_CULL_LOG=<file>: the culling group's window (the calls of the item 0x8009bb80 with their ticks, the 20 us poll sleeps of f_800998a0 with their time and thread CPU cycles, the time of each rx_nvn_invalidate), written once to <file>; unset: nothing is measured (CULL) HL_CULL_AT=<s> (75), HL_CULL_SECS=<s> (6): when the window begins, from the start, and how long it lasts; HL_CULL_PROF=1: the item's blocks counted too.",
+   "comment": "(CULL, a measurement) HL_CULL_LOG=<file>: the culling group's window (the calls of the item 0x8009bb80 with their ticks, the 20 us poll sleeps of f_800998a0 with their time and thread CPU cycles, the time of each rx_nvn_invalidate), written once to <file>; unset: nothing is measured (CULL) HL_CULL_AT=<s> (75), HL_CULL_SECS=<s> (6): when the window begins, from the start, and how long it lasts; HL_CULL_PROF=1: the item's blocks counted too.",
+   "documented_in": null,
+   "source": "comment at host/hl_cull.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_CULL_PROF",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_cull.c",
+     "line": 121
+    }
+   ],
+   "default": "off (unset)",
+   "values": "on or off (0, false, off, no and empty are off); the description names `1`",
+   "explanation": "(CULL, a measurement) HL_CULL_LOG=<file>: the culling group's window (the calls of the item 0x8009bb80 with their ticks, the 20 us poll sleeps of f_800998a0 with their time and thread CPU cycles, the time of each rx_nvn_invalidate), written once to <file>; unset: nothing is measured (CULL) HL_CULL_AT=<s> (75), HL_CULL_SECS=<s> (6): when the window begins, from the start, and how long it lasts; HL_CULL_PROF=1: the item's blocks counted too.",
+   "comment": "(CULL, a measurement) HL_CULL_LOG=<file>: the culling group's window (the calls of the item 0x8009bb80 with their ticks, the 20 us poll sleeps of f_800998a0 with their time and thread CPU cycles, the time of each rx_nvn_invalidate), written once to <file>; unset: nothing is measured (CULL) HL_CULL_AT=<s> (75), HL_CULL_SECS=<s> (6): when the window begins, from the start, and how long it lasts; HL_CULL_PROF=1: the item's blocks counted too.",
+   "documented_in": null,
+   "source": "comment at host/hl_cull.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_CULL_SECS",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_cull.c",
+     "line": 120
+    }
+   ],
+   "default": "unset",
+   "values": "text (`1` named)",
+   "explanation": "(CULL, a measurement) HL_CULL_LOG=<file>: the culling group's window (the calls of the item 0x8009bb80 with their ticks, the 20 us poll sleeps of f_800998a0 with their time and thread CPU cycles, the time of each rx_nvn_invalidate), written once to <file>; unset: nothing is measured (CULL) HL_CULL_AT=<s> (75), HL_CULL_SECS=<s> (6): when the window begins, from the start, and how long it lasts; HL_CULL_PROF=1: the item's blocks counted too.",
+   "comment": "(CULL, a measurement) HL_CULL_LOG=<file>: the culling group's window (the calls of the item 0x8009bb80 with their ticks, the 20 us poll sleeps of f_800998a0 with their time and thread CPU cycles, the time of each rx_nvn_invalidate), written once to <file>; unset: nothing is measured (CULL) HL_CULL_AT=<s> (75), HL_CULL_SECS=<s> (6): when the window begins, from the start, and how long it lasts; HL_CULL_PROF=1: the item's blocks counted too.",
+   "documented_in": null,
+   "source": "comment at host/hl_cull.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_CULL_WAKE",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_cull.c",
+     "line": 138
+    }
+   ],
+   "default": "unset",
+   "values": "text",
+   "explanation": "(CULL) HL_CULL_WAKE=<0|1> (1; 0 is the old 20 us poll): the culling group's wait for the other jobs' items (f_800998a0 polls its views with a 20 us SleepThread, a yield loop that spends a core) waits on an event instead: every atomic of the item's work wakes it, and it looks again at once; the jobs and what they compute are the same, the waiter only runs sooner. HL_CULL_WAKE_US=<us> (1000): the longest a wait lasts, for a store the wake does not see (rounded up to whole ms).",
+   "comment": "(CULL) HL_CULL_WAKE=<0|1> (1; 0 is the old 20 us poll): the culling group's wait for the other jobs' items (f_800998a0 polls its views with a 20 us SleepThread, a yield loop that spends a core) waits on an event instead: every atomic of the item's work wakes it, and it looks again at once; the jobs and what they compute are the same, the waiter only runs sooner. HL_CULL_WAKE_US=<us> (1000): the longest a wait lasts, for a store the wake does not see (rounded up to whole ms).",
+   "documented_in": null,
+   "source": "comment at host/hl_cull.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_CULL_WAKE_US",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_cull.c",
+     "line": 138
+    }
+   ],
+   "default": "unset",
+   "values": "text",
+   "explanation": "(CULL) HL_CULL_WAKE=<0|1> (1; 0 is the old 20 us poll): the culling group's wait for the other jobs' items (f_800998a0 polls its views with a 20 us SleepThread, a yield loop that spends a core) waits on an event instead: every atomic of the item's work wakes it, and it looks again at once; the jobs and what they compute are the same, the waiter only runs sooner. HL_CULL_WAKE_US=<us> (1000): the longest a wait lasts, for a store the wake does not see (rounded up to whole ms).",
+   "comment": "(CULL) HL_CULL_WAKE=<0|1> (1; 0 is the old 20 us poll): the culling group's wait for the other jobs' items (f_800998a0 polls its views with a 20 us SleepThread, a yield loop that spends a core) waits on an event instead: every atomic of the item's work wakes it, and it looks again at once; the jobs and what they compute are the same, the waiter only runs sooner. HL_CULL_WAKE_US=<us> (1000): the longest a wait lasts, for a store the wake does not see (rounded up to whole ms).",
+   "documented_in": null,
+   "source": "comment at host/hl_cull.c",
    "documented": true,
    "set_via": "In `hookshot_env.txt`, or in the environment.",
    "use": null
@@ -4341,6 +4467,69 @@
    "use": null
   },
   {
+   "name": "HL_REC_DEAD_HEAP",
+   "area": "native",
+   "group": "Hooks and tracing",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/nvn_native.c",
+     "line": 1807
+    }
+   ],
+   "default": "unset",
+   "values": "text",
+   "explanation": "(RECJOB1) HL_REC_DEAD_HEAP (default on; 0: off): the dead copies in a min-heap by `after`, with a short list beside it for the ones the replay has passed but a reference still holds. free_dead_copies above went through the whole list at every pass: every AddControlMemory and every sweep, under copy_lock, once the replay had moved past the least `after` (a pass is due after each submit the replay finishes), over the thousand or so copies released in the last frames: 1.0 us of every AddControlMemory's 2.0 held (HL_REC_LOCK_STAT, Market and Field), the six recording threads queueing behind it (3.3 us waited a call). The heap looks only at the copies whose `after` the replay has passed.",
+   "comment": "(RECJOB1) HL_REC_DEAD_HEAP (default on; 0: off): the dead copies in a min-heap by `after`, with a short list beside it for the ones the replay has passed but a reference still holds. free_dead_copies above went through the whole list at every pass: every AddControlMemory and every sweep, under copy_lock, once the replay had moved past the least `after` (a pass is due after each submit the replay finishes), over the thousand or so copies released in the last frames: 1.0 us of every AddControlMemory's 2.0 held (HL_REC_LOCK_STAT, Market and Field), the six recording threads queueing behind it (3.3 us waited a call). The heap looks only at the copies whose `after` the replay has passed.",
+   "documented_in": null,
+   "source": "comment at host/nvn_native.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_REC_LOCK_STAT",
+   "area": "native",
+   "group": "Hooks and tracing",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/nvn_native.c",
+     "line": 1665
+    }
+   ],
+   "default": "unset",
+   "values": "text (`1` named)",
+   "explanation": "(RECJOB1) HL_REC_LOCK_STAT=1: where the recording threads wait in the command buffer layer (a measurement: ns summed over all threads, logged every 60000 recordings): the copy_lock waits and holds of AddControlMemory and EndRecording, the pool lock, the dead copies' release, the sweep.",
+   "comment": "(RECJOB1) HL_REC_LOCK_STAT=1: where the recording threads wait in the command buffer layer (a measurement: ns summed over all threads, logged every 60000 recordings): the copy_lock waits and holds of AddControlMemory and EndRecording, the pool lock, the dead copies' release, the sweep.",
+   "documented_in": null,
+   "source": "comment at host/nvn_native.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_REC_REPLAYED_US",
+   "area": "native",
+   "group": "Hooks and tracing",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/nvn_native.c",
+     "line": 1777
+    }
+   ],
+   "default": "unset",
+   "values": "text",
+   "explanation": "(RECJOB1) HL_REC_REPLAYED_US=<us> (default 1000; 0: off): what the dead copies' release asks of the replay. rx_nvn_replayed() is a lock on the replay's present_mu and a vkGetSemaphoreCounterValue, and free_dead_copies called it under copy_lock at every AddControlMemory and every sweep: the six recording threads queued on copy_lock behind a driver call and a lock they share with the present (HL_REC_LOCK_STAT: 1.0 us of the 2.0 held by an AddControlMemory; \"ntdll, hookshot_vk, free_dead_copies\" is the stack of 65 of the Market's samples under it). With this switch AddControlMemory asks BEFORE it takes copy_lock, at most once in <us> across the threads (an older answer is used between; the count only rises, so an older answer lets go of less, never of a copy the replay has not passed), and not at all while no dead copy waits; the sweep uses the last answer.",
+   "comment": "(RECJOB1) HL_REC_REPLAYED_US=<us> (default 1000; 0: off): what the dead copies' release asks of the replay. rx_nvn_replayed() is a lock on the replay's present_mu and a vkGetSemaphoreCounterValue, and free_dead_copies called it under copy_lock at every AddControlMemory and every sweep: the six recording threads queued on copy_lock behind a driver call and a lock they share with the present (HL_REC_LOCK_STAT: 1.0 us of the 2.0 held by an AddControlMemory; \"ntdll, hookshot_vk, free_dead_copies\" is the stack of 65 of the Market's samples under it). With this switch AddControlMemory asks BEFORE it takes copy_lock, at most once in <us> across the threads (an older answer is used between; the count only rises, so an older answer lets go of less, never of a copy the replay has not passed), and not at all while no dead copy waits; the sweep uses the last answer.",
+   "documented_in": null,
+   "source": "comment at host/nvn_native.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
    "name": "HL_REGION_KEEP",
    "area": "native",
    "group": "Native engine",
@@ -5126,7 +5315,7 @@
     },
     {
      "path": "host/nvn_native.c",
-     "line": 3224
+     "line": 3371
     }
    ],
    "default": "unset",
@@ -5247,7 +5436,7 @@
     },
     {
      "path": "host/nvn_native.c",
-     "line": 1919
+     "line": 2051
     }
    ],
    "default": "unset",
@@ -5268,7 +5457,7 @@
    "files": [
     {
      "path": "host/nvn_native.c",
-     "line": 2557
+     "line": 2704
     }
    ],
    "default": "unset",
@@ -6954,7 +7143,7 @@
    "files": [
     {
      "path": "host/nvn_native.c",
-     "line": 2339
+     "line": 2486
     }
    ],
    "default": "0",
@@ -7084,7 +7273,7 @@
     },
     {
      "path": "host/nn_os_sync.c",
-     "line": 707
+     "line": 710
     }
    ],
    "default": "on (set at the start by host/hos_main.c; =0: off)",
@@ -7256,7 +7445,7 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 758
+     "line": 761
     }
    ],
    "default": "unset",
@@ -8946,7 +9135,7 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 922
+     "line": 925
     }
    ],
    "default": "off (unset)",
@@ -9072,7 +9261,7 @@
    "files": [
     {
      "path": "host/mkw_glue.c",
-     "line": 1478
+     "line": 1496
     }
    ],
    "default": "off (unset)",
@@ -9398,7 +9587,7 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 590
+     "line": 593
     }
    ],
    "default": "0",
@@ -9419,7 +9608,7 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 641
+     "line": 644
     }
    ],
    "default": "0",
@@ -9440,7 +9629,7 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 433
+     "line": 436
     }
    ],
    "default": "off (unset)",
@@ -9461,7 +9650,7 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 432
+     "line": 435
     }
    ],
    "default": "off (unset)",
@@ -9536,7 +9725,7 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 556
+     "line": 559
     }
    ],
    "default": "1",
@@ -9771,7 +9960,7 @@
    "files": [
     {
      "path": "host/nvn_native.c",
-     "line": 2121
+     "line": 2268
     }
    ],
    "default": "unset",
@@ -9792,7 +9981,7 @@
    "files": [
     {
      "path": "host/nvn_native.c",
-     "line": 1961
+     "line": 2093
     }
    ],
    "default": "unset",
@@ -9813,7 +10002,7 @@
    "files": [
     {
      "path": "host/nvn_native.c",
-     "line": 2904
+     "line": 3051
     }
    ],
    "default": "off (unset)",
@@ -9985,7 +10174,7 @@
    "files": [
     {
      "path": "host/nvn_native.c",
-     "line": 1837
+     "line": 1969
     }
    ],
    "default": "off (unset)",
@@ -10048,7 +10237,7 @@
    "files": [
     {
      "path": "host/nvn_native.c",
-     "line": 2052
+     "line": 2187
     }
    ],
    "default": "unset",
@@ -10069,7 +10258,7 @@
    "files": [
     {
      "path": "host/nvn_native.c",
-     "line": 3868
+     "line": 4015
     }
    ],
    "default": "off (unset)",
@@ -10132,7 +10321,7 @@
    "files": [
     {
      "path": "host/nvn_native.c",
-     "line": 2698
+     "line": 2845
     }
    ],
    "default": "unset",
@@ -10153,12 +10342,12 @@
    "files": [
     {
      "path": "host/nvn_native.c",
-     "line": 2703
+     "line": 2850
     }
    ],
    "default": "unset",
    "values": "text",
-   "explanation": "undocumented: host/nvn_native.c:2703 (in `watch_draw()`) reads it as a text value: `const char *only = getenv(\"HOS_NVN_WATCH_DRAW_THREAD\");`. No comment in the source says what it changes.",
+   "explanation": "undocumented: host/nvn_native.c:2850 (in `watch_draw()`) reads it as a text value: `const char *only = getenv(\"HOS_NVN_WATCH_DRAW_THREAD\");`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -10174,7 +10363,7 @@
    "files": [
     {
      "path": "host/nvn_native.c",
-     "line": 2390
+     "line": 2537
     }
    ],
    "default": "0",
@@ -10195,7 +10384,7 @@
    "files": [
     {
      "path": "host/nvn_native.c",
-     "line": 2631
+     "line": 2778
     }
    ],
    "default": "0",
@@ -10740,7 +10929,7 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 1058
+     "line": 1061
     }
    ],
    "default": "on (set at the start by host/hos_main.c; =0: off)",
@@ -10866,11 +11055,11 @@
    "files": [
     {
      "path": "host/mkw_glue.c",
-     "line": 974
+     "line": 992
     },
     {
      "path": "host/mkw_glue.c",
-     "line": 1407
+     "line": 1425
     },
     {
      "path": "host/posix/prof.c",
@@ -10899,7 +11088,7 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 1041
+     "line": 1044
     }
    ],
    "default": "the engine's own value",
@@ -10920,7 +11109,7 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 1161
+     "line": 1163
     }
    ],
    "default": "off (unset)",
@@ -11004,7 +11193,7 @@
    "files": [
     {
      "path": "host/nvn_native.c",
-     "line": 1830
+     "line": 1962
     }
    ],
    "default": "unset",
@@ -11050,7 +11239,7 @@
     },
     {
      "path": "host/rx_backend.c",
-     "line": 736
+     "line": 739
     }
    ],
    "default": "off (unset)",
@@ -11222,7 +11411,7 @@
    "files": [
     {
      "path": "host/mkw_glue.c",
-     "line": 1409
+     "line": 1427
     },
     {
      "path": "host/posix/prof.c",
@@ -11247,7 +11436,7 @@
    "files": [
     {
      "path": "host/mkw_glue.c",
-     "line": 1411
+     "line": 1429
     },
     {
      "path": "host/posix/prof.c",
@@ -11272,7 +11461,7 @@
    "files": [
     {
      "path": "host/mkw_glue.c",
-     "line": 1004
+     "line": 1022
     },
     {
      "path": "host/posix/prof.c",
@@ -11297,7 +11486,7 @@
    "files": [
     {
      "path": "host/mkw_glue.c",
-     "line": 1309
+     "line": 1327
     }
    ],
    "default": "off (unset)",
@@ -11318,7 +11507,7 @@
    "files": [
     {
      "path": "host/mkw_glue.c",
-     "line": 1307
+     "line": 1325
     }
    ],
    "default": "unset",
@@ -11339,7 +11528,7 @@
    "files": [
     {
      "path": "host/mkw_glue.c",
-     "line": 1390
+     "line": 1408
     }
    ],
    "default": "off (unset)",
@@ -11360,7 +11549,7 @@
    "files": [
     {
      "path": "host/mkw_glue.c",
-     "line": 1307
+     "line": 1325
     }
    ],
    "default": "unset",
@@ -11632,12 +11821,12 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 456
+     "line": 459
     }
    ],
    "default": "unset",
    "values": "text",
-   "explanation": "undocumented: host/nn_os_sync.c:456 (in `spin_begin()`) reads it as a text value: `if (adaptive < 0) adaptive = getenv(\"HOS_SPIN_ALWAYS\") == NULL;`. No comment in the source says what it changes.",
+   "explanation": "undocumented: host/nn_os_sync.c:459 (in `spin_begin()`) reads it as a text value: `if (adaptive < 0) adaptive = getenv(\"HOS_SPIN_ALWAYS\") == NULL;`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -11678,7 +11867,7 @@
     },
     {
      "path": "host/nn_os_sync.c",
-     "line": 448
+     "line": 451
     }
    ],
    "default": "unset",
@@ -11699,7 +11888,7 @@
    "files": [
     {
      "path": "host/mkw_glue.c",
-     "line": 897
+     "line": 915
     }
    ],
    "default": "unset",
@@ -11934,7 +12123,7 @@
    "files": [
     {
      "path": "host/mkw_glue.c",
-     "line": 1405
+     "line": 1423
     },
     {
      "path": "host/posix/prof.c",
@@ -12425,7 +12614,7 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 919
+     "line": 922
     }
    ],
    "default": "off (unset)",
@@ -12446,7 +12635,7 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 982
+     "line": 985
     }
    ],
    "default": "unset",
@@ -12467,12 +12656,12 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 984
+     "line": 987
     }
    ],
    "default": "unset",
    "values": "text",
-   "explanation": "undocumented: host/nn_os_sync.c:984 (in `who_note_wait()`) reads it as a text value: `const char *l = getenv(\"HOS_WAIT_WHO_LR\");`. No comment in the source says what it changes.",
+   "explanation": "undocumented: host/nn_os_sync.c:987 (in `who_note_wait()`) reads it as a text value: `const char *l = getenv(\"HOS_WAIT_WHO_LR\");`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -12488,7 +12677,7 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 816
+     "line": 819
     }
    ],
    "default": "off (unset)",
@@ -12509,7 +12698,7 @@
    "files": [
     {
      "path": "host/mkw_glue.c",
-     "line": 1413
+     "line": 1431
     },
     {
      "path": "host/posix/prof.c",
@@ -12534,7 +12723,7 @@
    "files": [
     {
      "path": "host/mkw_glue.c",
-     "line": 1191
+     "line": 1209
     }
    ],
    "default": "off (unset)",
@@ -12555,7 +12744,7 @@
    "files": [
     {
      "path": "host/mkw_glue.c",
-     "line": 1249
+     "line": 1267
     }
    ],
    "default": "unset",
@@ -12576,7 +12765,7 @@
    "files": [
     {
      "path": "host/mkw_glue.c",
-     "line": 1246
+     "line": 1264
     }
    ],
    "default": "unset",
@@ -12597,7 +12786,7 @@
    "files": [
     {
      "path": "host/mkw_glue.c",
-     "line": 1415
+     "line": 1433
     }
    ],
    "default": "off (unset)",
@@ -17817,7 +18006,7 @@
     },
     {
      "path": "nx2/hl_gates.py",
-     "line": 580
+     "line": 589
     }
    ],
    "default": "off (unset)",
@@ -22172,7 +22361,7 @@
     },
     {
      "path": "host/nvn_native.c",
-     "line": 2112
+     "line": 2259
     }
    ],
    "default": "unset",
@@ -26287,7 +26476,7 @@
     },
     {
      "path": "host/nvn_native.c",
-     "line": 2790
+     "line": 2937
     }
    ],
    "default": "off (unset)",

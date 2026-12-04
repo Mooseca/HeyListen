@@ -678,9 +678,27 @@ static int crash_driver_module(const char *m) {   /* (the graphics drivers' own 
     }
     return 0;
 }
+/* (CRASH0412) a capture or overlay tool hooked into the game (OBS-like graphics hooks, RivaTuner, ReShade, the stores' overlays): a fault in its
+   own module is not ours, and the report said "our own code used an object it did not get" for a null read in it (4 reports of
+   we-graphics-hook64.dll+0xdfcd, 1 of RTSSHooks64.dll, v0.4.4) */
+static int crash_overlay_module(const char *m) {
+    static const char *const parts[] = {"graphics-hook", "rtsshooks", "gameoverlay", "overlay", "reshade", "nvspcap", "medal", "dxtory", "fraps"};
+    char low[64];
+    size_t n = 0;
+    for (; m[n] && n + 1 < sizeof low; n++) low[n] = (char)(m[n] >= 'A' && m[n] <= 'Z' ? m[n] | 0x20 : m[n]);
+    low[n] = 0;
+    for (size_t i = 0; i < sizeof parts / sizeof parts[0]; i++)
+        if (strstr(low, parts[i])) return 1;
+    return 0;
+}
 static void crash_context_lines(DWORD code, int write, uint64_t address, uint64_t guest, const char *module) {
     const char *how = write ? "write" : "read";
-    if (code == 0xc0000005u && address < 0x10000)
+    if (code == 0xc0000005u && crash_overlay_module(module))
+        hos_log("CRASH: diagnosis: a fault in an overlay or capture tool hooked into the game (%s), exception %#lx: not HeyListen's code; turn the tool off", module,
+                (unsigned long)code);
+    else if (code == 0xc0000005u && crash_driver_module(module))
+        hos_log("CRASH: diagnosis: a fault in the graphics driver (%s), exception %#lx", module, (unsigned long)code);
+    else if (code == 0xc0000005u && address < 0x10000)
         hos_log("CRASH: diagnosis: a host %s through a null pointer (+%#llx) in %s: our own code used an object it did not get", how,
                 (unsigned long long)address, module);
     else if (code == 0xc0000005u && guest < 0x10000)

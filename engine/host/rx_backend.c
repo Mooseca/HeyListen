@@ -703,7 +703,10 @@ void rx_nvn_write_texels(const nvn_tex *t, unsigned level, unsigned layer0, cons
 void rx_nvn_invalidate(uint64_t gpu, uint64_t size) {
     /* The callback can wait for replay or GPU write-back: let another guest thread use this core meanwhile. */
     const int away = hos_vcore_away();
+    extern void hl_cull_inval(uint64_t, int64_t, int64_t);   /* (host/hl_cull.c: HL_CULL_LOG's window times it) */
+    const int64_t t0 = hos_now_ns();
     vk ? vk->nvn_invalidate(gpu, size) : wgr_nvn_invalidate(gpu, size);
+    hl_cull_inval(size, t0, hos_now_ns());
     if (away) hos_vcore_back();
 }
 int rx_guest_imported(uint64_t lo, uint64_t hi) {
