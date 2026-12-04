@@ -7273,7 +7273,7 @@
     },
     {
      "path": "host/nn_os_sync.c",
-     "line": 707
+     "line": 710
     }
    ],
    "default": "on (set at the start by host/hos_main.c; =0: off)",
@@ -7445,7 +7445,7 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 758
+     "line": 761
     }
    ],
    "default": "unset",
@@ -9135,7 +9135,7 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 922
+     "line": 925
     }
    ],
    "default": "off (unset)",
@@ -9261,7 +9261,7 @@
    "files": [
     {
      "path": "host/mkw_glue.c",
-     "line": 1478
+     "line": 1496
     }
    ],
    "default": "off (unset)",
@@ -9587,7 +9587,7 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 590
+     "line": 593
     }
    ],
    "default": "0",
@@ -9608,7 +9608,7 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 641
+     "line": 644
     }
    ],
    "default": "0",
@@ -9629,7 +9629,7 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 433
+     "line": 436
     }
    ],
    "default": "off (unset)",
@@ -9650,7 +9650,7 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 432
+     "line": 435
     }
    ],
    "default": "off (unset)",
@@ -9725,7 +9725,7 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 556
+     "line": 559
     }
    ],
    "default": "1",
@@ -10929,7 +10929,7 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 1058
+     "line": 1061
     }
    ],
    "default": "on (set at the start by host/hos_main.c; =0: off)",
@@ -11055,11 +11055,11 @@
    "files": [
     {
      "path": "host/mkw_glue.c",
-     "line": 974
+     "line": 992
     },
     {
      "path": "host/mkw_glue.c",
-     "line": 1407
+     "line": 1425
     },
     {
      "path": "host/posix/prof.c",
@@ -11088,7 +11088,7 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 1041
+     "line": 1044
     }
    ],
    "default": "the engine's own value",
@@ -11109,7 +11109,7 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 1161
+     "line": 1163
     }
    ],
    "default": "off (unset)",
@@ -11411,7 +11411,7 @@
    "files": [
     {
      "path": "host/mkw_glue.c",
-     "line": 1409
+     "line": 1427
     },
     {
      "path": "host/posix/prof.c",
@@ -11436,7 +11436,7 @@
    "files": [
     {
      "path": "host/mkw_glue.c",
-     "line": 1411
+     "line": 1429
     },
     {
      "path": "host/posix/prof.c",
@@ -11461,7 +11461,7 @@
    "files": [
     {
      "path": "host/mkw_glue.c",
-     "line": 1004
+     "line": 1022
     },
     {
      "path": "host/posix/prof.c",
@@ -11486,7 +11486,7 @@
    "files": [
     {
      "path": "host/mkw_glue.c",
-     "line": 1309
+     "line": 1327
     }
    ],
    "default": "off (unset)",
@@ -11507,7 +11507,7 @@
    "files": [
     {
      "path": "host/mkw_glue.c",
-     "line": 1307
+     "line": 1325
     }
    ],
    "default": "unset",
@@ -11528,7 +11528,7 @@
    "files": [
     {
      "path": "host/mkw_glue.c",
-     "line": 1390
+     "line": 1408
     }
    ],
    "default": "off (unset)",
@@ -11549,7 +11549,7 @@
    "files": [
     {
      "path": "host/mkw_glue.c",
-     "line": 1307
+     "line": 1325
     }
    ],
    "default": "unset",
@@ -11821,12 +11821,12 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 456
+     "line": 459
     }
    ],
    "default": "unset",
    "values": "text",
-   "explanation": "undocumented: host/nn_os_sync.c:456 (in `spin_begin()`) reads it as a text value: `if (adaptive < 0) adaptive = getenv(\"HOS_SPIN_ALWAYS\") == NULL;`. No comment in the source says what it changes.",
+   "explanation": "undocumented: host/nn_os_sync.c:459 (in `spin_begin()`) reads it as a text value: `if (adaptive < 0) adaptive = getenv(\"HOS_SPIN_ALWAYS\") == NULL;`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -11867,7 +11867,7 @@
     },
     {
      "path": "host/nn_os_sync.c",
-     "line": 448
+     "line": 451
     }
    ],
    "default": "unset",
@@ -11888,7 +11888,7 @@
    "files": [
     {
      "path": "host/mkw_glue.c",
-     "line": 897
+     "line": 915
     }
    ],
    "default": "unset",
@@ -12123,7 +12123,7 @@
    "files": [
     {
      "path": "host/mkw_glue.c",
-     "line": 1405
+     "line": 1423
     },
     {
      "path": "host/posix/prof.c",
@@ -12614,7 +12614,7 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 919
+     "line": 922
     }
    ],
    "default": "off (unset)",
@@ -12635,7 +12635,7 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 982
+     "line": 985
     }
    ],
    "default": "unset",
@@ -12656,12 +12656,12 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 984
+     "line": 987
     }
    ],
    "default": "unset",
    "values": "text",
-   "explanation": "undocumented: host/nn_os_sync.c:984 (in `who_note_wait()`) reads it as a text value: `const char *l = getenv(\"HOS_WAIT_WHO_LR\");`. No comment in the source says what it changes.",
+   "explanation": "undocumented: host/nn_os_sync.c:987 (in `who_note_wait()`) reads it as a text value: `const char *l = getenv(\"HOS_WAIT_WHO_LR\");`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -12677,7 +12677,7 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 816
+     "line": 819
     }
    ],
    "default": "off (unset)",
@@ -12698,7 +12698,7 @@
    "files": [
     {
      "path": "host/mkw_glue.c",
-     "line": 1413
+     "line": 1431
     },
     {
      "path": "host/posix/prof.c",
@@ -12723,7 +12723,7 @@
    "files": [
     {
      "path": "host/mkw_glue.c",
-     "line": 1191
+     "line": 1209
     }
    ],
    "default": "off (unset)",
@@ -12744,7 +12744,7 @@
    "files": [
     {
      "path": "host/mkw_glue.c",
-     "line": 1249
+     "line": 1267
     }
    ],
    "default": "unset",
@@ -12765,7 +12765,7 @@
    "files": [
     {
      "path": "host/mkw_glue.c",
-     "line": 1246
+     "line": 1264
     }
    ],
    "default": "unset",
@@ -12786,7 +12786,7 @@
    "files": [
     {
      "path": "host/mkw_glue.c",
-     "line": 1415
+     "line": 1433
     }
    ],
    "default": "off (unset)",
