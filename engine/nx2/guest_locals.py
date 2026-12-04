@@ -121,6 +121,19 @@ def vlocals_k():
     return int(v)
 
 
+def vlocals_names():
+    """A64_HOT_VLOCALS_FUNCS (lift time; unset or `all`: every hot function): a file, one `f_<address>` a line, naming the hot functions
+    that get A64_HOT_VLOCALS. The others are written as without the option, to the byte (static counts choose them: the option
+    removes context accesses and adds host stack accesses, and wins only in some functions)"""
+    v = os.environ.get("A64_HOT_VLOCALS_FUNCS", "").strip()
+    if v.lower() in ("", "all"):
+        return None
+    if not os.path.isfile(v):
+        raise SystemExit("A64_HOT_VLOCALS_FUNCS=%s: not a file" % v)
+    with open(v, encoding="ascii") as f:
+        return {w for line in f for w in line.split()[:1] if w.startswith("f_")}
+
+
 def hot_flags():
     """A64_HOT_FLAGS (lift time, so in the lift key; on unless 0, since LIFT1 proved it exact and cheaper): the hot functions get the four flags as C locals (LIFT1, game-cpu.md
     "Seventeenth session"), as every other function has them: a compare and the branch that reads it become one host compare and the
@@ -169,6 +182,9 @@ def keep_hot(lifter):
     lifter.hotflags = (hot - lifter.no_local) if hot_flags() else set()   # (before the union: what an edit, a gate or a splice names stays)
     if not (hot_locals() or hot_vlocals()):
         lifter.no_local |= hot
+    elif not hot_locals() and vlocals_names() is not None:   # (A64_HOT_VLOCALS_FUNCS: the others keep the context, as without the option)
+        names_v = vlocals_names()
+        lifter.no_local |= {e for e in hot if lifter.fname(e) not in names_v}
     lifter.plain1 |= hot - lifter.plain0
     return len(hot)
 
