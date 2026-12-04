@@ -226,20 +226,20 @@
    "files": [
     {
      "path": "nx2/guest_locals.py",
-     "line": 104
+     "line": 106
     },
     {
      "path": "nx2/guest_locals.py",
-     "line": 109
+     "line": 111
     }
    ],
    "default": "0",
-   "values": "a whole number",
-   "explanation": "undocumented: nx2/guest_locals.py:104 reads it as a number: `v = os.environ.get(\"A64_HOT_FLAGS\", \"0\").strip().lower()`. No comment in the source says what it changes.",
+   "values": "a whole number (`1` in the description)",
+   "explanation": "Lift time, off by default (LIFT1, `nx2/guest_locals.py`): the hot functions keep the four flags in C locals as every other function does, so a compare and its branch fuse into one host compare and the flag bytes reach the context only where control leaves the function. Ideas of totk-pc-recomp and SavageWindRecomp (MIT).",
    "comment": null,
-   "documented_in": null,
-   "source": "undocumented",
-   "documented": false,
+   "documented_in": "development.md",
+   "source": "development.md",
+   "documented": true,
    "set_via": "In the build's environment (the builder or the command line), before the build runs.",
    "use": null
   },
@@ -347,12 +347,12 @@
    "files": [
     {
      "path": "nx2/guest_locals.py",
-     "line": 147
+     "line": 151
     }
    ],
    "default": "",
    "values": "text",
-   "explanation": "undocumented: nx2/guest_locals.py:147 reads it as a text value: `v = os.environ.get(\"A64_LOCAL_FUNCS\", \"\").strip()`. No comment in the source says what it changes.",
+   "explanation": "undocumented: nx2/guest_locals.py:151 reads it as a text value: `v = os.environ.get(\"A64_LOCAL_FUNCS\", \"\").strip()`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -665,12 +665,12 @@
    "files": [
     {
      "path": "nx2/guest_locals.py",
-     "line": 330
+     "line": 334
     }
    ],
    "default": "unset",
    "values": "text",
-   "explanation": "undocumented: nx2/guest_locals.py:330 reads it as a text value: `os.environ[\"A64_VBYTES\"] = os.environ[\"A64_VMOVES\"] = \"0\"`. No comment in the source says what it changes.",
+   "explanation": "undocumented: nx2/guest_locals.py:334 reads it as a text value: `os.environ[\"A64_VBYTES\"] = os.environ[\"A64_VMOVES\"] = \"0\"`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -711,12 +711,12 @@
    "files": [
     {
      "path": "nx2/guest_locals.py",
-     "line": 330
+     "line": 334
     }
    ],
    "default": "unset",
    "values": "text",
-   "explanation": "undocumented: nx2/guest_locals.py:330 reads it as a text value: `os.environ[\"A64_VBYTES\"] = os.environ[\"A64_VMOVES\"] = \"0\"`. No comment in the source says what it changes.",
+   "explanation": "undocumented: nx2/guest_locals.py:334 reads it as a text value: `os.environ[\"A64_VBYTES\"] = os.environ[\"A64_VMOVES\"] = \"0\"`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",

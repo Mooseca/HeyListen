@@ -101,6 +101,8 @@ def hot_flags():
     operands, the packed form only where something reads it) and SavageWindRecomp's tools/flags.py (MIT, Revivedx and contributors,
     built on LAS Recomp: a jump out stores flags only when the target can read them), here on this lifter's own flag locals
     (a64_lift.localize_regs) plus a text pass for the two helpers that write the flags through the context pointer"""
+    # A64_HOT_FLAGS=1 (lift time, off by default): the hot functions keep n, z, c, v in C locals, so a compare and its branch fuse and the flag bytes are
+    # stored to the context only where control leaves the function (the other 99.9 % of the code does this already)
     v = os.environ.get("A64_HOT_FLAGS", "0").strip().lower()
     if v in ("", "0", "off", "false", "no"):
         return False
@@ -109,8 +111,9 @@ def hot_flags():
     raise SystemExit("A64_HOT_FLAGS=%s: 1 or 0" % os.environ.get("A64_HOT_FLAGS"))
 
 
-# the scalar FCMP's fast path as plain1 writes it, `{ if (!a64_fcmp32(c,A,B)) <exact block> }`, and the FP blocks' commit of its flags
-FCMP_SITE = re.compile(r"\{ if \(!a64_fcmp(32|64)\(c,([^,;()]+),([^,;()]+)\)\) (\{ uint64_t _a=0,_b=0; [^\n]*?c->v=0; \} \}) \}")
+# the scalar FCMP's fast path as plain1 writes it, `if (!a64_fcmp32(c,A,B))` (its exact block follows, with the flag stores the dead-flag pass
+# left), and the FP blocks' commit of its flags
+FCMP_CALL = re.compile(r"a64_fcmp(32|64)\(c,([^,;()]+),([^,;()]+)\)")
 FCMP_COMMIT = re.compile(r"a64_bk_fcmp_commit\(c, (\w+)\);")
 FLAG_HELPERS = ("a64_fcmp32(", "a64_fcmp64(", "a64_fcmp_set(", "a64_bk_fcmp_commit(", "a64_set_nzcv(", "nzcv")
 
@@ -119,8 +122,9 @@ def fuse_flags(text):
     """(text, ok): a hot function's text with the two helpers that write the flags through `c` (a64_fcmp32/64 and the FP blocks' commit)
     written out as the flags' own stores (`c->n = ...`), where the lift's flag locals can rename them. ok is False when anything else of
     the text still names a flag helper: that function keeps its flags in the context"""
-    text = FCMP_SITE.sub(lambda m: "{ const uint32_t _fk = a64_fcmp%sk(c,%s,%s); if (_fk) { c->n=(uint8_t)(_fk&1); c->z=(uint8_t)(_fk>>1&1); "
-                         "c->c=(uint8_t)!(_fk&1); c->v=0; } else %s }" % (m.group(1), m.group(2), m.group(3), m.group(4)), text)
+    # (the helper's own result: 1 when it set the flags, which it writes all four of; the code form a64_fcmp32k gives is the same compare)
+    text = FCMP_CALL.sub(lambda m: "({ const uint32_t _fk = a64_fcmp%sk(c,%s,%s); if (_fk) { c->n=(uint8_t)(_fk&1); c->z=(uint8_t)(_fk>>1&1); "
+                         "c->c=(uint8_t)!(_fk&1); c->v=0; } _fk != 0; })" % (m.group(1), m.group(2), m.group(3)), text)
     text = FCMP_COMMIT.sub(lambda m: "{ const uint32_t _bf = %s; c->n = (uint8_t)(_bf & 1u); c->z = (uint8_t)(_bf >> 1 & 1u); "
                            "c->c = (uint8_t)!(_bf & 1u); c->v = 0; }" % m.group(1), text)
     return text, not any(h in text for h in FLAG_HELPERS)
