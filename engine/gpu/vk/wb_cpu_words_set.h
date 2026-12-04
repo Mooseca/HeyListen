@@ -7,6 +7,7 @@
 // vectors sort and merge every submission's new words and binary-search them per run; this keeps each 4 KB page's words as a 512-bit mask in an
 // open-addressed table: a word is one hash probe and one bit, and the words of a run come out in address order, page by page, as the sorted
 // form gave them.
+#include <algorithm>
 #include <cstdint>
 #include <cstring>
 #include <vector>
@@ -34,7 +35,7 @@ public:
     size_t size() const { return words_; }
     bool empty() const { return words_ == 0; }
     void clear() {
-        if (words_ || used_) std::memset(slots_.data(), 0, slots_.size() * sizeof(Slot));
+        if (words_ || used_) std::fill(slots_.begin(), slots_.end(), Slot{});   // (Slot has member initialisers: no memset, GCC -Wclass-memaccess)
         words_ = 0, used_ = 0, min_page_ = ~0ull, max_page_ = 0;
     }
     // fn(word address) for each word w with first <= w < last, in address order (first is a multiple of 8)
