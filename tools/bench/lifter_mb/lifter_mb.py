@@ -129,6 +129,8 @@ DRIVER = r"""
 #include "a64.h"
 uint8_t a64_dirty[A64_DIRTY_PAGES];
 void a64_poll(Ctx *c) { c->poll = 0; }
+void hos_fpcr_follow(void) {}
+void hos_fpcr_sync(Ctx *c) { (void)c; }
 __attribute__((noinline)) void a64_mb_call(Ctx *c) { c->x[9] += 1; }
 #define KER(n, k) void K_##n##_base(Ctx *); void K_##n##_new(Ctx *);
 #include "kernels.h"
@@ -202,6 +204,7 @@ def main():
     p.add_argument("--locals", action="store_true", help="the new variant is the hot text with general registers as locals (A64_HOT_LOCALS)")
     p.add_argument("--vlocals", action="store_true", help="(LIFT1) the new variant keeps the vector registers as 128-bit locals")
     p.add_argument("--vcalls", action="store_true", help="(LIFT1) with --vlocals: a call between the repeats, in both variants")
+    p.add_argument("--native", action="store_true", help="(LIFT1) install nx2/nativefp.py's A64_NATIVE_FP text and helpers, as the game's lift has them")
     a = p.parse_args()
     out = os.path.abspath(a.out)
     os.makedirs(out, exist_ok=True)
@@ -214,6 +217,10 @@ def main():
     build_emit.build = lambda force=False: dll
     import a64emit
     import a64_lift
+    if a.native:   # (LIFT1) the game's hot text: A64_NATIVE_FP's helpers (nx2/nativefp.py), as the lift installs them
+        import fastvec
+        import nativefp
+        nativefp.install()
     import a64_rtgen
     import rtgen
     rtgen.write(out)

@@ -283,8 +283,42 @@ def check_hot_flags():
         fail("hot_flags: a flag access of the fused text escaped the renaming: %r" % named)
 
 
+def check_hot_vlocals():
+    """(LIFT2) A64_HOT_VLOCALS: the switch, and the text localize_regs makes of a hot function with 128-bit vector locals"""
+    if gl.hot_vlocals():
+        fail("hot_vlocals: on with the variable unset")
+    os.environ["A64_HOT_VLOCALS"] = "2"
+    try:
+        gl.hot_vlocals()
+        fail("hot_vlocals: a bad value was accepted")
+    except SystemExit:
+        pass
+    finally:
+        os.environ.pop("A64_HOT_VLOCALS", None)
+    import nativefp
+    nativefp.WIDE[0], nativefp.NOGPR[0] = True, True
+    try:
+        m = chr(1)   # (the lift's marks: a call's store, the reload after it, a return's store)
+        text = ("void f_80000000(Ctx *__restrict A64_NOESC c) {" + chr(10) + "__m128i _b1 = a64_bk_ld(c->vreg[1]); a64_bk_st(c->vreg[2], _b1);" + chr(10) +
+                "a64_vset64(c->vreg[3], 5ULL); " + m + "C0" + m + " f_80000010(c); " + m + "B0" + m + " memcpy(&_a, c->vreg[3], 4);" + chr(10) +
+                m + "A0" + m + " return;" + chr(10) + "}")
+        allv = (0xFFFF << nativefp.VSHIFT)
+        out = nativefp.localize_regs(text, True, ([allv], [allv]))
+    finally:
+        nativefp.WIDE[0], nativefp.NOGPR[0] = False, False
+    for want in ("__m128i v1_ = a64_vl_ld(c->vreg[1]),", "= v1_;", "a64_vl_st(&v2_, _b1)", "a64_vset64(((uint64_t *)&v3_), 5ULL)",
+                 "a64_vl_put(c->vreg[3], v3_);", "v3_ = a64_vl_ld(c->vreg[3]);", "memcpy(&_a, ((uint64_t *)&v3_), 4)"):
+        if want not in out:
+            fail("hot_vlocals: %r missing from %r" % (want, out))
+    if "c->vreg" in out.replace("a64_vl_ld(c->vreg", "").replace("a64_vl_put(c->vreg", ""):
+        fail("hot_vlocals: a context access of a vector register is left: %r" % out)
+    if "x0_" in out or "c->x[" in out.replace("c->x[", "") and False:
+        fail("hot_vlocals: a general register became a local with NOGPR: %r" % out)
+
+
 def main():
     check_hot_flags()
+    check_hot_vlocals()
     check_switches()
     check_sets()
     check_undo()

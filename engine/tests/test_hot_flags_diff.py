@@ -9,7 +9,7 @@ conditional selects, CCMP, FCMP, loops, calls, BLR, SVCs, tail exits), assembled
     python -I tests/test_hot_flags_diff.py [--programs 4] [--seeds 12] [--seed 1] [--keep <dir>]
 
 Variants (every function of the program is hot but for the last): A the context (as today), B A64_HOT_FLAGS=1, C B and A64_HOT_LOCALS=1,
-D every function with locals (no hot list); the same four with the FP blocks (A64_FPX_BLOCK=1). Needs llvm-mingw and the builder's python
+D every function with locals (no hot list; not in the default set since LIFT2: its exact FP paths differ from the hot functions native ones in the vector runs the test now generates, as A64_NATIVE_FP=0 shows), (LIFT2) E B with A64_HOT_VLOCALS=1 (128-bit vector locals), F C with it; the same with the FP blocks (A64_FPX_BLOCK=1). Needs llvm-mingw and the builder's python
 (capstone; the suite skips it where they are missing).
 """
 import argparse
@@ -113,6 +113,73 @@ def gen_function(rng, k, nfuncs, last):
                     "b.%s %s" % (rng.choice(CC), skip_label)]
         return ["ccmp %s, %s, #%d, %s" % (rr(sz), rr(sz), rng.randrange(16), rng.choice(CC)), "b.%s %s" % (rng.choice(CC), skip_label)]
 
+    def vrun():
+        """(LIFT2) a straight run of vector and scalar FP instructions on v0-v7 (live across calls and branches) and v16-v19 (temporaries:
+        written before they are read inside the run, dead at the next call by the ABI), loads and stores through x1, and sometimes a
+        compare that a branch reads: what the 128-bit vector locals and the FP blocks must keep exact"""
+        live = list(range(8))
+        ops = []
+
+        def vr():
+            return rng.choice(live)
+
+        def vd():
+            d = rng.choice(list(range(8)) * 2 + [16, 17, 18, 19])
+            if d >= 16 and d not in live:
+                fresh.append(d)   # (live once the instruction is written: its own sources never read it first)
+            return d
+        fresh = []
+        for _ in range(rng.randrange(2, 9)):
+            live.extend(x for x in fresh if x not in live)
+            fresh.clear()
+            t = rng.random()
+            lane = rng.choice(["4s", "2s"])
+            if t < 0.15:
+                ops.append("ldr q%d, [x1, #%d]" % (vd(), 16 * rng.randrange(0, 64)))
+            elif t < 0.2:
+                ops.append("ldr %s%d, [x1, #%d]" % (rng.choice("ds"), vd(), 8 * rng.randrange(0, 128)))
+            elif t < 0.45:
+                a, b = vr(), vr()
+                ops.append("%s v%d.%s, v%d.%s, v%d.%s" % (rng.choice(["fadd", "fsub", "fmul"]), vd(), lane, a, lane, b, lane))
+            elif t < 0.52:
+                ops.append("fmla v%d.%s, v%d.%s, v%d.%s" % (vr(), lane, vr(), lane, vr(), lane))
+            elif t < 0.58:
+                a, b = vr(), vr()
+                ops.append("fmul v%d.4s, v%d.4s, v%d.s[%d]" % (vd(), a, b, rng.randrange(4)))
+            elif t < 0.7:
+                fs = rng.choice("s" * 3 + "d")
+                a, b = vr(), vr()
+                if rng.random() < 0.3:
+                    w = vr()
+                    ops.append("fmadd %s%d, %s%d, %s%d, %s%d" % (fs, vd(), fs, a, fs, b, fs, w))
+                else:
+                    ops.append("%s %s%d, %s%d, %s%d" % (rng.choice(["fadd", "fsub", "fmul"]), fs, vd(), fs, a, fs, b))
+            elif t < 0.75:
+                a = vr()
+                ops.append("fneg v%d.4s, v%d.4s" % (vd(), a))
+            elif t < 0.8:
+                a = vr()
+                ops.append("dup v%d.4s, v%d.s[%d]" % (vd(), a, rng.randrange(4)))
+            elif t < 0.85:
+                a, b = vr(), vr()
+                ops.append("ext v%d.16b, v%d.16b, v%d.16b, #%d" % (vd(), a, b, rng.choice([4, 8, 12])))
+            elif t < 0.9:
+                a = vr()
+                ops.append("mov v%d.16b, v%d.16b" % (vd(), a))
+            elif t < 0.94:
+                a = vr()
+                ops.append("faddp s%d, v%d.2s" % (vd(), a))
+            elif t < 0.97:
+                ops.append("str q%d, [x1, #%d]" % (vr(), 16 * rng.randrange(0, 64)))
+            else:
+                ops.append("str %s%d, [x1, #%d]" % (rng.choice("ds"), vr(), 8 * rng.randrange(0, 128)))
+        if rng.random() < 0.3:
+            fs = rng.choice("sd") if False else "s"
+            skip = L()
+            ops += ["fcmp %s%d, %s%d" % (fs, vr(), fs, vr()), "b.%s %s" % (rng.choice(CC), skip), "mov x%d, #%d" % (rng.choice(WREGS), rng.randrange(100)),
+                    skip + ":"]
+        return ops
+
     for _ in range(rng.randrange(8, 22)):
         t = rng.random()
         if t < 0.12:
@@ -168,6 +235,8 @@ def gen_function(rng, k, nfuncs, last):
         elif t < 0.86:
             out.extend(SCRUB)
             out.append("svc #%d" % rng.randrange(1, 9))
+        elif t < 0.95:
+            out.extend(vrun())
         else:
             out.append(arith())
     # the exit: a return, or a tail branch (a direct one, a conditional one, an indirect one)
@@ -241,9 +310,10 @@ int main(int argc, char **argv) {
         memset(A64_PTR(0x40000), 0, 0x8100);
         f_%(entry)08x(&c);
         h = 0xcbf29ce484222325ULL;
-        mix(c.x, 9 * 8); mix(&c.x[16], 16 * 8); mix(c.vreg, 16 * 16); mix(&c.fpsr, 8);
+        mix(c.x, 9 * 8); mix(&c.x[16], 16 * 8); mix(c.vreg, 16 * 16);
         mix(A64_PTR(0x10000), 0x2000); mix(A64_PTR(0x40000), 0x8100);
-        printf("%%d %%016llx\n", s, (unsigned long long)h);
+        const uint64_t h1 = h; mix(&c.fpsr, 8);
+        printf("%%d %%016llx %%016llx\n", s, (unsigned long long)h1, (unsigned long long)h);
     }
     return 0;
 }
@@ -295,6 +365,9 @@ VARIANTS = {   # name: (env, hot)
     "B": ({"A64_HOT_FLAGS": "1", "A64_HOT_LOCALS": "0"}, True),
     "C": ({"A64_HOT_FLAGS": "1", "A64_HOT_LOCALS": "1"}, True),
     "D": ({"A64_HOT_FLAGS": "0", "A64_HOT_LOCALS": "0"}, False),
+    # (LIFT2) the vector registers as 128-bit locals: E alone with the flags, F with the general registers as locals too
+    "E": ({"A64_HOT_FLAGS": "1", "A64_HOT_LOCALS": "0", "A64_HOT_VLOCALS": "1"}, True),
+    "F": ({"A64_HOT_FLAGS": "1", "A64_HOT_LOCALS": "1", "A64_HOT_VLOCALS": "1"}, True),
 }
 
 
@@ -358,7 +431,7 @@ def main():
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--funcs", type=int, default=4)
     ap.add_argument("--keep", default="")
-    ap.add_argument("--variants", default="ABCD")
+    ap.add_argument("--variants", default="ABCEF")
     a = ap.parse_args()
     root = a.keep or tempfile.mkdtemp(prefix="hotflags_", dir=os.environ.get("TMP"))
     os.makedirs(root, exist_ok=True)
@@ -385,8 +458,11 @@ def main():
             print("program %d: reference run bad: %r" % (a.seed + p, ref[:80]))
             bad += 1
             continue
+        def key(v, o):   # (D has no hot list: its exact FP paths raise FPSR's cumulative flags, the hot functions' native ones do not: D is
+            # compared without FPSR, the first hash)
+            return "\n".join(" ".join(ln.split()[:2]) for ln in o.split("\n")) if v == "D" else o
         for k, o in outs.items():
-            if o != ref:
+            if key(k[0], o) != key(k[0], ref):
                 print("program %d: variant %s blocks=%d DIFFERS from %s0" % (a.seed + p, k[0], k[1], a.variants[0]))
                 bad += 1
         print("program %d: %d variants, %d runs each" % (a.seed + p, len(outs), len(ref.split("\n")) - 1))

@@ -93,6 +93,25 @@ def hot_locals():
     raise SystemExit("A64_HOT_LOCALS=%s: 1 or 0" % os.environ.get("A64_HOT_LOCALS"))
 
 
+def hot_vlocals():
+    """A64_HOT_VLOCALS (lift time, so in the lift key; off unless 1): the hot functions' vector registers (all they name) as one 128-bit
+    local each (`__m128i vN_`), loaded at entry, read whole by the FP blocks, written back before calls (v0-v15 that may have changed),
+    returns, tail calls, indirect jumps, SVCs and traps, and read again after a call (v0-v15; v16-v31 are dead at calls and returns by
+    the Arm ABI, as in every function with locals). Idea of totk-pc-recomp's recomp/vlocals.py (MIT, valentderah and contributors:
+    `--v-locals`, u128 locals in host registers, v8-v15 low halves trusted: not here, all of v0-v15 are reloaded). JOBS8's two-word
+    locals stalled on store forwarding; a 128-bit local read whole does not (tools/bench/lifter_mb --vlocals). The general registers
+    stay in the context unless A64_HOT_LOCALS=1 too"""
+    v = os.environ.get("A64_HOT_VLOCALS", "0").strip().lower()
+    if v in ("", "0", "off", "false", "no"):
+        return False
+    if v in ("1", "on", "true", "yes"):
+        import nativefp
+        if not (nativefp.native_fp() and nativefp.local_vregs()):
+            raise SystemExit("A64_HOT_VLOCALS=1 needs A64_NATIVE_FP and A64_LOCAL_VREGS on (their helpers hold the 128-bit accessors)")
+        return True
+    raise SystemExit("A64_HOT_VLOCALS=%s: 1 or 0" % os.environ.get("A64_HOT_VLOCALS"))
+
+
 def hot_flags():
     """A64_HOT_FLAGS (lift time, so in the lift key; on unless 0, since LIFT1 proved it exact and cheaper): the hot functions get the four flags as C locals (LIFT1, game-cpu.md
     "Seventeenth session"), as every other function has them: a compare and the branch that reads it become one host compare and the
@@ -139,7 +158,7 @@ def keep_hot(lifter):
     names = a64_lift.hot_functions()
     hot = {e for e in lifter.funcs if lifter.fname(e) in names}
     lifter.hotflags = (hot - lifter.no_local) if hot_flags() else set()   # (before the union: what an edit, a gate or a splice names stays)
-    if not hot_locals():
+    if not (hot_locals() or hot_vlocals()):
         lifter.no_local |= hot
     lifter.plain1 |= hot - lifter.plain0
     return len(hot)
@@ -337,11 +356,16 @@ def install():
         # and the blocks' loads and stores of a run are one 16-byte access each)
         import nativefp
         vref = nativefp.VREG_REF
-        nativefp.VREG_REF = re.compile(r"(?!)")
+        wide = hot_vlocals()
+        if not wide:
+            nativefp.VREG_REF = re.compile(r"(?!)")
+        nativefp.WIDE[0] = wide             # (A64_HOT_VLOCALS: 128-bit locals for the vector registers, and the general
+        nativefp.NOGPR[0] = not hot_locals()   # registers stay in the context unless A64_HOT_LOCALS=1 too)
         try:
             return base_localize(text, True, dirty)
         finally:
             nativefp.VREG_REF = vref
+            nativefp.WIDE[0] = nativefp.NOGPR[0] = False
             a64_lift.local_flags = local_flags
             for n, v in saved.items():
                 if v is None:
@@ -402,7 +426,7 @@ def install():
     def emit_function(self, e, texts):
         _keep[0] = e in self.no_local
         _hotflags[0] = e if e in getattr(self, "hotflags", ()) and e not in self.plain0 else None
-        _hot[0] = e if (hot_locals() and e in self.plain1 and e not in self.no_local and not _keep[0]) else None
+        _hot[0] = e if ((hot_locals() or hot_vlocals()) and e in self.plain1 and e not in self.no_local and not _keep[0]) else None
         try:
             if e in self.plain0:
                 texts = _View(texts, plain0_of)
@@ -438,7 +462,7 @@ def install_hot():
     """A64_HOT_LOCALS: a64_lift.hot_text wrapped, after every pass that wraps it (nx2/nativefp.py): a hot function written with locals
     had the whole hot_text applied before its registers were renamed (hot_localized), so the lift's call after it must not apply it
     again. Once; nothing with the option off"""
-    if not (hot_locals() or hot_flags()) or getattr(install_hot, "done", False):
+    if not (hot_locals() or hot_flags() or hot_vlocals()) or getattr(install_hot, "done", False):
         return
     install_hot.done = True
     chain = a64_lift.hot_text
