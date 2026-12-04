@@ -20,7 +20,7 @@ import tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "nx2"))
 sys.path.insert(0, os.path.join(ROOT, "third_party", "a64-kit", "lift"))
-for _n in ("A64_LOCAL_REGS", "A64_LOCAL_FLAGS", "A64_PACKED_FLAGS", "A64_LOCAL_FUNCS", "A64_HOT_FUNCS", "A64_HOT_LOCALS"):
+for _n in ("A64_LOCAL_REGS", "A64_LOCAL_FLAGS", "A64_PACKED_FLAGS", "A64_LOCAL_FUNCS", "A64_HOT_FUNCS", "A64_HOT_LOCALS", "A64_HOT_FLAGS"):
     os.environ.pop(_n, None)
 import cmpflags  # noqa: E402
 import guest_locals as gl  # noqa: E402
@@ -250,7 +250,41 @@ def check_vregs():
         os.environ.pop("A64_LOCAL_REGS", None)
 
 
+def check_hot_flags():
+    """(LIFT1) A64_HOT_FLAGS: the switch, keep_hot's hotflags set (the functions an edit names stay out), fuse_flags on the two helpers' texts"""
+    if gl.hot_flags():
+        fail("hot_flags: on with the variable unset")
+    os.environ["A64_HOT_FLAGS"] = "1"
+    try:
+        if not gl.hot_flags():
+            fail("hot_flags: A64_HOT_FLAGS=1 is off")
+        os.environ["A64_HOT_FLAGS"] = "2"
+        try:
+            gl.hot_flags()
+            fail("hot_flags: a bad value was accepted")
+        except SystemExit:
+            pass
+    finally:
+        os.environ.pop("A64_HOT_FLAGS", None)
+    exact = ("{ uint64_t _a=0,_b=0; memcpy(&_a,c->vreg[1],4); memcpy(&_b,c->vreg[2],4); const uint64_t _sign=0x80000000ULL, _x=1; "
+             "c->n=(uint8_t)_lt; c->z=(uint8_t)_eq; c->c=(uint8_t)!_lt; c->v=0; } }")
+    text = "    { if (!a64_fcmp32(c,c->vreg[1],c->vreg[2])) %s }\n    a64_bk_fcmp_commit(c, _bfl);\n" % exact
+    out, ok = gl.fuse_flags(text)
+    if not ok or "a64_fcmp32(" in out or "a64_bk_fcmp_commit" in out or "a64_fcmp32k(c,c->vreg[1],c->vreg[2])" not in out:
+        fail("hot_flags: fuse_flags: %r" % out)
+    if out.count("c->n") != 3 or exact not in out:
+        fail("hot_flags: the exact block or the commit lost: %r" % out)
+    if gl.fuse_flags("    a64_set_nzcv(c, 1, 2, 3, 4);")[1] or gl.fuse_flags("    a64_fcmp_set(c, 1, 0);")[1]:
+        fail("hot_flags: a flag helper left in the text was accepted")
+    # the renaming the lift does on such a text: every flag access a local, stored back at a tail exit's mark
+    import a64_lift
+    named = a64_lift.FLAG_REF.sub(lambda m: "f%s_" % m.group(1), out)
+    if a64_lift.FLAG_REF.search(named):
+        fail("hot_flags: a flag access of the fused text escaped the renaming: %r" % named)
+
+
 def main():
+    check_hot_flags()
     check_switches()
     check_sets()
     check_undo()
