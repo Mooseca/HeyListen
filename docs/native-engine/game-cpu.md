@@ -545,6 +545,129 @@ equests.md`: one build, the unit off against on, interleaved).
 - `0x8003dac0`: an instruction-level profile first.
 - Request `E:\OOT\scratch-jobs\requests\04.md` is for the PC 3050 (one build, the unit off against on).
 
+# Eighth session (JOBS6, 3 December 2026): the stage's structure, and a switch that overlaps two phases
+
+Order: find what makes the barriers of the main thread's stage wait (lr 0x80706d40), which phases could run together, and a switch for it. Builds ph1a (edge marks in the job trace), ph1b to ph1e (the switch `HL_PHASE_OVERLAP`). Market (`market-mid`, `market-spin`, `Market_Child` confirmed), this PC, 100 s runs, 3-second job traces at 95 s, every run through a slot lease, keyboard-deaf. No game code is quoted; guest addresses are named and the structure is described.
+
+## 1. Who makes the barriers (measured: 87 frames of edges, build ph1a; and the structures)
+
+- The wait at 0x80706d40 is the module system's job group of the frame function (`0x80706be0`): graph made by `0x80070ea0` from the 54-job description, waited for by `0x80070b20`. One of its jobs runs the actors' stage job `0x83aff1f0` on a module worker; that job makes and runs a second graph (the actors' graph) on the six executors with the stage functions of jobs-boundary.md.
+- **The game writes the barriers into the graph itself as sync jobs ("fences", job function `0x83ad04e0`, one job object each, 0x50 bytes apart).** A phase is the set of jobs between two fences: every job of the phase depends on the fence before it, the fence after it depends on every job of the phase, and each fence depends on the fence before it. The stage's order is a total chain of fences with a fan-out of work between each pair. Measured with the new edge records (`JT_EDGE`: the native dispatcher records a finished job's object and each dependent's object): the frame graph has 24 fences (one scheduler's record array, the same 24 records every time, 346 jobs in play); the edges are fence to fence, fence to phase job, phase job to fence, and a few job to job edges inside a phase (a piece readying a later piece).
+- **There is no "may run with the previous stage" field.** A job record holds an object, a level, a kind, a lane, an identifier, a hook, a list of dependents, a runner word and a waiting count; a dependent node holds a job and a next. Nothing says a stage may overlap another (read from the structures, checked on the live records by `HL_PHASE_LOG`).
+
+## 2. The stage table (frame graph; fences in address order = time order; counts a frame, Market)
+
+| fences | phase (jobs between) | jobs | what |
+|---|---|---|---|
+| 1 | 0x800aff80 | 1 | a small helper job between most fence pairs |
+| 2 to 3 | actors 0x800b3ce0 | 18, then 7 | two waves; the player's job is in the first |
+| 5 to 6 | 0x8074bfc0, 0x82bcf340, 0x805b8be0, 0x80140700 | 6 each | per-lane list runners, short |
+| 7 to 8 | cloth 0x80166100 (19), 0x82bcfae0 (6), 0x806a4140; the second physics graph's pieces (0x8004fe90, 0x80048090) run in the same stretch | 56 dependents of fence 7 | the cloth and Havok stretch, about 1.9 to 2 ms here |
+| 10 to 12 | late actors 0x83af59c0 | 35, then 8 | 2.3 ms of work, 0.43 to 0.5 ms alone here |
+| 13 to 14 | 0x80038b40, 0x82bd0090, 0x80117320 | 6 each | per-lane list runners |
+| 18 to 20 | tail 0x83af6150 | 11, then 8 | |
+| 23 | end | | |
+
+Around it: the frame starts with a graph holding 0x802ca820 (127 tiny jobs) and the physics graph type A (0x80048090 / 0x8004fe90); a 9-fence graph holds 0x800b73d0 (36, then 7). The physics graphs chain through the 0x80048090 driver jobs on their own scheduler (edge counts in 3 s: 0x80048090 to itself 15,907, 0x8004fe90 to 0x80048090 5,070, 0x80048090 to 0x8004fe90 870), which agrees with the 3050's finding that the driver jobs post the first pieces. **The cloth jobs 0x80166100 are inside the 24-fence graph's 7 to 8 stretch, together with the second physics graph's pieces: they are not a phase of their own** (their spans interleave in the timelines).
+
+## 3. The dependency table (what the game declares, and what the switch showed)
+
+The game declares a total order. What is independent in fact is written nowhere, and I have no read / write set tool (see section 6).
+
+| pair | what the switch does | result | verdict |
+|---|---|---|---|
+| late actors 0x83af59c0 (fence 10's 87 dependents) with the cloth and Havok stretch: `7>10` | those jobs start with the stretch instead of after it | 100 s of play in every run (7 runs), no crash, no hang; the late jobs start about 2.2 ms after the frame's start instead of 3.5 | not shown dependent, **not proven independent** |
+| actors' second wave 0x800b3ce0 (7) with its first (18): `2>3` | wave 2 starts with wave 1 | **crash within 0.1 s of play**: a read through a null pointer (+0x270) in 0x8039b570 on an executor, 2 runs of 2 (alone and with `7>10`): wave 2 uses an object wave 1 makes | **depends** |
+| `16>19` (tail) | | ran 100 s, not examined | unknown |
+
+The other pairs (actors with the physics graph before them, cloth with the actors, the tail with the late actors, the helpers with anything) were not tried: unknown.
+
+## 4. The switch `HL_PHASE_OVERLAP=a>b[,c>d]` (off by default; `HL_PHASE_LOG=1` prints the frame graph's fences)
+
+In `Stages::register_workers` (native, before any worker of the stage is started), on graphs of exactly 24 fences: the jobs that depend on fence `b` (fences excepted) depend on fence `a` instead (their dependency node is unlinked from `b`'s list and appended to `a`'s). The fence chain, the waiting counts and the end job are untouched, so the stage still ends only when every job has run; only the start of the phase after `b` is earlier. It changes only the graph the game made. It is not a proof of anything: whether a pair is independent depends on the game's data, and this test shows only that the game did not fail.
+
+## 5. Effect in the traces (build ph1e, Market, A B interleaved, `7>10`; wait at lr 0x80706d40, a frame counted by the fence 0x287480 job)
+
+| run | stage wait, ms a frame | frames | cloth's first job to the tail's last end, ms |
+|---|---:|---:|---:|
+| A3 control | 4.44 | 283 | 2.05 |
+| A4 control | 5.52 | 178 | 2.56 |
+| B2 overlap | 4.77 | 160 | 1.63 |
+| B3 overlap | 5.65 | 159 | 1.97 |
+| B4 overlap | 4.56 | 288 | 1.65 |
+
+(Traces of A1 and A2 were truncated or short; A2: 49 frames, 5.82.) The segment is 0.4 to 0.6 ms shorter in the overlap runs than in the nearest control, but the stage wait is **inside this PC's noise** (other agents' work ran beside: the runs' fps 47 to 114, the frame 9.5 to 18.5 ms; an earlier pair of runs read 4.0 / 4.5 against 7 to 8.5 only because the controls ran loaded). The gain is small by construction: the late jobs start earlier but then compete with the stretch's critical path for the executors (their span goes from 0.43 to about 1.8 ms), and that critical path (the physics driver, the cloth and 0x8004fe90 chain, about 1.9 ms) is unchanged. **Not proven to remove time. Exactness not proven. No picture was taken** (the screenshot variables produced no files in these runs). The four-scene replay check and the state hash were not run.
+
+## 6. What is proven, what is inferred, next step
+
+- Proven by a measurement: the fence structure and the stage table; no parallel flag in the records; wave 2 of 0x800b3ce0 depends on wave 1 (crash); `7>10` ran without failure in 100 s of play.
+- Inferred: that `7>10` is independent; that the real lever is the physics driver (about 1.1 ms of serial work in front of the two physics graphs, the 3050's measure), since the stretch's critical path, not the executors, holds the time.
+- Next: (1) a write-set check of a pair: arm page guards (the mechanism hos_coldwatch.c uses counts the first access of a page by a thread) on the pages the cloth stretch writes in one frame, see whether the late actors' jobs touch them, on the four scenes; (2) the overlap that matters is the physics graphs with the actors, chained through the 0x80048090 driver jobs on another scheduler: it needs the driver's read set (the 3050's agent profiles 0x804f5030); (3) A B A B with frame counts matched, on the PC 3050 (no request file written).
+
+# Tenth session (JOBS9, 3 December 2026): which phases of the frame graph can overlap (the write-set tool)
+
+Order: prove which phases of the 24-fence frame graph can run together, by the pages and bytes they write and read in a frame, and overlap what can. Builds ph2a to ph2c (this PC, every game run through a slot lease, keyboard-deaf, with its save; maps confirmed: Market_Child, KakarikoVillage_Child, KokiriForest_Child, HyruleField_Child). No game code is quoted.
+
+## 1. The tool: `HL_PHASE_WSET=1` (off by default; engine/host/hos_wset.c)
+
+From `HL_PHASE_WSET_AT` seconds (default 80) at the next frame graph, every committed read-write page of the guest window (but the guest threads' and fibers' stacks) is set to no access. The first access of a job to a page faults; a vectored handler records (group, job function, page, read or write), gives the page the access it needs (read-only for a read, read-write for a write) and goes on; **when the job ends (the dispatcher's job marks) the pages it opened are closed again**, so every job that touches a page is recorded, not only the first of the frame. Pages opened by code in no job are closed at the next fence; a file read's destination is opened first (hos_commit calls `hos_wset_release`). The group of a frame-graph job is the number of fences finished when it started (read from the fences' job objects, which `Stages::overlap_graph` hands over, so inline-completed fences do not shift it); other graphs' jobs (physics, module group) are group 100 with their job function; code in no job is 200. After `HL_PHASE_WSET_FRAMES` executions of the graph (default 4) **stage 2** (`HL_PHASE_WSET_FINE`, default on with the tool): the pages that two groups touch and one writes keep no access for good, and each access to them is recorded with its 16-byte cell (the handler opens the page, sets the trap flag, closes it again after the instruction) for as many executions; then the sets are written to `HL_PHASE_WSET_OUT`. Local analysis scripts (not in the repository): `wtab.py` (page sets), `wfine.py` (cells).
+
+Limits, all measured or by construction: a page another thread has open (its job has not ended) is not seen when a second job touches it at once, so a physics job beside a phase can hide behind a long job of the phase; pages committed after a frame's scan are armed at the next; the table's frames run many times slower than the game's own (a fault costs several microseconds). The run is not play-speed but the game kept running: 100 s, 115 to 120 fps in Market before and after the window.
+
+## 2. Stage 1 result: page level (4 executions each, four scenes)
+
+Groups (fences finished) and what runs in them, the same in the four scenes: 3 actors 0x800b3ce0 first wave (with the 0x800c0920 helpers), 4 its second wave, 6 the four short list runners, 8 the cloth and Havok stretch (0x80166100, 0x82bcfae0, 0x80048090, 0x8004fe90), 11 and 12 the late actors 0x83af59c0, 14 the three list runners 0x80038b40 / 0x82bd0090 / 0x80117320, 19 and 20 the tail 0x83af6150, 24 the jobs after the last fence (0x800b73d0 and the helpers), 100 the other graphs (0x80083960, 0x83b78d80, 0x802ca820, 0x8011a450, the physics driver 0x80048090 and pieces 0x8004fe90 when outside the frame graph). A phase touches 1,000 to 7,000 pages a frame.
+
+**No pair of phases has an empty page intersection in any of the four scenes** (pages one writes that the other reads or writes: Market / Field, smallest: 12 x 14 10 / 16, 6 x 12 11 / 15, 4 x 14 14 / 14, 14 x 20 10 / 9, 6 x 20 19 / 8, 12 x 19 12 / 16; 3 x 4 176 / 73, 8 x 11 599 / 315, 3 x 11 807 / 385). The first wave against the second (3 x 4) conflicts on 176 pages mostly written by the same job function on both sides (the helper 0x800c0920 and the actor job): it is the dependency that crashed `2>3`. The cloth and Havok stretch against the late actors (8 x 11, the pair `7>10` tried) conflicts on 599 pages in Market: the physics driver 0x80048090 writes pages the late actors' helper 0x800aff80 and 0x83af59c0 read, and the cloth jobs write pages 0x83af59c0 writes: **at page level they are not independent**. The physics graph's pieces 0x8004fe90 against the late phases (12, 14, 19, 20) touch almost nothing in common (26, 1, 4, 0 pages in Market; 13, 1, 3, 0 in Field), the driver 0x80048090 against 12, 14, 20: 3, 1, 1 (Market), 5, 5, 2 (Field).
+
+## 3. Stage 2 result: 16-byte cells (the table that decides)
+
+Stage 2 traces the pages that two to five groups touch and one of them writes (Market 5,530 pages; Kakariko 2,792; Kokiri 3,204; Field 2,855), 20 s of the game running under it (1.9 to 3.5 million accesses recorded a scene, 0 dropped, 1 to 61 single-steps lost and recovered). Pages that more than five groups touch (161 to 278 a scene: the job system's own records, rings and counters, the allocator) are **not traced**: the dispatcher writes them in every phase by design, and they are the same under any overlap. Cells touched a scene (Kakariko / Kokiri / Field / Market): actors' first wave (3) 37 k / 20 k / 44 k / 89 k, late actors' first wave (11) 22 k / 19 k / 16 k / 49 k, the cloth and Havok stretch (8) 10 k / 9 k / 16 k / 27 k, the actors' second wave (4) 3 k to 4 k, the late second wave (12) 1.5 k to 1.9 k, the list runners (6, 14) 1 k to 4.4 k, the tail (19, 20) 3 k to 12 k.
+
+Conflict cells (a cell one group writes that the other reads or writes), Kakariko / Kokiri / Field / Market (groups 1, 2 and 18 are the helper 0x82bcee20 and the fences themselves and are left out):
+
+| pair | cells | verdict |
+|---|---|---|
+| 3 x 4 (the actors' two waves) | 39 / 38 / 26 / 21 | depends (the crash of `2>3`) |
+| 3 x 8, 3 x 11, 3 x 19 | 161 to 3,509; 252 to 13,718; 986 to 2,339 | depend |
+| 4 x 8 | 78 / 63 / 41 / 34 | depends (actor 0x800b3ce0 with the physics driver 0x80048090, 0x82bcfae0, 0x8073a4a0) |
+| 6 x 8, 6 x 14, 8 x 11, 8 x 14, 11 x 14 | 18 to 1,070 | depend |
+| 8 x 12 | 10 / 9 / 8 / 7 | depends (cloth 0x82bcfae0 and 0x8073a4a0 write what the late second wave 0x83af59c0 reads) |
+| 11 x 12, 14 x 19, 19 x 20 | 26; 34 to 55; 1 to 6 | depend (few cells) |
+| **4 x 14, 4 x 19, 6 x 12, 6 x 20, 12 x 14, 12 x 19, 14 x 20** | **0 in all four scenes** | **independent in the four scenes** |
+| 8 x 20, 11 x 20, 4 x 6, 3 x 12 | 3 / 1 / 1 / 0; 2 / 2 / 3 / 1; 2 / 2 / 0 / 1; 2 / 3 / 3 / 2 | one to three cells: the same helper on both sides, or the actor job and 0x83af59c0; not independent as shown, probably a counter or a list each side touches (not examined) |
+
+What binds the pairs that are not independent: the two waves of the actors share what the first wave makes (21 to 39 cells); the cloth and Havok stretch writes what the late actors read (the driver 0x80048090's write-back and 0x82bcfae0 / 0x8073a4a0: 1,070 cells in Market against 0x83af59c0 and the helper 0x800aff80); the first wave of the actors reads what the physics driver writes (338 cells in Market, 121 pages).
+
+## 4. The overlaps (step 2)
+
+A phase can start with an earlier one only if it is independent of every group in between, so the table gives exactly one chain: **group 14 (0x80038b40, 0x82bd0090, 0x80117320) with group 12 (the late actors' second wave)**, group 13 being fences only: `HL_PHASE_OVERLAP=11>13`. Run in Market (build ph2e, A B A B, two pairs, `HL_PHASE_LOG=1`): 2 runs of 100 s in play with the switch, no crash, no hang; a picture of the scene with it on and one of the control looked at (Link, the two dancers' hair and clothes, the villagers, the plants and the water drawn the same way). **Exactness is not proven by a hash, and the 5 x 100 s on each scene were not run** (2 runs, Market only). The cell table is the argument: no cell of the overlapped pair is written by one and touched by the other in 4 scenes x 4 executions (the pages that more than five groups touch excepted); it holds for the frames sampled, not for frames that take other branches.
+
+Why no state hash: a hash taken at the last fence over the pages the phases write needs the same page list in both arms, and the heap's layout is not the same from run to run (two Market runs of the same scene: the pages the first wave writes coincide for 246 of 1,835 pages); the game's own step also follows the wall clock, so a state at frame N is not comparable across runs. The comparison that fits is the one the tool makes: the cells the two phases touch, measured serially, are disjoint. A race check inside an overlapped run (the tool armed while the overlap is on) needs each job's phase from its object, not from the fences finished: not written.
+
+What it removes: the list runners (about 0.1 to 0.3 ms of span) start with the late second wave, itself short: at most a few tenths of a millisecond a frame. **No ms is claimed**: the A B traces taken (Market, ph2e) are not usable (two are cut, the others hold 13 and 67 frames in their 3 s window: the machine was loaded by other builds and runs).
+
+## 5. Where the time goes, and priorities (step 3): not done
+
+Not measured. What the tables say: the phases that carry the wait (3 and 11, the actors' first waves; 8, the cloth and Havok stretch) are the ones that conflict with everything else; the independent pairs are between small phases (4, 6, 12, 14, 19, 20). Overlapping what is independent cannot reach 2 ms: the dependent big phases are the chain, and the lever is inside them (what makes 3 x 11 share 13,000 cells in Market).
+
+## 6. The physics graphs against the actors (step 4)
+
+The driver jobs 0x80048090 and the pieces 0x8004fe90 (group 100), cells in conflict with the frame-graph groups, Kakariko / Kokiri / Field / Market:
+
+| | 3 (actors, wave 1) | 4 | 6 | 8 | 11 (late, wave 1) | 12 | 14 | 19 | 20 |
+|---|---|---|---|---|---|---|---|---|---|
+| 0x80048090 | 168 / 87 / 584 / 338 | 11 / 21 / 11 / 12 | 3 / 1 / 3 / 0 | 935 / 1,397 / 1,063 / 1,335 | 75 / 100 / 95 / 207 | **0** | **0** | 21 / 6 / 29 / 10 | **0** |
+| 0x8004fe90 | 222 / 119 / 611 / 225 | 32 / 23 / 4 / 39 | **0** | 231 / 361 / 322 / 483 | 43 / 4 / 110 / 148 | **0** | **0** | **0** | **0** |
+
+**The first physics graph cannot run under the actors' first wave (3), nor the second under the late actors' first wave (11)**: the driver's per-body write-back writes cells the actor job 0x800b3ce0 reads (337 of the 338 cells in Market are written by the driver) and 0x83af59c0 reads 206 cells the driver writes. That is a data flow, not false sharing: the actors read the physics results of the same frame; run beside them they would read last frame's (a one-frame lag, a different game). **They are independent of phases 12, 14 and 20** (the pieces also of 6 and 19) in the four scenes. Limit: only physics jobs that ran in the window are seen, and a physics job that runs beside a long job of a phase can hide behind it.
+
+## 7. Proven, inferred, next
+
+- **Proven by a measurement** (this PC, four scenes): the tool; the page sets of every phase (no pair empty at page level); the cell table of section 3 (zero pairs: 4 x 14, 4 x 19, 6 x 12, 6 x 20, 12 x 14, 12 x 19, 14 x 20; the dependency of the physics driver's write-back and the actors); `11>13` ran 2 x 100 s in Market without a crash and drew as the control.
+- **Inferred**: that the zero pairs are independent in every frame; that the one-to-three-cell pairs are counters; that `11>13` gains a few tenths of a millisecond.
+- **Not done**: the A B traces of the stage wait in play at the same load, 5 x 100 s on each scene, pictures of three scenes, the priorities (step 3), the state hash (and why).
+- **Next**: (1) request `E:\OOT\scratch-phases\requests\01.md` on the PC 3050 (one build, `11>13` against nothing, job traces only); (2) what 3 x 11 shares (13,000 cells in Market) and 8 x 11: if the late actors' first wave read only part of what the first wave and the physics write, a split could make 11 independent of 3; (3) where the game posts the physics driver jobs, and whether the graph could start under phase 12.
 
 # Eighth session (JOBS5, 2 December 2026): collide mode 1 native, the capsule leaf's fixed cost
 
@@ -905,3 +1028,59 @@ By field, over the four scenes:
 ## 5. Next step
 
 Find the predicate: in the check, also keep, before each call, the words the "other" rows lie in, and print the pre-state of the owner's motion (velocity words) for calls with and without a net change; if "velocity words all zero" (or the owner's +0xe8 flag) separates the groups in the four scenes with zero exceptions, write the skip behind a switch with the lock, the pop and the bookkeeping of section 3 reproduced, and the two-way check. Otherwise drop the idea: the update is not redundant.
+
+# Sixteenth session (SCHED1, 4 December 2026): what the 9-fence graph's results are for, and a switch that detaches the last stage
+
+Order: rebuild the frame's scheduling with dependencies per job, first the jobs nobody waits for: the 9-fence graph's `0x800b73d0` actor jobs (61 objects in the Market), which the main thread waits for at lr `0x802ead44`. Builds s1a, s1b (host and native bridge changes only: no lift). Four scenes with their saves (Market `market-spin`/`market-mid`, Kakariko `castle-move`/`kakariko-village`, Kokiri `kokiri-idle`/`kokiri-village`, Hyrule Field `hyrule-walk`/`hyrule-field`; `map:` lines confirmed in every run: Market_Child, KakarikoVillage_Child, KokiriForest_Child, HyruleField_Child), this PC, every run through a slot lease under the owner name sched1, keyboard-deaf, one warm-up pair per build (a new build name starts with a cold pipeline cache: its first runs draw 20 to 50 draws a frame and are not play: discarded). No game code is quoted. The merge of origin/main (34e532ec2) passed both suites (Windows 604 passed, the 3 expected failures; WSL 659 passed, the 4 known failures) and was pushed first.
+
+## 1. Where the 9-fence graph stands in the frame (measured, job traces of earlier runs, Market, 12 cycles)
+
+The order in time is: the 24-fence frame graph (actors, cloth, late actors, tail) of frame n, the module job `0x83b001c0` (the 9-fence graph, each thread that runs an instance starts its core's executor and waits for the graph's end: `Stages::last_stage`), the gfx recording jobs `0x80083960`, then frame n+1 (frame-start graph, physics graph A, the 24-fence graph again). From the end of the 9-fence graph to the first job of each later reader: `0x80083960` 0.5 ms (median, p10 0.40, p90 0.76), the physics driver `0x80048090` 1.08 ms, the actors `0x800b3ce0` 2.0 ms. The longest `0x83b001c0` job is 1.24 ms (median) and the main thread's own instance waited 1.20 ms (median; p10 0.02, p90 1.30: in some cycles a module worker holds the long one and the main thread's returns at once).
+
+## 2. Step 1: who reads what the `0x800b73d0` jobs write (the readers' table)
+
+Tool: `HL_PHASE_WSET_TARGET=800b73d0` (hex, comma separated) added to `HL_PHASE_WSET`: stage 2 traces every page a target job wrote (that fewer than `HL_PHASE_WSET_MAXFN`, 24, job functions touch), whoever touches it, cell by cell; the stream is kept **in order** with markers (begin / end of the target jobs and of `0x83b001c0`, the frame graph's registration, each fence's end, a detach, a join) and written raw to `<out>.bin` (+ `.thr`, the threads' names); an access identical to the cell's last recorded one within one marker interval is not recorded (the order of everything else is kept; 15 to 20 million repeats dropped a Market run). `HL_PHASE_WSET_FRAMES2` frames in stage 2 (default: as stage 1), `HL_PHASE_WSET_FINE_S` the limit. Analyser (local, scratch): `rd.py`: for every cell whose latest writer is a target job, each other job that reads it, by the number of frame-graph registrations between the write and the read (epoch 0: before the next frame graph is registered; epoch 1: after it, i.e. the next frame's actors), counted once per cell and reader. **About 11 frames a scene** (Market 5.3 M events in 25 s; the run is many times slower than the game's own).
+
+| scene | cells written by `0x800b73d0` (cell-generations) | never read before overwritten | cell-readers before the next frame graph (epoch 0) | next frame graph (epoch 1) | later (epoch 2 and up) |
+|---|---:|---:|---:|---:|---:|
+| Market | 1,263,275 | 1,003,842 (79 %) | 4,215 | 192,607 | 1,415 |
+| Kakariko | 223,294 | 176,694 (79 %) | 750 | 36,171 | 1,402 |
+| Kokiri | 117,175 | 85,988 (73 %) | 1,239 | 25,158 | 45 |
+| Hyrule Field | 207,006 | 171,495 (83 %) | 570 | 26,068 | 471 |
+
+Readers, Market (cell-readers; the other scenes have the same order): epoch 1: the actors' first wave `0x800b3ce0` (group 3) **174,997 (91 %)**, its second wave 1,851, late actors `0x83af59c0` 9,283 + 88, the module jobs `0x83b78d80` 2,441 (+ 317 on the main thread), `0x8011a450` 842, the cloth `0x80166100` 767, the tail `0x83af6150` 456 + 278, `0x83b02960` 275 + 70; epoch 0: the physics driver `0x80048090` 1,513, `0x806b0540` 924, the frame-start jobs `0x802ca820` 848, `0x83b78d80` 508, `0x8004fe90` 210. During the graph itself (target jobs open): its own helper `0x800aff80` (115) and the recording jobs `0x80083960` (85; they run beside the graph in the game as it is: the culling and recording group spans the graph's time). **The recording jobs read 3 to 10 cells of the graph's results after it, nothing the join has to wait for.**
+
+**What this decides.** The 9-fence graph's results are for the next frame: the actors' first wave reads them, and the frame-start and physics jobs just before it read a few. So the join point is "before the next frame's first stage / job group registers" (the frame-start graph, physics A and the actors all start after a registration), and everything the main thread does between the end of `0x83b001c0` and the next frame's registration (the recording) may overlap the graph. This differs from the earlier reading of the table (no reader at all in the frame): there is one, in 91 % of the cells, one frame later.
+
+## 3. Step 2: the switch `HL_SCHED_DETACH=1` (off by default)
+
+`Stages::last_stage` (the gate of `0x83acfb90`) starts the core's executor as before and then **returns without waiting**: the wait for the worker's done event, the lowering of the registered count and the end of the stage (the actor manager's state byte) are done by a **join**, by the same code that waited, later. The join is called (a) at the start of the next registration of any stage (`register_workers`, and `register_module` unless `HL_SCHED_JOIN_MODULE=0`), before anything of it runs, (b) at the begin of a job whose function is in `HL_SCHED_JOIN_FNS` (hex list) when it runs on any thread but not in the detached graph (the hook is in the dispatch loop's job begin: one relaxed load when nothing is detached). One joiner at a time (a mutex): the others wait for the first to finish. `HL_PHASE_WSET` shows the detach (`K_MDETACH`) and the join (begin / end) in its stream.
+
+- **(a) only is safe: 20 of 20 runs.** `HL_SCHED_DETACH=1` alone: 5 runs of 100 s on each of the four scenes with their saves (maps and play confirmed: draws a frame Market 2,264 to 2,331, Kakariko 958 to 1,562, Kokiri 1,586 to 1,625, Field 1,548 to 1,590), no crash, no hang; the only "crash" word in the logs is the game's missing debug-preset file message that every run has.
+- **(b) with module jobs in the list hangs**: `HL_SCHED_JOIN_MODULE=0 HL_SCHED_JOIN_FNS=83b78d80,83b78f50,8011a450,83b02960,83aff840,8007f6c0` (joins in the module jobs of the next frame instead of at the module registration): 3 of 4 runs stalled (a run stopped at 7,080 presents, one never reached play, one dropped to 17 fps for a second). Cause not examined: a module worker waits in the join while the module job that starts another core's executor (`0x83b001c0`) can still be queued behind it, so the graph cannot end. **Do not use a join list on a module worker.** (The jobs of an executor must not join either: its own core's worker may not have started.) The switch stays as a tool; the default of the switch is the registration join only.
+
+## 4. Step 3: proof
+
+(a) **Race check** (`HL_PHASE_WSET` with `HL_SCHED_DETACH=1`, Market, same tool, markers in order): a read of a cell whose latest writer is a target job, between the detach and the join, by any job that is not the target: 184 reads in all (with the registration join; 277 with the module-job join list), from **three readers only: the graph's own helper `0x800aff80` (109), the recording job `0x80083960` (75: it ran beside the graph in the unmodified game too, 85 reads in the unmodified run) and 5 reads by executor code in no job (list-join run only)**. None by the frame-start jobs, the physics graph, the actors or the other module jobs. Not proven: that those 75 reads are harmless (they are not new: the unmodified game does the same); what they read was not named.
+(b) 5 x 100 s on each scene with the saves: 20 of 20 without a crash or a hang (section 3).
+(c) Pictures (`RX_VK_SHOTS`, folder created before; 12 or 13 each, the last one of each scene looked at, detach on): Market (Link with sword and shield on his back, the two dancers, the villagers' vests and skirts, the dog and the chicken, the fountain's water, the clown-faced shop), Kakariko (the camera against a rock, the village, the bell and the tower behind it, a chicken, the minimap), Kokiri forest (Link and Navi, the mossy rocks, the fireflies, the water), Hyrule Field (Link in the grass, Navi, the rocks, the cliff and the waterfall): nothing missing, nothing flickering in these frames.
+(d) **Replay checks** (`HL_MATH_CHECK=1` with `HL_SCHED_DETACH=1`, 26 units, one run a scene, maps confirmed): compared calls (the largest report of each unit summed) Market 56.0 M, Kakariko 36.2 M, Kokiri 23.2 M, Field 27.3 M; **0 mismatches in every report of every unit**. (The detach does not touch their code: the check shows the game's own physics and cloth results were not disturbed in those runs.)
+(e) **Gain, here**: job traces of 3 s at 95 s, Market, interleaved A B A B (A: nothing, B: `HL_SCHED_DETACH=1`), runs that are not play discarded (one truncated trace, A1, discarded), three valid pairs; per frame (a frame = one run of the 9-fence graph, 323 to 339 in the window):
+
+| | wait at lr `0x802ead44` | stage wait (lr `0x80706d40`) | all the main thread's event waits | frame (median interval) |
+|---|---:|---:|---:|---:|
+| A (control), 3 runs | 1.41 / 1.42 / 1.36 ms | 4.02 / 4.04 / 3.96 | 5.52 / 5.55 / 5.41 | 8.85 / 8.90 / 8.77 |
+| B (detach) | 1.11 / 1.13 / 1.19 ms | 3.98 / 3.95 / 3.90 | 5.18 / 5.18 / 5.17 | 8.96 / 8.84 / 8.74 |
+
+**The main thread's wait at `0x802ead44` falls by 0.28 ms (median 1.41 to 1.13), all its waits by 0.30 to 0.35 ms; the stage wait by 0.06 ms (inside the noise); the frame's length does not move (8.85 to 8.84 ms median of the three).** This PC's frame is not held by the main thread's wait here (the replay's submit is 5.9 ms, fps about 117). The detach cannot reach 1.2 ms: the join at the next registration finds the graph (1.2 ms) not yet finished when the recording (0.5 to 1.0 ms of work after it) has been done, and the graph's own span is untouched.
+
+## 5. Step 4: the late actors `0x83af59c0` and the tail `0x83af6150`: not detachable (measured)
+
+The same tool with `HL_PHASE_WSET_TARGET=83af59c0,83af6150` (Market): their results are read **in the same frame**, at once: the 9-fence graph's own jobs `0x800b73d0` 7,637 cells, the recording jobs `0x80083960` 6,032 (+ 1,186 on the main thread), `0x83b78d80` 1,467, `0x8011a450` 885, the list runners `0x80117320` 488 and `0x80038b40` 315 (the next phases of the same graph), and two host threads (the renderer's capture and held-submit threads, no job) about 200 each; the next frame's actors 3,561. Their readers are the graph that follows (`0x800b73d0`) and the recording jobs, which start 0.5 ms after the stage's late phases end and read thousands of their cells: a join in front of the recording leaves no overlap to win: no switch written for them. The renderer's threads reading guest cells of these jobs is a reader a page-guard join cannot see in a job; it is one more reason not to move them.
+
+## 6. Proven, inferred, next
+
+- **Proven by a number measured here**: the readers' table (four scenes, 11 frames each); the race check's 184 / 277 reads and their three readers; 20 of 20 runs without crash or hang; the replay checks at 0 mismatches over 142.7 M compared calls; the pictures; the main thread's wait at `0x802ead44` 1.41 to 1.13 ms (three pairs, Market); the frame length unchanged; the hang of the module-job join list (3 of 4 runs).
+- **Inferred**: that the 75 reads of the recording jobs are harmless (they exist without the switch); that cells with no traced reader are dead (79 % of the target's cell-generations are never read before being overwritten: a reader outside the traced pages, on a thread outside the jobs, would not be in the table; the renderer's host threads are traced for the late actors but read none of the 9-fence graph's cells in the stream); that the frame is held elsewhere here; that the other three scenes gain the same 0.3 ms (not measured: the A B pairs were taken in the Market only).
+- **Optimistic execution (order 5)**: not built. What it would need: the store log `A64_STORE_LOG` of the main thread gives old values (rollback data) but no read set; the tool above gives read sets per job function at page / cell level offline and costs 10 to 100 times the game's time, so it cannot run in play; a cheap online read set (a per-job bitmap of cells the job loaded from the actors' objects) does not exist. The 91 % reader (the actors' first wave) must see the graph's results of the previous frame: that is a data dependency, not false sharing; no rollback would remove it, only a different order (a one-frame lag) which is a different game.
+- **Next**: (1) find why the recording is the only work between the graph's end and the next registration: if the module jobs of the frame after the recording (and the frame function's own work) could be made ready before the registration, the detach would hide up to 1.2 ms; read the frame function's order with the edges (`JT_EDGE`) of the module group, and the reader `0x80083960` (what are the 75 cells). (2) `HL_SCHED_DETACH` with a join list on **non-module** points only (the physics A registration is already covered by (a)). (3) A B pairs on the other three scenes, and on the PC 3050 (request file not written: the gain here is 0.3 ms of a wait the frame does not wait on).

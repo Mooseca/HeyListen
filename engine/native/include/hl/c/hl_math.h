@@ -285,6 +285,32 @@ int hl_math_bone_deform(const hl_math_bone *b, const hl_math_exact *ex);
    2 a value outside the rules; nothing is written for 1 and 2. */
 int hl_math_skin(int32_t count, const void *index, const void *in, const void *palette, const void *post, void *out, int fz);
 
+/* 0x808226e0's occlusion rasterizer, the cells' rectangles into tiles and the Hi-Z pyramid (hl/math/OccRaster.h OccArgs, field for
+   field; siantm's Longshot a5cae004d is the reference). Returns 0 done (tiles, mips and the out fields written), 1 a layout
+   or constant the kernel does not know, 2 a value outside the rules; nothing is written for 1 and 2. */
+typedef struct {
+    int32_t grid_w, grid_h, tile_w, tile_h;
+    uint32_t x_cnt, z_cnt, mip_cap, mip_desc_cnt, full_mask, flag_mask, flag_hi_bit;
+    uint8_t tile_dim, n_mips, max_mip_cfg, interior;
+    float y_min, y_max, height_step, far_depth, far_scale, cull_min_z, clamp_depth_min, flag_depth_thresh, bias;
+    float sw, sw_m1, sh, sh_m1;
+    float vx[4], vy[4], vz[4], vw[4];
+    int32_t screen_h;
+    const float *heights;
+    const uint8_t *cell_flags;
+    const uint8_t *x_bounds;
+    const uint8_t *z_bounds;
+    const uint8_t *mip_descs;
+    uint8_t *tiles;
+    uint8_t *mips;
+    uint32_t pixel_count;
+    float stats[4];
+    float global_min, global_max;
+    uint8_t global_flags, max_mip_out;
+    uint32_t cells_kept;
+} hl_math_occ;
+int hl_math_occ_raster(hl_math_occ *o);
+
 /* The calling thread's reason the last declining kernel gave up (hl::math::Why: 0 none; see hl/math/Exact.h), cleared
    by the call; values gets the operation's operands and result (bits). */
 int hl_math_last_why(uint64_t values[3]);

@@ -69,9 +69,11 @@
      HL_MATH_PROBE_SOLVER=1 count what the contact solver's solveJacobians 0x8177b2a0 is given and which of its loops run
                       (a measurement)
      HL_MATH_TIME=1   every unit's gate up and each call timed whole, native or translated (a measurement: timed())
+     HL_MATH_OCC=1    the occlusion rasterizer 0x808226e0 native (unit "occ", native by default; =0 off; checked under HL_MATH_CHECK=1)
    The counters also say which FPCR values the calls came with (the open question of physics-loops.md 4.1). */
 #include "hl_host.h"
 #include "hl/c/hl_math.h"
+#include "hl_guest.h"
 #include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -191,7 +193,7 @@ static int relxf_inputs(const Ctx *c, Span *s) {
 }
 
 extern volatile int hl_gate_on_81c7bd00, hl_gate_on_81b38800, hl_gate_on_81c7f880, hl_gate_on_80ba6d80, hl_gate_on_81746440, hl_gate_on_800a8400, hl_gate_on_817d9d80, hl_gate_on_8182dc20, hl_gate_on_817036a0, hl_gate_on_817472e0, hl_gate_on_81b5a3c0, hl_gate_on_81b8c000, hl_gate_on_8182d2c0, hl_gate_on_85751760, hl_gate_on_81cdff40;
-enum { U2, AFFINE, U1, SPHERE, U3, SIL, SUPPORT, RELXF, BEND, LINK, CLOTHBOX, BENDLINK, RANGE, STRETCH, BONEDEFORM, COLLIDE, SUBINT, SOLVER, SOLSKIP, ROWS, ROWS7, TAILCOPY, TAILSCAN, DEFSCAN, CAPSULE, COLLIDE1, CPROLOG, SINF, SKIN, UNITS };
+enum { U2, AFFINE, U1, SPHERE, U3, SIL, SUPPORT, RELXF, BEND, LINK, CLOTHBOX, BENDLINK, RANGE, STRETCH, BONEDEFORM, COLLIDE, SUBINT, SOLVER, SOLSKIP, ROWS, ROWS7, TAILCOPY, TAILSCAN, DEFSCAN, CAPSULE, COLLIDE1, CPROLOG, SINF, SKIN, OCC, UNITS };
 /* validated: HL_MATH_CHECK=1 over full runs of kokiri-idle, castle-move and hyrule-walk (PC 3050, 2026-11-13) compared
    0.95 M (u2), 27 M (affine), 2.0 M (u1), 1.9 M (sphere) calls with no mismatch (physics-loops.md section 8); u3 over
    the three scenes on the main PC (2026-11-14): 1.01 M calls compared, no mismatch; sil (the whole function, replayed)
@@ -264,6 +266,11 @@ static Unit units[UNITS] = {
     [SINF] = {.name = "sinf", .guest = 0x85751760ULL, .validated = 1, .gate = &hl_gate_on_85751760},
     /* (the skinning matrix kernel, under the skinning step 0x81db9a40: skin_gate through its gate; physics-loops.md 39) */
     [SKIN] = {.name = "skin", .guest = 0x81cdff40ULL, .validated = 1, .gate = &hl_gate_on_81cdff40},
+    /* (the software occlusion rasterizer's cell loop and Hi-Z pyramid, from a hook inside the translation of 0x808226e0: oc_hook;
+       validated on the PC 3050 (2026-12-04, build o3053): the replay check compared 14,179 calls on Market, Field, Kakariko and Kokiri with no
+       mismatch (and 12,590 more in the build before), 20 runs of 100 s native without a crash; about 380-420k ticks a call native against
+       1.77-1.90M translated; HL_MATH_OCC=0 or HL_MATH_UNITS without occ turns it off) */
+    [OCC] = {.name = "occ", .guest = 0x808226e0ULL, .validated = 1},
 };
 
 /* ---- switches ---- */
@@ -296,6 +303,7 @@ static void col_time_report(void);
 static void sv_time_report(void);
 static void ct_report(void);
 static void rw_report(void);
+static void oc_report(void);
 static void sc_report(void);
 static void dl_report(void);
 static void tc_report(void);
@@ -307,6 +315,7 @@ static void time_report(void) {
     sv_time_report();
     ct_report();
     rw_report();
+    oc_report();
     sc_report();
     skn_report();
     for (int i = 0; i < UNITS; i++) {
@@ -396,6 +405,15 @@ __attribute__((constructor)) static void hl_math_switches(void) {
         u->fpcr_and = -1;
         if (u->gate) *u->gate = u->native_on || u->check_on || time_on;
     }
+    {
+        const char *oc = getenv("HL_MATH_OCC");   /* (1: the occlusion rasterizer native (checked under HL_MATH_CHECK=1); 0: off; unset: native, or as HL_MATH_UNITS says) */
+        if (oc && oc[0]) {
+            Unit *u = &units[OCC];
+            const int on = atoi(oc) == 1;
+            u->native_on = on && !check && mode != 0;
+            u->check_on = on && check;
+        }
+    }
     gates_extra();
 }
 
@@ -429,6 +447,7 @@ static void report(int force) {
     const int64_t now = hos_now_ns(), was = last;
     if (!force && (now - was < 10000000000LL || InterlockedCompareExchange64(&last, now, was) != was)) return;
     dl_report();
+    oc_report();
     tc_report();
     cap_report();
     col1_report();
@@ -2290,6 +2309,286 @@ static void dl_arrive(Ctx *c) {   /* the hit of 0x81787ee4 */
             hos_log("hl math: defscan MISMATCH: register %d (%#llx / plan %#llx), x9 %#llx / %#llx, x10 %#llx / %#llx", reg,
                     (unsigned long long)c->x[reg], (unsigned long long)p->regs[reg], (unsigned long long)c->x[9], (unsigned long long)p->regs[9],
                     (unsigned long long)c->x[10], (unsigned long long)p->regs[10]);
+    }
+}
+
+/* ---- occ: the software occlusion rasterizer 0x808226e0's cell loop and Hi-Z pyramid (hl/math/OccRaster.h) ----
+   The idea of moving this loop onto a host kernel is siantm's (Longshot a5cae004d, GPL-3); the method here is this tree's. A
+   lift hook at the loop's set-up ("80822b6c>80823864 80823864", ids from OCC_BASE) reads the function's state as the guest holds
+   it there (self x19, the tiles x20, the stack slots and vector registers the set-up filled), runs hl::math::occ_apply on the
+   real tiles and pyramid and takes the jump to the function's epilogue (0x80823864), the guest's last stores to self and the
+   registers its loops leave dead (x8 is the pixel count, set). Declined, before the first write (the translation runs): FPCR
+   with a bit but FZ, x9 not zero (the set-up's first row), the debug bits of self+1 (the loop's tail tests them), a layout the
+   kernel does not know or a pointer outside the guest, a value outside the rules. The check (HL_MATH_CHECK=1, unit "occ")
+   replays: the hook runs the kernel on copies of the tiles and the pyramid and keeps the outputs, lets the translation run, and
+   the hit of the epilogue (id +1) compares the real tiles, the pyramid, self +0x690 .. +0x6db, x8, the callee-saved registers
+   and sp with the plan's (FPSR only counted). HL_MATH_TIME=1 times the whole region, hook to epilogue, by thread name:
+   the native path, or the translation (the unit off, or declined). Native by default (HL_MATH_OCC=0 turns it off). */
+enum { OC_HITS, OC_ANSWERED, OC_FPCR, OC_STATE, OC_LAYOUT, OC_VALUE, OC_COMPARED, OC_MISMATCH, OC_UNRESOLVED, OC_FPSR, OC_COUNT };
+static const char *const oc_name[OC_COUNT] = {"hits", "answered", "fpcr", "state", "layout", "value", "compared", "mismatches",
+                                              "unresolved", "fpsr-differs"};
+static volatile LONG64 oc_hist[OC_COUNT];
+static volatile LONG64 oc_sum[4];   /* what the answered and checked calls were: grid cells, tiles, cells kept, pyramid entries */
+enum { OC_THREADS = 12 };
+static struct { char name[28]; volatile LONG64 t[2][2]; } oc_th[OC_THREADS];   /* HL_MATH_TIME by thread: [native, translated][calls, ticks] */
+static volatile LONG oc_nth, oc_logged;
+static _Thread_local int oc_my = -1;
+static _Thread_local uint64_t oc_t0;
+static _Thread_local uint8_t *oc_scratch;
+static _Thread_local size_t oc_scratch_cap;
+static void oc_time_add(int side, uint64_t ticks) {
+    if (oc_my < 0) {
+        const char *nm = hos_thread_name(hos_self());
+        int k = -1;
+        for (int i = 0; i < oc_nth && i < OC_THREADS; i++)
+            if (!strncmp(oc_th[i].name, nm, sizeof oc_th[i].name - 1)) { k = i; break; }
+        if (k < 0) {
+            const LONG n = InterlockedIncrement(&oc_nth) - 1;
+            k = n < OC_THREADS ? (int)n : OC_THREADS - 1;
+            if (n < OC_THREADS) snprintf(oc_th[k].name, sizeof oc_th[k].name, "%s", nm);
+        }
+        oc_my = k;
+    }
+    InterlockedIncrement64(&oc_th[oc_my].t[side][0]);
+    InterlockedAdd64(&oc_th[oc_my].t[side][1], (LONG64)ticks);
+}
+static void oc_report(void) {
+    if (!oc_hist[OC_HITS]) return;
+    char line[400];
+    int n = 0;
+    for (int h = 0; h < OC_COUNT; h++) n += snprintf(line + n, sizeof line - n, " %s %lld", oc_name[h], (long long)oc_hist[h]);
+    hos_log("hl math: occ:%s", line);
+    if (oc_hist[OC_ANSWERED] + oc_hist[OC_COMPARED])
+        hos_log("hl math: occ a call (mean): %.0f grid cells, %.0f tiles, %.0f cells kept, %.0f pyramid entries",
+                (double)oc_sum[0] / (oc_hist[OC_ANSWERED] + oc_hist[OC_COMPARED]), (double)oc_sum[1] / (oc_hist[OC_ANSWERED] + oc_hist[OC_COMPARED]),
+                (double)oc_sum[2] / (oc_hist[OC_ANSWERED] + oc_hist[OC_COMPARED]), (double)oc_sum[3] / (oc_hist[OC_ANSWERED] + oc_hist[OC_COMPARED]));
+    LONG64 tot[2][2] = {{0, 0}, {0, 0}};
+    for (int i = 0; i < oc_nth && i < OC_THREADS; i++)
+        for (int k = 0; k < 2; k++) {
+            if (!oc_th[i].t[k][0]) continue;
+            tot[k][0] += oc_th[i].t[k][0];
+            tot[k][1] += oc_th[i].t[k][1];
+            hos_log("hl math time: occ %s on %s: %lld calls, %.0f ticks a call", k ? "translated" : "native", oc_th[i].name,
+                    (long long)oc_th[i].t[k][0], (double)oc_th[i].t[k][1] / oc_th[i].t[k][0]);
+        }
+    for (int k = 0; k < 2; k++)
+        if (tot[k][0])
+            hos_log("hl math time: occ %s: %lld calls, %.0f ticks a call", k ? "translated" : "native", (long long)tot[k][0],
+                    (double)tot[k][1] / tot[k][0]);
+    if (tot[0][0] + tot[1][0])
+        hos_log("hl math time: occ all: %lld calls, %.0f ticks a call", (long long)(tot[0][0] + tot[1][0]),
+                (double)(tot[0][1] + tot[1][1]) / (tot[0][0] + tot[1][0]));
+}
+enum { OCC_BASE = 2000, OC_FAR_SCALE = 0x83e60ac4 };
+typedef struct {
+    int valid;
+    uint64_t sp, self, x19, x20, x8;
+    uint8_t *tiles, *mips;
+    size_t tb, mb;
+    uint8_t *copy_tiles, *copy_mips;
+    uint8_t selfbytes[0x6db - 0x690];
+    uint64_t fpsr;
+} OcPlan;
+static _Thread_local OcPlan oc_pending;
+
+static float oc_f(uint64_t a) { return *(const float *)GP(a); }
+static float oc_v(const Ctx *c, int r, int lane) {
+    const uint64_t w = c->vreg[r][lane >> 1];
+    const uint32_t u = (uint32_t)(lane & 1 ? (w >> 32) : w);
+    float f;
+    memcpy(&f, &u, 4);
+    return f;
+}
+/* the call's state from a context at the hook: 0 (o filled), else the counter that says why not */
+static int oc_extract(const Ctx *c, hl_math_occ *o, uint8_t **self_out, size_t *tb, size_t *mb) {
+    if (c->fpcr & ~FPCR_FZ) return OC_FPCR;
+    if (c->x[9] != 0) return OC_STATE;
+    const uint64_t sv = c->x[19], tv = c->x[20], sp = c->x[31];
+    if (!hl_game_ok(sv, 0x700) || !hl_game_ok(OC_FAR_SCALE, 4)) return OC_LAYOUT;   /* (sp: the running function's own frame; the main thread's stack is a range hl_game_ok does not list) */
+    uint8_t *const self = (uint8_t *)GP(sv);
+    if (self[1] & 3u) return OC_STATE;   /* (the debug dump and the loop's tail test) */
+    const int32_t gw = (int32_t)G32(sv + 0x510), gh = (int32_t)G32(sv + 0x514), tw = (int32_t)G32(sv + 0x5c0), th = (int32_t)G32(sv + 0x5c4);
+    const uint8_t td = self[0x6dd];
+    if (gw < 1 || gh < 1 || tw < 1 || th < 1 || td < 1 || td > 4) return OC_STATE;
+    const uint32_t xc = G32(sv + 0x4f0), zc = G32(sv + 0x500), mcap = G32(sv + 0x6b0), mdc = G32(sv + 0x6c0);
+    const uint8_t nm = self[0x6d8];
+    const uint64_t gn = (uint64_t)(uint32_t)gw * (uint32_t)gh, tn = (uint64_t)(uint32_t)tw * (uint32_t)th;
+    if (gn > (1u << 20) || tn > (1u << 22) || mcap > (1u << 22) || (nm > 0 && mcap == 0)) return OC_STATE;
+    const uint64_t xm = xc ? ((uint32_t)gw < xc ? (uint64_t)(uint32_t)gw : xc) - 1ull : 0ull;
+    const uint64_t zm = zc ? ((uint32_t)gh < zc ? (uint64_t)(uint32_t)gh : zc) - 1ull : 0ull;
+    const uint64_t mdn = nm > 0 ? (mdc > 0 ? (nm < mdc ? nm : mdc) : 1ull) : 0ull;
+    *tb = (size_t)tn * 8u;
+    *mb = nm > 0 ? (size_t)mcap * 12u : 0u;
+    const uint64_t hv = G64(sv + 0x650), fv = G64(sv + 0x658), xv = G64(sv + 0x4f8), zv = G64(sv + 0x508);
+    const uint64_t dv = G64(sv + 0x6c8), mv = G64(sv + 0x6b8);
+    if (!hl_game_ok(hv, gn * 4) || !hl_game_ok(fv, gn) || !hl_game_ok(xv, xm * 48 + 16) || !hl_game_ok(zv, zm * 48 + 16) ||
+        !hl_game_ok(tv, *tb) || (nm > 0 && (!hl_game_ok(dv, mdn * 6) || !hl_game_ok(mv, *mb))))
+        return OC_LAYOUT;
+    memset(o, 0, sizeof *o);
+    o->grid_w = gw, o->grid_h = gh, o->tile_w = tw, o->tile_h = th;
+    o->x_cnt = xc, o->z_cnt = zc, o->mip_cap = mcap, o->mip_desc_cnt = mdc;
+    o->full_mask = (uint32_t)c->x[12];
+    o->flag_mask = G32(sp + 0x0c), o->flag_hi_bit = G32(sp + 0x10);
+    o->tile_dim = td, o->n_mips = nm, o->max_mip_cfg = self[0x6d9], o->interior = (uint8_t)(c->x[13] & 1u);
+    o->y_min = oc_f(sv + 0x1d8), o->y_max = oc_f(sv + 0x1dc), o->height_step = oc_f(sp + 0x1c);
+    o->far_depth = oc_f(sv + 0x44c), o->far_scale = oc_f(OC_FAR_SCALE), o->cull_min_z = oc_f(sp + 0x20);
+    o->clamp_depth_min = oc_f(sp + 0x14), o->flag_depth_thresh = oc_f(sp + 0x18), o->bias = oc_f(sv + 0x67c);
+    o->sw = oc_f(sp + 0x58), o->sw_m1 = oc_f(sp + 0x54), o->sh = oc_f(sp + 0x50), o->sh_m1 = oc_f(sp + 0x4c);
+    o->screen_h = (int32_t)c->x[10];
+    o->vx[0] = oc_v(c, 7, 0), o->vx[1] = oc_v(c, 25, 0), o->vx[2] = oc_f(sp + 0xa0), o->vx[3] = oc_f(sp + 0x90);
+    o->vy[0] = oc_v(c, 12, 0), o->vy[1] = oc_v(c, 26, 0), o->vy[2] = oc_f(sp + 0x80), o->vy[3] = oc_f(sp + 0x70);
+    o->vz[0] = oc_v(c, 31, 0), o->vz[1] = oc_f(sp + 0x24), o->vz[2] = oc_f(sp + 0x2c), o->vz[3] = oc_f(sp + 0x28);
+    o->vw[0] = oc_v(c, 9, 0), o->vw[1] = oc_v(c, 24, 0), o->vw[2] = oc_f(sp + 0x60), o->vw[3] = oc_f(sp + 0x5c);
+    o->heights = (const float *)GP(hv), o->cell_flags = (const uint8_t *)GP(fv);
+    o->x_bounds = (const uint8_t *)GP(xv), o->z_bounds = (const uint8_t *)GP(zv);
+    o->mip_descs = nm > 0 ? (const uint8_t *)GP(dv) : NULL;
+    o->tiles = (uint8_t *)GP(tv);
+    o->mips = nm > 0 ? (uint8_t *)GP(mv) : NULL;
+    *self_out = self;
+    return 0;
+}
+static void oc_self_out(uint8_t *self, const hl_math_occ *o) {
+    memcpy(self + 0x690, o->stats, 16);
+    memcpy(self + 0x6a0, &o->global_min, 4);
+    memcpy(self + 0x6a4, &o->global_max, 4);
+    self[0x6a8] = o->global_flags;
+    self[0x6da] = o->max_mip_out;
+}
+static int oc_hook(Ctx *c) {
+    Unit *u = &units[OCC];
+    if (started != 1) start();
+    if (!u->native_on && !u->check_on && !time_on) return 0;
+    if (c->x[9] != 0) return 0;   /* (the loop's later rows: the hook sits on the row loop's back edge; a call is its first row) */
+    const int counting = log_on || time_on;
+    if (counting) {
+        InterlockedIncrement64(&oc_hist[OC_HITS]);
+        if (log_on) {
+            static volatile LONG once;
+            if (!InterlockedExchange(&once, 1)) atexit(oc_report);
+            static volatile LONG64 last;
+            const int64_t now = hos_now_ns(), was = last;
+            if (now - was >= 10000000000LL && InterlockedCompareExchange64(&last, now, was) == was) oc_report();
+        }
+    }
+    OcPlan *p = &oc_pending;
+    if (p->valid) {   /* (a plan the translation never closed) */
+        InterlockedIncrement64(&oc_hist[OC_UNRESOLVED]);
+        InterlockedIncrement64(&u->mismatches);
+        p->valid = 0;
+    }
+    const uint64_t t0 = time_on ? __builtin_ia32_rdtsc() : 0;
+    if (!u->native_on && !u->check_on) {   /* (HL_MATH_TIME with the unit off: the translation, timed to the epilogue) */
+        oc_t0 = t0;
+        return 0;
+    }
+    hl_math_occ o;
+    uint8_t *self = NULL;
+    size_t tb = 0, mb = 0;
+    const int why = oc_extract(c, &o, &self, &tb, &mb);
+    if (why) {
+        if (counting) InterlockedIncrement64(&oc_hist[why]);
+        oc_t0 = t0;
+        return 0;
+    }
+    if (u->check_on) {
+        const size_t need = tb + mb;
+        if (oc_scratch_cap < need) {
+            uint8_t *q = (uint8_t *)realloc(oc_scratch, need);
+            if (!q) return 0;
+            oc_scratch = q;
+            oc_scratch_cap = need;
+        }
+        uint8_t *const ct = oc_scratch, *const cm = oc_scratch + tb;
+        memcpy(ct, o.tiles, tb);
+        if (mb) memcpy(cm, o.mips, mb);
+        hl_math_occ sh = o;
+        sh.tiles = ct;
+        sh.mips = mb ? cm : NULL;
+        const int r = hl_math_occ_raster(&sh);
+        if (r) {
+            InterlockedIncrement64(&oc_hist[r == 1 ? OC_LAYOUT : OC_VALUE]);
+            return 0;
+        }
+        InterlockedAdd64(&oc_sum[0], (LONG64)o.grid_w * o.grid_h);
+        InterlockedAdd64(&oc_sum[1], (LONG64)o.tile_w * o.tile_h);
+        InterlockedAdd64(&oc_sum[2], sh.cells_kept);
+        InterlockedAdd64(&oc_sum[3], o.mip_cap);
+        p->valid = 1;
+        p->sp = c->x[31], p->self = c->x[19], p->x19 = c->x[19], p->x20 = c->x[20];
+        p->x8 = sh.pixel_count;
+        p->tiles = o.tiles, p->mips = o.mips, p->tb = tb, p->mb = mb;
+        p->copy_tiles = ct, p->copy_mips = cm;
+        uint8_t tmp[0x6db];
+        memcpy(tmp + 0x690, self + 0x690, sizeof p->selfbytes);
+        oc_self_out(tmp, &sh);
+        memcpy(p->selfbytes, tmp + 0x690, sizeof p->selfbytes);
+        p->fpsr = c->fpsr | FPSR_IXC;
+        oc_t0 = 0;
+        return 0;   /* (the translation runs the loops; the epilogue's hit compares) */
+    }
+    const int r = hl_math_occ_raster(&o);
+    if (r) {
+        if (counting) InterlockedIncrement64(&oc_hist[r == 1 ? OC_LAYOUT : OC_VALUE]);
+        if (r == 2) count_why(u);
+        oc_t0 = t0;
+        return 0;
+    }
+    if (counting) {
+        InterlockedAdd64(&oc_sum[0], (LONG64)o.grid_w * o.grid_h);
+        InterlockedAdd64(&oc_sum[1], (LONG64)o.tile_w * o.tile_h);
+        InterlockedAdd64(&oc_sum[2], o.cells_kept);
+        InterlockedAdd64(&oc_sum[3], o.mip_cap);
+    }
+    oc_self_out(self, &o);
+    HOS_WRITTEN(o.tiles, tb);
+    if (mb) HOS_WRITTEN(o.mips, mb);
+    HOS_WRITTEN(self + 0x690, 0x6db - 0x690);
+    c->x[8] = o.pixel_count;
+    c->fpsr |= FPSR_IXC;
+    if (counting) {
+        InterlockedIncrement64(&oc_hist[OC_ANSWERED]);
+        InterlockedIncrement64(&u->answered);
+    }
+    if (time_on) oc_time_add(0, __builtin_ia32_rdtsc() - t0);
+    return 1;
+}
+/* the hit of 0x80823864, where the loops end (the check's comparison, the translation's timing) */
+static void oc_arrive(Ctx *c) {
+    Unit *u = &units[OCC];
+    if (oc_t0) {
+        oc_time_add(1, __builtin_ia32_rdtsc() - oc_t0);
+        oc_t0 = 0;
+    }
+    OcPlan *p = &oc_pending;
+    if (!p->valid || c->x[19] != p->x19) return;
+    p->valid = 0;
+    InterlockedIncrement64(&u->compared);
+    InterlockedIncrement64(&oc_hist[OC_COMPARED]);
+    const char *what = NULL;
+    size_t at = 0;
+    if ((uint32_t)c->x[8] != (uint32_t)p->x8) what = "pixel count";
+    else if (c->x[31] != p->sp || c->x[19] != p->x19 || c->x[20] != p->x20) what = "registers";
+    else if (memcmp(GP(p->self + 0x690), p->selfbytes, sizeof p->selfbytes)) {
+        what = "self";
+        while (((const uint8_t *)GP(p->self + 0x690))[at] == p->selfbytes[at]) at++;
+    } else if (memcmp(p->tiles, p->copy_tiles, p->tb)) {
+        what = "tile";
+        while (p->tiles[at] == p->copy_tiles[at]) at++;
+    } else if (p->mb && memcmp(p->mips, p->copy_mips, p->mb)) {
+        what = "mip";
+        while (p->mips[at] == p->copy_mips[at]) at++;
+    }
+    if (c->fpsr != p->fpsr) {   /* (sticky flags: counted; a bit the plan has and the translation lacks cannot be) */
+        InterlockedIncrement64(&oc_hist[OC_FPSR]);
+        if (p->fpsr & ~c->fpsr) what = what ? what : "fpsr";
+    }
+    if (what) {
+        InterlockedIncrement64(&oc_hist[OC_MISMATCH]);
+        InterlockedIncrement64(&u->mismatches);
+        if (InterlockedIncrement(&oc_logged) <= LOG_FIRST)
+            hos_log("hl math: occ MISMATCH: %s at %zu (tile %zu byte %zu), x8 %#llx / plan %#llx, fpsr %#llx / %#llx", what, at,
+                    at / 8, at % 8, (unsigned long long)c->x[8], (unsigned long long)p->x8, (unsigned long long)c->fpsr,
+                    (unsigned long long)p->fpsr);
     }
 }
 
@@ -4354,6 +4653,10 @@ __attribute__((constructor)) static void hl_drv_switches(void) {
 }
 void hl_math_probe_hit(Ctx *A64_NOESC c, unsigned i) {
     (void)c;
+    if (i >= OCC_BASE) {   /* (the occlusion rasterizer's hook: 2000 the loops' set-up, 2001 the epilogue) */
+        if (i == OCC_BASE + 1) oc_arrive(c);
+        return;
+    }
     if (i >= DRV_BASE) { drv_hit(c, i - DRV_BASE); return; }
     if (i >= DP_BASE) {   /* (the deferred rows' and the Jacobian build's loop heads: their hooks start at 128) */
         if (i == 160) dl_arrive(c);   /* (0x81787ee4, where the deferred rows' search loop ends) */
@@ -4379,6 +4682,7 @@ void hl_math_probe_hit(Ctx *A64_NOESC c, unsigned i) {
 }
 /* a label of the contact solver's hook written "A>B": 0x8177b9d0 (id 70), where the normal rows begin; non-zero takes the jump */
 int hl_math_probe_jump(Ctx *A64_NOESC c, unsigned i) {
+    if (i >= OCC_BASE) return i == OCC_BASE ? oc_hook(c) : 0;   /* (0x80822b6c, the occlusion rasterizer's loops) */
     if (i >= DP_BASE) {
         dp_hit(i - DP_BASE);
         return i == 136 ? dl_hook(c) : 0;   /* (0x81787ea0, the deferred rows' search loop) */
@@ -4758,7 +5062,9 @@ static int cl_timer(int i, Ctx *c) {
 HL_GATE(8016b320, "ae4e1f9631edfc5b") { return cl_timer(0, c); }
 HL_GATE(80166100, "9936120bfbe65718") { return cl_timer(1, c); }
 HL_GATE(8016b620, "8a0c12fdbb0cdc49") { return cl_timer(2, c); }
-HL_GATE(81b47080, "8b45135399d3b829") { return cl_timer(3, c); }
+int hl_cloth60_hold(Ctx *c);   /* (hl_high_fps.c: HOS_FPS_CLOTH_60) */
+int hl_cloth60_on(void);
+HL_GATE(81b47080, "8b45135399d3b829") { if (hl_cloth60_hold(c)) return 1; return cl_timer(3, c); }
 HL_GATE(81b56de0, "e1b6135bb72f7b0c") { return cl_timer(4, c); }
 HL_GATE(81b58720, "12e66e99c3bb935c") { return cl_timer(5, c); }
 HL_GATE(81b57a80, "7d4cf7b51619ea91") { return cl_timer(6, c); }
@@ -4989,7 +5295,8 @@ HL_GATE(80ab8e00, "69a6f264021f0e4c") { return cl_timer(20, c); }
 static void gates_extra(void) {
     if (probe_cloth || units[COLLIDE1].native_on || units[COLLIDE1].check_on) hl_gate_on_81b5a3c0 = 1;
     hl_gate_on_81b8c000 = probe_cloth || units[COLLIDE].check_on || time_on || units[CAPSULE].native_on || units[CAPSULE].check_on;
-    hl_gate_on_8016b320 = hl_gate_on_80166100 = hl_gate_on_8016b620 = hl_gate_on_81b47080 = hl_gate_on_81b56de0 = time_on;
+    hl_gate_on_8016b320 = hl_gate_on_80166100 = hl_gate_on_8016b620 = hl_gate_on_81b56de0 = time_on;
+    hl_gate_on_81b47080 = time_on || hl_cloth60_on();   /* (HOS_FPS_CLOTH_60 holds the solve job: hl_high_fps.c) */
     hl_gate_on_81b58720 = hl_gate_on_81b57a80 = hl_gate_on_81c66a60 = hl_gate_on_8003d320 = hl_gate_on_8003dac0 = time_on;
     hl_gate_on_80168320 = hl_gate_on_80162aa0 = hl_gate_on_81db9a40 = hl_gate_on_81b3a558 = time_on;
     hl_gate_on_81cdff40 = time_on || units[SKIN].native_on || units[SKIN].check_on;
@@ -5003,3 +5310,4 @@ HL_GATE(81c7bd00, "f1d6033f419bd56d") { return timed(&units[RANGE], c, run_range
 
 /* (reached through a thunk that tail-calls it directly, f_81743538, and not through the answer table: a gate) */
 HL_GATE(817472e0, "94e7125010797ae2") { return timed(&units[SUPPORT], c, run); }
+HL_PROBE_HOOK(808226e0, "d351ad65c2d032f5", "80822b6c>80823864 80823864", 2000);
