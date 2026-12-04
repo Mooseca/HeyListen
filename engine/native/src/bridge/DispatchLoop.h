@@ -15,6 +15,7 @@
 
 #include "hl/bridge/Dispatcher.h"
 #include "hl/bridge/JobBridge.h"
+#include "hl/bridge/Stages.h"
 #include "JobLen.h"
 
 namespace hl::bridge::loop {
@@ -157,6 +158,7 @@ public:
         const GuestAddr self = object & ~(GuestAddr)1;
         const GuestAddr fn = ld(mem<GuestAddr>(ld(mem<GuestAddr>(self)) + 0x10));
         const JobFrame frame{s_at, job, frame_word, 0};
+        if (__builtin_expect(g_detached.load(std::memory_order_relaxed) != 0, 0)) detach_join_hook(as, fn, s_at);   // (SCHED1)
         rt.job_mark(self, fn, s_at, 1);
         if (JobLen::on()) {
             const uint64_t t0 = JobLen::now_ns();

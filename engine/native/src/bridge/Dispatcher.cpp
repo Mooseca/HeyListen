@@ -359,6 +359,7 @@ void Dispatcher::finish(GuestThread as, GuestAddr s_at, GuestAddr job) {
         for (GuestAddr node = ld(&j->dep_first); node != list; node = ld(&at<guest::DepNode>(node)->next)) {
             const GuestAddr dep = ld(&at<guest::DepNode>(node)->job);
             const int32_t was = __atomic_fetch_add(&at<guest::Job>(dep)->waiting, -1, __ATOMIC_SEQ_CST);
+            runtime_.job_mark(ld(&j->object) & ~(GuestAddr)1, ld(&at<guest::Job>(dep)->object) & ~(GuestAddr)1, s_at, 3);   // (the job trace: an edge)
             if (options_.check && was <= 0) {
                 stats_.bad_count.fetch_add(1, std::memory_order_relaxed);
                 violation("a dependent's waiting count went below 0", dep);
@@ -388,6 +389,7 @@ void Dispatcher::finish(GuestThread as, GuestAddr s_at, GuestAddr job) {
     for (GuestAddr node = ld(&j->dep_first); node != list; node = ld(&at<guest::DepNode>(node)->next)) {
         const GuestAddr dep = ld(&at<guest::DepNode>(node)->job);
         const int32_t was = __atomic_fetch_add(&at<guest::Job>(dep)->waiting, -1, __ATOMIC_SEQ_CST);
+        runtime_.job_mark(ld(&j->object) & ~(GuestAddr)1, ld(&at<guest::Job>(dep)->object) & ~(GuestAddr)1, s_at, 3);   // (the job trace: an edge)
         if (options_.check && was <= 0) {
             stats_.bad_count.fetch_add(1, std::memory_order_relaxed);
             violation("a dependent's waiting count went below 0", dep);
