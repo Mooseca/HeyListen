@@ -368,6 +368,7 @@ VARIANTS = {   # name: (env, hot)
     # (LIFT2) the vector registers as 128-bit locals: E alone with the flags, F with the general registers as locals too
     "E": ({"A64_HOT_FLAGS": "1", "A64_HOT_LOCALS": "0", "A64_HOT_VLOCALS": "1"}, True),
     "F": ({"A64_HOT_FLAGS": "1", "A64_HOT_LOCALS": "1", "A64_HOT_VLOCALS": "1"}, True),
+    "G": ({"A64_HOT_FLAGS": "1", "A64_HOT_LOCALS": "0", "A64_HOT_VLOCALS": "1", "A64_HOT_VLOCALS_K": "3"}, True),   # (the 3 most named)
 }
 
 
@@ -431,7 +432,7 @@ def main():
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--funcs", type=int, default=4)
     ap.add_argument("--keep", default="")
-    ap.add_argument("--variants", default="ABCEF")
+    ap.add_argument("--variants", default="ABCEFG")
     a = ap.parse_args()
     root = a.keep or tempfile.mkdtemp(prefix="hotflags_", dir=os.environ.get("TMP"))
     os.makedirs(root, exist_ok=True)

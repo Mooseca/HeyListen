@@ -458,6 +458,7 @@ VREG_REF = re.compile(r"c->vreg\[(\d+)\]")
 # flags are locals)
 WIDE = [False]
 NOGPR = [False]
+VK = [0]   # (A64_HOT_VLOCALS_K: how many vector registers a function holds as locals; 0 all)
 V_LD = re.compile(r"a64_bk_ld\(c->vreg\[(\d+)\]\)")
 V_ST = re.compile(r"a64_bk_st\(c->vreg\[(\d+)\],")
 VSHIFT = 32
@@ -504,12 +505,19 @@ def localize_regs(text, local, dirty):
         regs = []
     chosen = set(regs)
     text = L.REG_REF.sub(lambda m: "x%s_" % m.group(1) if int(m.group(1)) in chosen else m.group(0), text)
-    vregs = sorted({int(n) for n in VREG_REF.findall(text)})
+    vuse = {}
+    for n in VREG_REF.findall(text):
+        vuse[int(n)] = vuse.get(int(n), 0) + 1
+    if WIDE[0] and VK[0]:   # (A64_HOT_VLOCALS_K: only the K most named vector registers are locals, the others stay in the context)
+        vregs = sorted(sorted(vuse, key=lambda n: (-vuse[n], n))[:VK[0]])
+    else:
+        vregs = sorted(vuse)
+    vchosen = set(vregs)
     if vregs:
         if WIDE[0]:   # (a block's load is the local, its commit assigns it, any other use goes through the local's address)
-            text = V_LD.sub(lambda m: "v%s_" % m.group(1), text)
-            text = V_ST.sub(lambda m: "a64_vl_st(&v%s_," % m.group(1), text)
-            text = VREG_REF.sub(r"((uint64_t *)&v\1_)", text)
+            text = V_LD.sub(lambda m: "v%s_" % m.group(1) if int(m.group(1)) in vchosen else m.group(0), text)
+            text = V_ST.sub(lambda m: "a64_vl_st(&v%s_," % m.group(1) if int(m.group(1)) in vchosen else m.group(0), text)
+            text = VREG_REF.sub(lambda m: "((uint64_t *)&v%s_)" % m.group(1) if int(m.group(1)) in vchosen else m.group(0), text)
         else:
             text = VREG_REF.sub(r"v\1_", text)
 

@@ -112,6 +112,15 @@ def hot_vlocals():
     raise SystemExit("A64_HOT_VLOCALS=%s: 1 or 0" % os.environ.get("A64_HOT_VLOCALS"))
 
 
+def vlocals_k():
+    """A64_HOT_VLOCALS_K (lift time, so in the lift key; 0 = every vector register a function names): how many of them, the most named,
+    are 128-bit locals (totk-pc-recomp's `--v-locals 8`); the others stay in the context"""
+    v = os.environ.get("A64_HOT_VLOCALS_K", "0").strip()
+    if not v.isdigit():
+        raise SystemExit("A64_HOT_VLOCALS_K=%s: a number" % v)
+    return int(v)
+
+
 def hot_flags():
     """A64_HOT_FLAGS (lift time, so in the lift key; on unless 0, since LIFT1 proved it exact and cheaper): the hot functions get the four flags as C locals (LIFT1, game-cpu.md
     "Seventeenth session"), as every other function has them: a compare and the branch that reads it become one host compare and the
@@ -361,11 +370,13 @@ def install():
             nativefp.VREG_REF = re.compile(r"(?!)")
         nativefp.WIDE[0] = wide             # (A64_HOT_VLOCALS: 128-bit locals for the vector registers, and the general
         nativefp.NOGPR[0] = not hot_locals()   # registers stay in the context unless A64_HOT_LOCALS=1 too)
+        nativefp.VK[0] = vlocals_k() if wide else 0
         try:
             return base_localize(text, True, dirty)
         finally:
             nativefp.VREG_REF = vref
             nativefp.WIDE[0] = nativefp.NOGPR[0] = False
+            nativefp.VK[0] = 0
             a64_lift.local_flags = local_flags
             for n, v in saved.items():
                 if v is None:
