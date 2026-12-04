@@ -25,12 +25,12 @@ std::atomic<int> g_detached{0};
 static Stages* g_stages_for_join = nullptr;
 
 namespace {
-// HL_SCHED_DETACH=1 (SCHED1, off by default): the frame's last stage (the 9-fence graph, run by the module job 0x83b001c0) is not
+// HL_SCHED_DETACH (SCHED1, ON by default since 5 Dec 2026, =0 turns it off): the frame's last stage (the 9-fence graph, run by the module job 0x83b001c0) is not
 // waited for by the thread that starts its worker: the worker runs on, and the wait, the registered count's decrement and the stage's
 // end are done by a JOIN, called (a) at the next registration of a stage (the actors' or the module system's), (b) at the begin of a
 // job whose function is in HL_SCHED_JOIN_FNS (hex, comma separated; module-group jobs on non-executor threads only: a join on an
 // executor can wait for its own core's worker). HL_SCHED_JOIN_MODULE=0 leaves the module registration out of (a).
-const bool detach_on = std::getenv("HL_SCHED_DETACH") && std::atoi(std::getenv("HL_SCHED_DETACH")) != 0;
+const bool detach_on = !(std::getenv("HL_SCHED_DETACH") && std::atoi(std::getenv("HL_SCHED_DETACH")) == 0);
 const bool join_at_module = !(std::getenv("HL_SCHED_JOIN_MODULE") && std::atoi(std::getenv("HL_SCHED_JOIN_MODULE")) == 0);
 const std::vector<GuestAddr>& join_fns() {
     static const std::vector<GuestAddr> v = [] {

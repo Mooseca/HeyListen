@@ -328,15 +328,15 @@ void hos_oot_navi_result(uint64_t object, uint64_t x0) {
     ReleaseSRWLockExclusive(&navi_lock);
 }
 
-/* The cloth's solve job f_81b47080 (hl_math.c's gate of that address calls this first): HOS_FPS_CLOTH_60=1 (off by default: it changes the
-   picture, the cloth sways at the game clock's pace above 60 fps; Longshot 24e73f1f0 / 7c3c16f0a, cfw34683 and Jeff Aigner). Above a cap
+/* The cloth's solve job f_81b47080 (hl_math.c's gate of that address calls this first): HOS_FPS_CLOTH_60 (ON by default since 5 Dec 2026, the owner's order; =0 turns it off; it changes the
+   picture: the cloth sways at the game clock's pace above 60 fps; Longshot 24e73f1f0 / 7c3c16f0a, cfw34683 and Jeff Aigner). Above a cap
    of 60 (the frame's seconds are published) and with the game clock readable, a job on a frame that crosses no whole 60th returns 0 at
    once. 1: the job is answered (held), 0: the translation runs. HOS_FPS_LOG: the solves and the held jobs, every 600 jobs. */
 extern volatile uint64_t hos_step_probe;
 int hl_cloth60_on(void) {
     static int on = -1;
     int v = __atomic_load_n(&on, __ATOMIC_RELAXED);
-    if (v < 0) v = getenv("HOS_FPS_CLOTH_60") && atoi(getenv("HOS_FPS_CLOTH_60")) != 0, __atomic_store_n(&on, v, __ATOMIC_RELAXED);
+    if (v < 0) v = !(getenv("HOS_FPS_CLOTH_60") && atoi(getenv("HOS_FPS_CLOTH_60")) == 0), __atomic_store_n(&on, v, __ATOMIC_RELAXED);
     return v;
 }
 int hl_cloth60_hold(Ctx *c) {

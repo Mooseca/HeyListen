@@ -10,7 +10,7 @@ python -I engine/scripts/list_switches.py
 
 and commit both files. A test (`engine/tests/test_switches_documented.py`) fails when a switch read in the source is missing here or the data file is out of date.
 
-1733 switches: 56 players may be told to use, 425 diagnostic, 1252 developer-only; 1503 have a real explanation and 230 are marked `undocumented`.
+1734 switches: 56 players may be told to use, 425 diagnostic, 1253 developer-only; 1504 have a real explanation and 230 are marked `undocumented`.
 
 ## How to set a switch
 
@@ -70,7 +70,7 @@ The entries below say what each one does, its values and default, and when it is
 | [Audio](#audio) | 15 | 5 | 10 | 0 |
 | [Input and controllers](#input-and-controllers) | 14 | 1 | 13 | 0 |
 | [Native engine (`HL_*`)](#native-engine-hl_) | 191 | 1 | 53 | 137 |
-| [Host and OS (`HOS_*` and the system's variables)](#host-and-os-hos_-and-the-systems-variables) | 146 | 10 | 0 | 136 |
+| [Host and OS (`HOS_*` and the system's variables)](#host-and-os-hos_-and-the-systems-variables) | 147 | 10 | 0 | 137 |
 | [Telemetry and crash reports](#telemetry-and-crash-reports) | 12 | 0 | 12 | 0 |
 | [Diagnostics and logging](#diagnostics-and-logging) | 323 | 0 | 323 | 0 |
 | [Build and lift time (`A64_*`, `RX_*` and `HOOKSHOT_*` the builder reads)](#build-and-lift-time-a64_-rx_-and-hookshot_-the-builder-reads) | 106 | 0 | 0 | 106 |
@@ -11403,9 +11403,9 @@ That memset is the cost; no fault is taken by a loader, and nothing is read by t
 
 #### `HL_SCHED_DETACH` - developer
 
-HL_SCHED_DETACH=1 (SCHED1, off by default): the frame's last stage (the 9-fence graph, run by the module job 0x83b001c0) is not waited for by the thread that starts its worker: the worker runs on, and the wait, the registered count's decrement and the stage's end are done by a JOIN, called (a) at the next registration of a stage (the actors' or the module system's), (b) at the begin of a job whose function is in HL_SCHED_JOIN_FNS (hex, comma separated; module-group jobs on non-executor threads only: a join on an executor can wait for its own core's worker). HL_SCHED_JOIN_MODULE=0 leaves the module registration out of (a).
+HL_SCHED_DETACH (SCHED1, ON by default since 5 Dec 2026, =0 turns it off): the frame's last stage (the 9-fence graph, run by the module job 0x83b001c0) is not waited for by the thread that starts its worker: the worker runs on, and the wait, the registered count's decrement and the stage's end are done by a JOIN, called (a) at the next registration of a stage (the actors' or the module system's), (b) at the begin of a job whose function is in HL_SCHED_JOIN_FNS (hex, comma separated; module-group jobs on non-executor threads only: a join on an executor can wait for its own core's worker). HL_SCHED_JOIN_MODULE=0 leaves the module registration out of (a).
 
-**Values:** text (`0`, `1` named). **Default:** unset.
+**Values:** text (`0` named). **Default:** unset.
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
@@ -11413,9 +11413,9 @@ HL_SCHED_DETACH=1 (SCHED1, off by default): the frame's last stage (the 9-fence 
 
 #### `HL_SCHED_JOIN_FNS` - developer
 
-HL_SCHED_DETACH=1 (SCHED1, off by default): the frame's last stage (the 9-fence graph, run by the module job 0x83b001c0) is not waited for by the thread that starts its worker: the worker runs on, and the wait, the registered count's decrement and the stage's end are done by a JOIN, called (a) at the next registration of a stage (the actors' or the module system's), (b) at the begin of a job whose function is in HL_SCHED_JOIN_FNS (hex, comma separated; module-group jobs on non-executor threads only: a join on an executor can wait for its own core's worker). HL_SCHED_JOIN_MODULE=0 leaves the module registration out of (a).
+HL_SCHED_DETACH (SCHED1, ON by default since 5 Dec 2026, =0 turns it off): the frame's last stage (the 9-fence graph, run by the module job 0x83b001c0) is not waited for by the thread that starts its worker: the worker runs on, and the wait, the registered count's decrement and the stage's end are done by a JOIN, called (a) at the next registration of a stage (the actors' or the module system's), (b) at the begin of a job whose function is in HL_SCHED_JOIN_FNS (hex, comma separated; module-group jobs on non-executor threads only: a join on an executor can wait for its own core's worker). HL_SCHED_JOIN_MODULE=0 leaves the module registration out of (a).
 
-**Values:** text (`1`, `0` named). **Default:** unset.
+**Values:** text (`0` named). **Default:** unset.
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
@@ -11423,9 +11423,9 @@ HL_SCHED_DETACH=1 (SCHED1, off by default): the frame's last stage (the 9-fence 
 
 #### `HL_SCHED_JOIN_MODULE` - developer
 
-HL_SCHED_DETACH=1 (SCHED1, off by default): the frame's last stage (the 9-fence graph, run by the module job 0x83b001c0) is not waited for by the thread that starts its worker: the worker runs on, and the wait, the registered count's decrement and the stage's end are done by a JOIN, called (a) at the next registration of a stage (the actors' or the module system's), (b) at the begin of a job whose function is in HL_SCHED_JOIN_FNS (hex, comma separated; module-group jobs on non-executor threads only: a join on an executor can wait for its own core's worker). HL_SCHED_JOIN_MODULE=0 leaves the module registration out of (a).
+HL_SCHED_DETACH (SCHED1, ON by default since 5 Dec 2026, =0 turns it off): the frame's last stage (the 9-fence graph, run by the module job 0x83b001c0) is not waited for by the thread that starts its worker: the worker runs on, and the wait, the registered count's decrement and the stage's end are done by a JOIN, called (a) at the next registration of a stage (the actors' or the module system's), (b) at the begin of a job whose function is in HL_SCHED_JOIN_FNS (hex, comma separated; module-group jobs on non-executor threads only: a join on an executor can wait for its own core's worker). HL_SCHED_JOIN_MODULE=0 leaves the module registration out of (a).
 
-**Values:** text (`0`, `1` named). **Default:** unset.
+**Values:** text (`0` named). **Default:** unset.
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
@@ -11603,9 +11603,19 @@ HL_WRAP_TEST=1 (off by default): the function-wrap proof. Wraps f_800219e0, a ge
 
 ## Host and OS (`HOS_*` and the system's variables)
 
-146 switches of the Horizon OS layer, the window and the system.
+147 switches of the Horizon OS layer, the window and the system.
 
 ### Frame rate and timing
+
+#### `HOS_FPS_CLOTH_60` - developer
+
+The cloth's solve job f_81b47080 (hl_math.c's gate of that address calls this first): HOS_FPS_CLOTH_60 (ON by default since 5 Dec 2026, the owner's order; =0 turns it off; it changes the picture: the cloth sways at the game clock's pace above 60 fps; Longshot 24e73f1f0 / 7c3c16f0a, cfw34683 and Jeff Aigner). Above a cap of 60 (the frame's seconds are published) and with the game clock readable, a job on a frame that crosses no whole 60th returns 0 at once. 1: the job is answered (held), 0: the translation runs. HOS_FPS_LOG: the solves and the held jobs, every 600 jobs.
+
+**Values:** on or off (0, false, off, no and empty are off); the description names `0`. **Default:** off (unset).
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_high_fps.c:339`.
 
 #### `HOS_FPS_LEDGE` - developer
 
