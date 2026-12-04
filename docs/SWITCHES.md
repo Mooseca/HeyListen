@@ -10813,7 +10813,7 @@ HL_MATH_DEACT=1: sil answers the deactivation check 0x81830268 natively (exact, 
 
 #### `HL_MATH_OCC` - developer
 
-(The software occlusion rasterizer's cell loop and Hi-Z pyramid, from a hook inside the translation of 0x808226e0: oc_hook; validated on the PC 3050 (2026-12-04, build o3053): the replay check compared 14,179 calls on Market, Field, Kakariko and Kokiri with no mismatch (and 12,000 more in the earlier builds' checks), 20 runs of 100 s native without a crash; about 380-420k ticks a call native against 1.77-1.90M translated; HL_MATH_OCC=0 or HL_MATH_UNITS without occ turns it off).
+(The software occlusion rasterizer's cell loop and Hi-Z pyramid, from a hook inside the translation of 0x808226e0: oc_hook; validated on the PC 3050 (2026-12-04, build o3053): the replay check compared 14,179 calls on Market, Field, Kakariko and Kokiri with no mismatch (and 12,590 more in the build before), 20 runs of 100 s native without a crash; about 380-420k ticks a call native against 1.77-1.90M translated; HL_MATH_OCC=0 or HL_MATH_UNITS without occ turns it off).
 
 **Values:** text (`0` named). **Default:** unset.
 
