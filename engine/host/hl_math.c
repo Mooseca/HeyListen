@@ -2326,6 +2326,7 @@ enum { OC_HITS, OC_ANSWERED, OC_FPCR, OC_STATE, OC_LAYOUT, OC_VALUE, OC_COMPARED
 static const char *const oc_name[OC_COUNT] = {"hits", "answered", "fpcr", "state", "layout", "value", "compared", "mismatches",
                                               "unresolved", "fpsr-differs"};
 static volatile LONG64 oc_hist[OC_COUNT];
+static volatile LONG64 oc_sum[4];   /* what the answered and checked calls were: grid cells, tiles, cells kept, pyramid entries */
 enum { OC_THREADS = 12 };
 static struct { char name[28]; volatile LONG64 t[2][2]; } oc_th[OC_THREADS];   /* HL_MATH_TIME by thread: [native, translated][calls, ticks] */
 static volatile LONG oc_nth, oc_logged;
@@ -2355,6 +2356,10 @@ static void oc_report(void) {
     int n = 0;
     for (int h = 0; h < OC_COUNT; h++) n += snprintf(line + n, sizeof line - n, " %s %lld", oc_name[h], (long long)oc_hist[h]);
     hos_log("hl math: occ:%s", line);
+    if (oc_hist[OC_ANSWERED] + oc_hist[OC_COMPARED])
+        hos_log("hl math: occ a call (mean): %.0f grid cells, %.0f tiles, %.0f cells kept, %.0f pyramid entries",
+                (double)oc_sum[0] / (oc_hist[OC_ANSWERED] + oc_hist[OC_COMPARED]), (double)oc_sum[1] / (oc_hist[OC_ANSWERED] + oc_hist[OC_COMPARED]),
+                (double)oc_sum[2] / (oc_hist[OC_ANSWERED] + oc_hist[OC_COMPARED]), (double)oc_sum[3] / (oc_hist[OC_ANSWERED] + oc_hist[OC_COMPARED]));
     LONG64 tot[2][2] = {{0, 0}, {0, 0}};
     for (int i = 0; i < oc_nth && i < OC_THREADS; i++)
         for (int k = 0; k < 2; k++) {
@@ -2451,6 +2456,7 @@ static int oc_hook(Ctx *c) {
     Unit *u = &units[OCC];
     if (started != 1) start();
     if (!u->native_on && !u->check_on && !time_on) return 0;
+    if (c->x[9] != 0) return 0;   /* (the loop's later rows: the hook sits on the row loop's back edge; a call is its first row) */
     const int counting = log_on || time_on;
     if (counting) {
         InterlockedIncrement64(&oc_hist[OC_HITS]);
@@ -2501,6 +2507,10 @@ static int oc_hook(Ctx *c) {
             InterlockedIncrement64(&oc_hist[r == 1 ? OC_LAYOUT : OC_VALUE]);
             return 0;
         }
+        InterlockedAdd64(&oc_sum[0], (LONG64)o.grid_w * o.grid_h);
+        InterlockedAdd64(&oc_sum[1], (LONG64)o.tile_w * o.tile_h);
+        InterlockedAdd64(&oc_sum[2], sh.cells_kept);
+        InterlockedAdd64(&oc_sum[3], o.mip_cap);
         p->valid = 1;
         p->sp = c->x[31], p->self = c->x[19], p->x19 = c->x[19], p->x20 = c->x[20];
         p->x8 = sh.pixel_count;
@@ -2520,6 +2530,12 @@ static int oc_hook(Ctx *c) {
         if (r == 2) count_why(u);
         oc_t0 = t0;
         return 0;
+    }
+    if (counting) {
+        InterlockedAdd64(&oc_sum[0], (LONG64)o.grid_w * o.grid_h);
+        InterlockedAdd64(&oc_sum[1], (LONG64)o.tile_w * o.tile_h);
+        InterlockedAdd64(&oc_sum[2], o.cells_kept);
+        InterlockedAdd64(&oc_sum[3], o.mip_cap);
     }
     oc_self_out(self, &o);
     HOS_WRITTEN(o.tiles, tb);

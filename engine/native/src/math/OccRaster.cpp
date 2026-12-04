@@ -14,6 +14,10 @@
 
 #include "hl/math/Exact.h"
 
+#if defined(__FMA__)
+#include <immintrin.h>
+#endif
+
 #if defined(__clang__)
 #pragma clang fp contract(off)
 #endif
@@ -21,6 +25,19 @@
 namespace hl::math {
 
 namespace {
+
+// The guest's fused multiply-add, w + a * b rounded once. With the host's FMA instruction (x86-64-v3, which the game build
+// targets) that is the instruction itself: the same single rounding as the guest's, and the Guard's range rule on the result
+// (operands are ordinary by construction); without it, the Guard's binary64 path.
+inline float gf(Guard& g, float w, float a, float b) {
+#if defined(__FMA__)
+    const float t = _mm_cvtss_f32(_mm_fmadd_ss(_mm_set_ss(a), _mm_set_ss(b), _mm_set_ss(w)));
+    if (!(big(t) || (is_zero(t) && (is_zero(a) || is_zero(b)) && is_zero(w)))) g.fail(Why::fma_range, bits(a), bits(b), bits(w));
+    return t;
+#else
+    return g.fma(w, a, b);
+#endif
+}
 
 struct Cell {
     int32_t x0, x1, y0, y1;
@@ -64,24 +81,24 @@ struct Rows {
 // the part of a corner's transform that depends on the y only: row[3] - row[2] * y
 inline Rows rows_at(Guard& g, const OccArgs& a, float y, bool z) {
     Rows r;
-    r.wy = g.fma(a.vw[3], neg(a.vw[2]), y);
-    r.xy = g.fma(a.vx[3], neg(a.vx[2]), y);
-    r.yy = g.fma(a.vy[3], neg(a.vy[2]), y);
-    r.zy = z ? g.fma(a.vz[3], neg(a.vz[2]), y) : 0.0f;
+    r.wy = gf(g, a.vw[3], neg(a.vw[2]), y);
+    r.xy = gf(g, a.vx[3], neg(a.vx[2]), y);
+    r.yy = gf(g, a.vy[3], neg(a.vy[2]), y);
+    r.zy = z ? gf(g, a.vz[3], neg(a.vz[2]), y) : 0.0f;
     return r;
 }
 
 // One corner at (px, pz): the screen x and y (the x and y rows over w: 1 / w, then the products) and, when asked, the z
 // (minus the sum, then minus the z row's last term)
 inline void corner(Guard& g, const OccArgs& a, const Rows& r, float px, float pz, bool z, float& nx, float& ny, float& nz) {
-    const float wxy = g.fma(r.wy, a.vw[0], px), xxy = g.fma(r.xy, a.vx[0], px), yxy = g.fma(r.yy, a.vy[0], px);
-    const float w = g.fma(wxy, a.vw[1], pz), x = g.fma(xxy, a.vx[1], pz), y = g.fma(yxy, a.vy[1], pz);
+    const float wxy = gf(g, r.wy, a.vw[0], px), xxy = gf(g, r.xy, a.vx[0], px), yxy = gf(g, r.yy, a.vy[0], px);
+    const float w = gf(g, wxy, a.vw[1], pz), x = gf(g, xxy, a.vx[1], pz), y = gf(g, yxy, a.vy[1], pz);
     const float inv = g.div(1.0f, w);
     nx = g.mul(x, inv);
     ny = g.mul(y, inv);
     if (z) {
-        const float zxy = g.fma(r.zy, a.vz[0], px);
-        nz = g.fma(neg(zxy), neg(a.vz[1]), pz);
+        const float zxy = gf(g, r.zy, a.vz[0], px);
+        nz = gf(g, neg(zxy), neg(a.vz[1]), pz);
     }
 }
 
@@ -198,10 +215,10 @@ int occ_apply(OccArgs& a) {
             float min_x = FLT_MAX, max_x = -FLT_MAX, min_y = FLT_MAX, max_y = -FLT_MAX, min_z = FLT_MAX, max_z = -FLT_MAX;
             for (int k = 0; k < 2; k++) {
                 const float th = k ? h2 : h;
-                const float ty = g.fma(a.y_min, y_range, th);
+                const float ty = gf(g, a.y_min, y_range, th);
                 const Rows r = rows_at(g, a, ty, zneed);
-                const float px[2] = {g.fma(x.b0, x.d0, th), g.fma(x.b1, x.d1, th)};
-                const float pz[2] = {g.fma(z.b0, z.d0, th), g.fma(z.b1, z.d1, th)};
+                const float px[2] = {gf(g, x.b0, x.d0, th), gf(g, x.b1, x.d1, th)};
+                const float pz[2] = {gf(g, z.b0, z.d0, th), gf(g, z.b1, z.d1, th)};
                 for (int cx = 0; cx < 2; cx++)
                     for (int cz = 0; cz < 2; cz++) {
                         float nx, ny, nz = 0.0f;
@@ -223,10 +240,10 @@ int occ_apply(OccArgs& a) {
             const uint32_t flag = (flag_hi | (a.flag_mask & raw)) & 0xffu;
             const float depth = (a.clamp_depth_min > max_z) ? a.clamp_depth_min : max_z;
             auto half = [&](float v) { return g.mul(g.add(v, 1.0f), 0.5f); };
-            const float sx0 = g.fma(a.bias, half(min_x), a.sw);
-            const float sy0 = g.fma(neg(a.bias), half(max_y), a.sh);
-            const float sx1 = g.fma(neg(a.bias), half(max_x), a.sw);
-            const float sy1 = g.fma(a.bias, half(min_y), a.sh);
+            const float sx0 = gf(g, a.bias, half(min_x), a.sw);
+            const float sy0 = gf(g, neg(a.bias), half(max_y), a.sh);
+            const float sx1 = gf(g, neg(a.bias), half(max_x), a.sw);
+            const float sy1 = gf(g, a.bias, half(min_y), a.sh);
             if (!g.ok) return kOccValue;
             Cell c;
             c.x0 = clamp_coord(sx0, a.sw_m1);
