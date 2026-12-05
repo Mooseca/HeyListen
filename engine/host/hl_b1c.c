@@ -48,8 +48,10 @@ typedef struct {
 
 extern volatile int hl_gate_on_814f9460;
 static B1Unit units[B1C_UNITS] = {
-    /* (the frame builder: basis_gate, from the gate of 0x814f9460) */
-    [BASIS] = {.name = "basis", .env = "HL_B1C_BASIS", .guest = 0x814f9460ULL, .validated = 0, .gate = &hl_gate_on_814f9460},
+    /* (the frame builder, from the gate of 0x814f9460: timed_basis. Validated on the main PC (2026-12-05, build b1c2): the replay check compared
+       246,760 calls on Market (156,181), Kakariko (48,400), Kokiri (41,548) and Field (631) with no mismatch and no FPSR difference; 14,900 ticks
+       a call native against 62,400 translated (Market); HL_B1C_BASIS=0 or HL_MATH_UNITS without basis turns it off) */
+    [BASIS] = {.name = "basis", .env = "HL_B1C_BASIS", .guest = 0x814f9460ULL, .validated = 1, .gate = &hl_gate_on_814f9460},
 };
 
 static int mode = 1, check, log_on, time_on;

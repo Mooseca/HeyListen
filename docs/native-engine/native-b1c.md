@@ -25,3 +25,39 @@ FPSR gets IXC, as the other units do.
 Test: `engine/native/tests/basis_test.cpp` (a reference written from the description, 4,000 random and special-value calls, overlap
 and decline cases). Replay check (the game's translated function run on the same input, every byte of the output range and the
 FPSR compared): see the table in the report of the session (`build/s5` logs `b1c-ck*`).
+
+### Result (main PC, 5 Dec 2026, build b1c2, `HL_MATH_CHECK=1 HL_MATH_UNITS=basis`, 110 s runs, each scene with its save)
+
+| scene | calls compared | declined (value rule) | mismatches | FPSR differs |
+|---|---:|---:|---:|---:|
+| Market (market-mid, market-spin; map Market_Child) | 156,181 | 2,796 (1.8 %) | 0 | 0 |
+| Kakariko (kakariko-village, castle-move) | 48,400 | 505 | 0 | 0 |
+| Kokiri (kokiri-village, kokiri-idle; map KokiriForest_Child) | 41,548 | 0 | 0 | 0 |
+| Field (hyrule-field, hyrule-walk; map HyruleField_Child) | 631 | 3 | 0 | 0 |
+
+A call has about 150 records in Market (23.9 M records in 159 k calls). Cost a call, Market, `HL_MATH_TIME=1`, whole call timed from the
+gate: native 14,900 ticks (declined calls, 1.1 %, 79,000 translated), translated 62,400 and 53,000 (two runs): 3.6 to 4.2 times cheaper,
+about 47,000 ticks a call saved, 17 calls a frame at 105 fps: about 0.27 ms of CPU a frame summed over the executors (HOT40: 0.25 ms).
+On by default (`HL_B1C_BASIS=0` or `HL_MATH_UNITS` without `basis` turns it off). The first version of the kernel (scalar Guard, 287 / 142
+ticks a record offline) was checked too (Market 182 k, Kakariko 18.8 k calls, 0 mismatches) and replaced by the lane version (86 / 59).
+
+## The other four functions of the group
+
+- **0x808226e0 (rank 11), skipped: already covered.** The occlusion rasterizer's cell loop and Hi-Z pyramid are the native unit `occ`
+  (`engine/native/src/math/OccRaster.cpp`, hook inside the translation, native by default, `HL_MATH_OCC=0` turns it off); HOT40's rank is
+  from build `mw1d`, before it. What stays translated in the function is its setup around the hook.
+- **0x8003dac0 (rank 6), skipped.** Not one loop: 2,899 reachable instructions, about 300 branches, a 12-way jump table on a type word,
+  32 indirect calls and 27 pairs of calls to two tiny functions interleaved, 125 stores through game pointers (the integrate operator's
+  general routine, `game-cpu.md` section 3). A native form is a port of the whole routine with the callees left translated, and no profile
+  says which part of its 73 % own time to take (the lift's PGO counters would). Its only gate is the timer one (`cl_timer`).
+- **0x81779980 (rank 16), skipped.** The contact Jacobian set-up (`physics-loops.md` section 13): 1,413 instructions, 480 of them
+  floating point in binary32 and binary64, a record of 0x40 + 0x20 per point written into the thread's stream block, an indirect call
+  of the modifier, flags built from about twenty fields of two bodies and a manifold, divisions by zero that raise DZC and OFC
+  (`perf-audit.md`: 0.33 M a second, here and in 0x820e2520). Only partly read in section 13; a unit needs the whole specification first.
+- **0x820e2520 (rank 12), not started beyond reading.** 455 instructions, four 32-iteration loops (eight bytes of a game table turned into
+  eight floats, scaled, then compared against two running vectors, one 16-byte result updated by a select a step) under about ten
+  branch variants, with the ordered compares and selects (`fcmgt`, `fcmle`, `bsl`, `bif`) that make NaN lanes matter, divisions whose zero
+  divisors give infinities that a mask then drops (DZC to raise), one callee `0x820e1ae0` (the other branch's twin, 200 instructions) and a
+  result in w0 (1 or 0). Called from `0x820e2350` (the capsule against the agent's circle test, one caller) with seven arguments. A unit
+  needs its own sheet of the ten variants first; the lane helpers of `hl/math/Vec.h` (gt, eqz, div, sqrt, fused through `_mm_fnmadd_ps`)
+  cover every operation it uses.

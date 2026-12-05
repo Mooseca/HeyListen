@@ -10211,13 +10211,13 @@ It ran every stage on the pool in the castle scene, but one run of four stalled:
 
 #### `HL_MATH_CHECK` - diagnostic
 
-undocumented: host/hl_b1c.c:79 reads it as a text value: `const char *e = getenv("HL_MATH"), *k = getenv("HL_MATH_CHECK"), *t = getenv("HL_MATH_TIME");`. No comment in the source says what it changes.
+undocumented: host/hl_b1c.c:81 reads it as a text value: `const char *e = getenv("HL_MATH"), *k = getenv("HL_MATH_CHECK"), *t = getenv("HL_MATH_TIME");`. No comment in the source says what it changes.
 
 **Values:** text. **Default:** unset.
 
 **When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b1c.c:79` and 1 more place.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b1c.c:81` and 1 more place.
 
 #### `HL_MATH_LOG` - diagnostic
 
@@ -10227,7 +10227,7 @@ HL_MATH=0 nothing native (hl_math.c's switch, read here too) HL_MATH_UNITS=basis
 
 **When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b1c.c:83` and 1 more place.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b1c.c:85` and 1 more place.
 
 #### `HL_MATH_PROBE_CLOTH` - diagnostic
 
@@ -10989,7 +10989,7 @@ Units (names for HL_MATH_UNITS, as hl_math.c's): basis 0x814f9460 the frame buil
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b1c.c:79` and 1 more place.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b1c.c:81` and 1 more place.
 
 #### `HL_MATH_BODY_SCALAR` - developer
 
@@ -11079,17 +11079,17 @@ HL_MATH_DEACT=1: sil answers the deactivation check 0x81830268 natively (exact, 
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b1c.c:79` and 1 more place.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b1c.c:81` and 1 more place.
 
 #### `HL_MATH_UNITS` - developer
 
-undocumented: host/hl_b1c.c:84 reads it as a text value: `chosen = getenv("HL_MATH_UNITS");`. No comment in the source says what it changes.
+undocumented: host/hl_b1c.c:86 reads it as a text value: `chosen = getenv("HL_MATH_UNITS");`. No comment in the source says what it changes.
 
 **Values:** text. **Default:** unset.
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b1c.c:84` and 1 more place.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b1c.c:86` and 1 more place.
 
 #### `HL_MEM_ACCOUNT` - developer
 

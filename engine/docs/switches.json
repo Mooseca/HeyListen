@@ -2800,7 +2800,7 @@
    "files": [
     {
      "path": "host/hl_b1c.c",
-     "line": 79
+     "line": 81
     },
     {
      "path": "host/hl_math.c",
@@ -2846,7 +2846,7 @@
    "files": [
     {
      "path": "host/hl_b1c.c",
-     "line": 79
+     "line": 81
     },
     {
      "path": "host/hl_math.c",
@@ -2855,7 +2855,7 @@
    ],
    "default": "unset",
    "values": "text",
-   "explanation": "undocumented: host/hl_b1c.c:79 reads it as a text value: `const char *e = getenv(\"HL_MATH\"), *k = getenv(\"HL_MATH_CHECK\"), *t = getenv(\"HL_MATH_TIME\");`. No comment in the source says what it changes.",
+   "explanation": "undocumented: host/hl_b1c.c:81 reads it as a text value: `const char *e = getenv(\"HL_MATH\"), *k = getenv(\"HL_MATH_CHECK\"), *t = getenv(\"HL_MATH_TIME\");`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -2913,7 +2913,7 @@
    "files": [
     {
      "path": "host/hl_b1c.c",
-     "line": 83
+     "line": 85
     },
     {
      "path": "host/hl_math.c",
@@ -3106,7 +3106,7 @@
    "files": [
     {
      "path": "host/hl_b1c.c",
-     "line": 79
+     "line": 81
     },
     {
      "path": "host/hl_math.c",
@@ -3131,7 +3131,7 @@
    "files": [
     {
      "path": "host/hl_b1c.c",
-     "line": 84
+     "line": 86
     },
     {
      "path": "host/hl_math.c",
@@ -3140,7 +3140,7 @@
    ],
    "default": "unset",
    "values": "text",
-   "explanation": "undocumented: host/hl_b1c.c:84 reads it as a text value: `chosen = getenv(\"HL_MATH_UNITS\");`. No comment in the source says what it changes.",
+   "explanation": "undocumented: host/hl_b1c.c:86 reads it as a text value: `chosen = getenv(\"HL_MATH_UNITS\");`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
