@@ -16913,23 +16913,23 @@ undocumented: nx2/nativefp.py:84 reads it as a text value: `return on_by_default
 
 #### `A64_MARK_ALIAS` - developer
 
-undocumented: nx2/markalias.py:42 reads it as a number: `v = os.environ.get("A64_MARK_ALIAS", "1").strip().lower()`. No comment in the source says what it changes.
+undocumented: nx2/markalias.py:61 reads it as a number: `v = os.environ.get("A64_MARK_ALIAS", "1").strip().lower()`. No comment in the source says what it changes.
 
 **Values:** a whole number. **Default:** 1.
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `nx2/markalias.py:42` and 1 more place.
+**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `nx2/markalias.py:61` and 1 more place.
 
 #### `A64_MARK_EACH` - developer
 
-undocumented: nx2/markalias.py:195 reads it as an on/off switch: `if os.environ.get("A64_MARK_EACH"):`. No comment in the source says what it changes.
+undocumented: nx2/markalias.py:219 reads it as an on/off switch: `if os.environ.get("A64_MARK_EACH"):`. No comment in the source says what it changes.
 
 **Values:** on or off (0, false, off, no and empty are off); the description names `1`. **Default:** off (unset).
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `nx2/markalias.py:195` and 3 more places.
+**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `nx2/markalias.py:219` and 3 more places.
 
 #### `A64_MARK_FRAME` - developer
 
@@ -16943,23 +16943,23 @@ undocumented: nx2/stackmarks.py:80 reads it as an on/off switch: `if _suspended[
 
 #### `A64_MARK_STACK` - developer
 
-undocumented: nx2/markalias.py:62 reads it as a text value: `keep_stack = bool(os.environ.get("A64_MARK_STACK"))`. No comment in the source says what it changes.
+undocumented: nx2/markalias.py:81 reads it as a text value: `keep_stack = bool(os.environ.get("A64_MARK_STACK"))`. No comment in the source says what it changes.
 
 **Values:** text. **Default:** unset.
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `nx2/markalias.py:62` and 2 more places.
+**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `nx2/markalias.py:81` and 2 more places.
 
 #### `A64_MARK_STATS` - developer
 
-undocumented: nx2/markalias.py:184 reads it as a text value: `return os.environ.get("A64_MARK_STATS", "").strip() not in ("", "0")`. No comment in the source says what it changes.
+undocumented: nx2/markalias.py:208 reads it as a text value: `return os.environ.get("A64_MARK_STATS", "").strip() not in ("", "0")`. No comment in the source says what it changes.
 
 **Values:** text. **Default:** .
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `nx2/markalias.py:184`.
+**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `nx2/markalias.py:208`.
 
 #### `A64_NATIVE_FP` - developer
 

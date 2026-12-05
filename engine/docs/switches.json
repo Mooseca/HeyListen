@@ -481,16 +481,16 @@
    "files": [
     {
      "path": "nx2/markalias.py",
-     "line": 42
+     "line": 61
     },
     {
      "path": "nx2/markalias.py",
-     "line": 47
+     "line": 66
     }
    ],
    "default": "1",
    "values": "a whole number",
-   "explanation": "undocumented: nx2/markalias.py:42 reads it as a number: `v = os.environ.get(\"A64_MARK_ALIAS\", \"1\").strip().lower()`. No comment in the source says what it changes.",
+   "explanation": "undocumented: nx2/markalias.py:61 reads it as a number: `v = os.environ.get(\"A64_MARK_ALIAS\", \"1\").strip().lower()`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -506,11 +506,11 @@
    "files": [
     {
      "path": "nx2/markalias.py",
-     "line": 195
+     "line": 219
     },
     {
      "path": "nx2/markalias.py",
-     "line": 214
+     "line": 238
     },
     {
      "path": "nx2/test_leaf.py",
@@ -523,7 +523,7 @@
    ],
    "default": "off (unset)",
    "values": "on or off (0, false, off, no and empty are off); the description names `1`",
-   "explanation": "undocumented: nx2/markalias.py:195 reads it as an on/off switch: `if os.environ.get(\"A64_MARK_EACH\"):`. No comment in the source says what it changes.",
+   "explanation": "undocumented: nx2/markalias.py:219 reads it as an on/off switch: `if os.environ.get(\"A64_MARK_EACH\"):`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -564,7 +564,7 @@
    "files": [
     {
      "path": "nx2/markalias.py",
-     "line": 62
+     "line": 81
     },
     {
      "path": "nx2/stackmarks.py",
@@ -577,7 +577,7 @@
    ],
    "default": "unset",
    "values": "text",
-   "explanation": "undocumented: nx2/markalias.py:62 reads it as a text value: `keep_stack = bool(os.environ.get(\"A64_MARK_STACK\"))`. No comment in the source says what it changes.",
+   "explanation": "undocumented: nx2/markalias.py:81 reads it as a text value: `keep_stack = bool(os.environ.get(\"A64_MARK_STACK\"))`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -593,12 +593,12 @@
    "files": [
     {
      "path": "nx2/markalias.py",
-     "line": 184
+     "line": 208
     }
    ],
    "default": "",
    "values": "text",
-   "explanation": "undocumented: nx2/markalias.py:184 reads it as a text value: `return os.environ.get(\"A64_MARK_STATS\", \"\").strip() not in (\"\", \"0\")`. No comment in the source says what it changes.",
+   "explanation": "undocumented: nx2/markalias.py:208 reads it as a text value: `return os.environ.get(\"A64_MARK_STATS\", \"\").strip() not in (\"\", \"0\")`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
