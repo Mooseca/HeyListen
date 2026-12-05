@@ -220,7 +220,7 @@ def movie_site(s, addr, off):
 #   A token "*" puts the same hit after every atomic OR / add on a 32-bit word of the function (a wake after a store: host/hl_cull.c).
 # Each goes in only where its function's text hashes as recorded, both lines of a kind or none. The marker is the address
 # plus one, as a step hook's (one hook a function), so a tree that does not ask for it takes it out as a stale gate.
-WANT_LIFT = re.compile(r'^HL_(SOUND|SOLVER|WHOLE|HEAP|NEW|BGM|TURN|HORSE|FLOOR|DRIVE|LOOP|POSE|SONG|OCB|TALK|NAVITURN|WRAP|PROBE|PROBED)_HOOK\(\s*([0-9a-f]{8})\s*,\s*"([0-9a-f,]*)"((?:\s*,\s*(?:\d+|"[^"\n]*"))*)\s*\)',
+WANT_LIFT = re.compile(r'^HL_(SOUND|SOLVER|WHOLE|HEAP|NEW|BGM|TURN|HORSE|FLOOR|DRIVE|LOOP|POSE|SONG|OCB|TALK|NAVITURN|WRAP|PROBE|PROBED|SCAN)_HOOK\(\s*([0-9a-f]{8})\s*,\s*"([0-9a-f,]*)"((?:\s*,\s*(?:\d+|"[^"\n]*"))*)\s*\)',
                        re.M)
 # (a probe token "*": the lifted atomic OR / add on a 32-bit word, as the lift writes it, a whole line from its start)
 ATOMIC_RE = re.compile(r"^\{ uint64_t _a = c->x\[\d+\]; uint32_t \*_p = \(uint32_t \*\)A64_PTR\(_a\); uint32_t _o = __atomic_fetch_(?:or|add)\([^\n]*\n", re.M)
@@ -254,6 +254,12 @@ WHOLE_TIMES_LOAD = "    c->x[%d]=recomp_load32(c,c->x[19] + 76);\n"   # (the wat
 # (the unsigned cut's addition of the elapsed counter: "u<N>" anchors on the cut followed by the addition to x<N>)
 WHOLE_ADD = ("    { uint64_t _a=c->x[%d],_b=((uint64_t)(uint32_t)(((uint32_t)(c->x[8])) << 0)),_r=_a+_b; _r&=0xFFFFFFFFULL; "
              "c->x[8]=_r; }\n")
+
+
+# (the slot scan 0x80364080, HL_SCAN_HOOK: the line that makes the slot's address, the lock call, the unlock call)
+SCAN_SLOT = "    { uint64_t _r = c->x[10] + (uint64_t)((int64_t)(int32_t)c->x[8] * (int64_t)(int32_t)c->x[27]); c->x[23] = _r; }\n"
+SCAN_LOCK_CALL = "c->x[30] = 0x80364244ULL; f_851047f0(c);\n"
+SCAN_UNLOCK = "c->x[30] = 0x80364208ULL; f_851048a0(c);\n"
 
 
 # (Link's driven body: the path's two copies, the body loaded into x23 or x24, then the target's reads: the line goes after the load)
@@ -391,6 +397,10 @@ def lift_lines(kind, addr, args, body=None):
             else:
                 out.append("    { extern void hl_math_probe_hit(Ctx *A64_NOESC, unsigned); hl_math_probe_hit(c, %du); }" % (base + i) + mark)
         return out
+    if kind == "scan":   # (the slot scan's empty slots: the peek before the lock, and the label after the unlock it jumps to)
+        return ["    { extern volatile int hl_scan_on; extern int hl_scan_skip(Ctx *A64_NOESC); "
+                "if (__builtin_expect(hl_scan_on, 0) && hl_scan_skip(c)) goto L_hl_%s; }" % step_id(addr) + mark,
+                "L_hl_%s:;" % step_id(addr) + mark]
     if kind == "ocb":
         return ["    { extern uint64_t hos_oot_ocb_pick(Ctx *A64_NOESC, uint64_t, uint64_t); "
                 "c->x[21] = hos_oot_ocb_pick(c, c->x[19], c->x[21]); }" + mark]
@@ -525,6 +535,12 @@ def lift_places(body, addr, kind, args):
                 return None
             places.append(body.index(anchor) + len(anchor))
         return places
+    if kind == "scan":
+        if args or body.count(SCAN_SLOT) != 1 or body.count(SCAN_LOCK_CALL) != 1 or body.count(SCAN_UNLOCK) != 1:
+            return None
+        if body.index(SCAN_SLOT) > body.index(SCAN_LOCK_CALL):
+            return None
+        return [body.index(SCAN_SLOT) + len(SCAN_SLOT), body.index(SCAN_UNLOCK) + len(SCAN_UNLOCK)]
     if kind == "ocb":
         anchor = OCB_LABEL + OCB_TEST
         return [body.index(anchor) + len(OCB_LABEL)] if body.count(anchor) == 1 else None

@@ -94,6 +94,10 @@ void hl_answer(uint64_t guest, A64Fn fn, HlOn on, const char *what);
    has no call at those labels. Nothing in C. */
 #define HL_PROBED_HOOK(addr, hash, ...)     __attribute__((constructor)) static void hl_probed_decl_##addr(void) { hl_gate_declared(0x##addr##ULL); }     extern const int hl_probed_hook_##addr
 
+/* HL_SCAN_HOOK(80364080, "<hash>"): a lift hook (nx2/hl_gates.py) in the slot scan 0x80364080: before the lock of a slot's mutex,
+   hl_scan_skip (host/hl_scan.c) may say the slot is empty and take the loop on at the place after its unlock. Nothing in C. */
+#define HL_SCAN_HOOK(addr, hash)     __attribute__((constructor)) static void hl_scan_decl_##addr(void) { hl_gate_declared(0x##addr##ULL); }     extern const int hl_scan_hook_##addr
+
 /* HL_TALK_HOOK(826df3c0, "<hash>", <event>): a lift hook (nx2/hl_gates.py) at the entry of a function: hos_oot_talk_event(<event>)
    (host/hl_talklog.c, a diagnostic: how long a talk takes to show its text box). Nothing in C. */
 #define HL_TALK_HOOK(addr, hash, event) \
