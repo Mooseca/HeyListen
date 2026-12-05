@@ -4,7 +4,7 @@
 The scan hook: in a made-up f_80364080 with the three places the lift writes (the line that makes the slot's address, the lock call,
 the unlock call) it puts a peek line after the first and a label after the last, in that order and no other change, idempotently
 (applied again to its own output it gives the same text), and not at all when a place is missing or twice. Its jump goes back to
-its own label, the next turn of the loop. The probed hook: a HL_PROBED_HOOK is wanted only when HL_PROBES=1.
+its own label, the next turn of the loop. The probed hook: a HL_PROBED_HOOK is wanted only when HL_PROBES=1; a label of a HL_PROBE_HOOK written with a trailing ~ is left out unless HL_PROBES=1 (RECRUN3).
 
 python -I -B tests/test_scan_hook.py
 """
@@ -79,6 +79,49 @@ class Probed(unittest.TestCase):
                 os.environ.pop("HL_PROBES", None)
                 if old is not None:
                     os.environ["HL_PROBES"] = old
+
+
+PFUNC = ("void f_81785c60(Ctx *__restrict A64_NOESC c) {\n"
+         "    c->x[8]=1;\n"
+         "L_81786544:; A64_POLL(c);\n"
+         "    c->x[9]=2;\n"
+         "L_81787ea0:; A64_POLL(c);\n"
+         "    c->x[10]=3;\n"
+         "L_81787ee4:; A64_POLL(c);\n"
+         "    c->x[11]=4;\n"
+         "}\n")
+
+
+class MeasureOnlyLabels(unittest.TestCase):
+    """RECRUN3: a label of a HL_PROBE_HOOK written with a trailing ~ only measures: in the lift when HL_PROBES=1, else left out; the
+    others keep their ids (the place in the list)."""
+    ARGS = ("81786544~ 81787ea0>81787ee4 81787ee4", 128)
+
+    def lines(self, probes):
+        old = os.environ.pop("HL_PROBES", None)
+        try:
+            if probes:
+                os.environ["HL_PROBES"] = "1"
+            out = hl_gates.apply_lift(PFUNC, "81785c60", "probe", self.ARGS)
+        finally:
+            os.environ.pop("HL_PROBES", None)
+            if old is not None:
+                os.environ["HL_PROBES"] = old
+        self.assertIsNotNone(out)
+        return [l for l in out.split("\n") if l.endswith("/* hl gate 81785c61 */")]
+
+    def test_left_out_without_env(self):
+        got = self.lines(False)
+        self.assertEqual(len(got), 2)
+        self.assertIn("hl_math_probe_jump(c, 129u)", got[0])   # (the ids are the places in the list: the first, left out, is 128)
+        self.assertIn("goto L_81787ee4", got[0])
+        self.assertIn("hl_math_probe_hit(c, 130u)", got[1])
+
+    def test_all_with_env(self):
+        got = self.lines(True)
+        self.assertEqual(len(got), 3)
+        self.assertIn("hl_math_probe_hit(c, 128u)", got[0])
+        self.assertIn("hl_math_probe_jump(c, 129u)", got[1])
 
 
 if __name__ == "__main__":

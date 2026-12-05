@@ -220,6 +220,12 @@ def movie_site(s, addr, off):
 #   A token "*" puts the same hit after every atomic OR / add on a 32-bit word of the function (a wake after a store: host/hl_cull.c).
 # Each goes in only where its function's text hashes as recorded, both lines of a kind or none. The marker is the address
 # plus one, as a step hook's (one hook a function), so a tree that does not ask for it takes it out as a stale gate.
+def probes_on():
+    """HL_PROBES=1 where the lift's gates are made: a build for a measurement keeps the probes that only measure (HL_PROBED_HOOK, a label written with a trailing ~)"""
+    # HL_PROBES=1 (unset: off): where the lift's gates are made, a build for a measurement keeps the lift's probes that only measure (the culling item's 541 block heads, HL_CULL_PROF; the physics loops' counters, HL_MATH_PROBE_SOLVER / HL_MATH_PROBE_CLOTH / HL_DRV_PROBE); the shipped lift has no call at them
+    return os.environ.get("HL_PROBES", "").strip().lower() in ("1", "on", "true", "yes")
+
+
 WANT_LIFT = re.compile(r'^HL_(SOUND|SOLVER|WHOLE|HEAP|NEW|BGM|TURN|HORSE|FLOOR|DRIVE|LOOP|POSE|SONG|OCB|TALK|NAVITURN|WRAP|PROBE|PROBED|SCAN)_HOOK\(\s*([0-9a-f]{8})\s*,\s*"([0-9a-f,]*)"((?:\s*,\s*(?:\d+|"[^"\n]*"))*)\s*\)',
                        re.M)
 # (a probe token "*": the lifted atomic OR / add on a 32-bit word, as the lift writes it, a whole line from its start)
@@ -388,6 +394,10 @@ def lift_lines(kind, addr, args, body=None):
         base = args[1] if len(args) > 1 else 0   # (a hook's numbers start there: several probed functions share the call)
         out = []
         for i, token in enumerate(args[0].split()):
+            if token.endswith("~"):   # (RECRUN3: a label that only measures: in the lift only when HL_PROBES=1; i keeps counting it, the ids of the others do not move)
+                if not probes_on():
+                    continue
+                token = token[:-1]
             if token == "*":
                 out += ["    { extern void hl_math_probe_hit(Ctx *A64_NOESC, unsigned); hl_math_probe_hit(c, %du); }" % (base + i) + mark
                         for _ in ATOMIC_RE.finditer(body)]
@@ -524,6 +534,10 @@ def lift_places(body, addr, kind, args):
             return None
         places = []
         for token in args[0].split():
+            if token.endswith("~"):   # (RECRUN3: see apply_lift's emit: a measuring label is left out unless HL_PROBES=1)
+                if not probes_on():
+                    continue
+                token = token[:-1]
             if token == "*":   # (every atomic OR / add of the function: the place right after its line)
                 places += [m.end() for m in ATOMIC_RE.finditer(body)]
                 continue
@@ -574,7 +588,7 @@ def wanted_lifts(host=HOST):
                 args = tuple(int(a) if a.isdigit() else a.strip('"')
                              for a in re.findall(r'\d+|"[^"\n]*"', rest))
                 if kind == "PROBED":
-                    if os.environ.get("HL_PROBES", "").strip().lower() not in ("1", "on", "true", "yes"):   # (RECRUN2) HL_PROBES=1: the lift of a build made for a measurement keeps the probes that only measure (HL_PROBED_HOOK, e.g. the culling item's 541 block heads for HL_CULL_PROF); unset: the shipped lift has no call at them
+                    if not probes_on():   # (RECRUN2) HL_PROBES=1: the lift of a build made for a measurement keeps the probes that only measure (HL_PROBED_HOOK, e.g. the culling item's 541 block heads for HL_CULL_PROF); unset: the shipped lift has no call at them
                         continue
                     kind = "PROBE"
                 out[addr] = (h, kind.lower(), args)
