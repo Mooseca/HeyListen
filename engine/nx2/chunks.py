@@ -325,4 +325,5 @@ def edit_c(gen, stats, supported, whole=True):
     group of stores shared (a64_lift.group_marks), which changes that text. stats: the lift's, for its report"""
     import oot_patches
     oot_patches.apply(gen, protect_hearts=supported, required=supported and whole)
-    a64_lift.group_marks(sorted(glob.glob(os.path.join(gen, "code_*.c"))), stats)
+    import markalias   # (LIFTMARK1) the stores through aliases, then the kit's grouping
+    markalias.group_files(sorted(glob.glob(os.path.join(gen, "code_*.c"))), stats)
