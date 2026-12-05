@@ -10,7 +10,7 @@ python -I engine/scripts/list_switches.py
 
 and commit both files. A test (`engine/tests/test_switches_documented.py`) fails when a switch read in the source is missing here or the data file is out of date.
 
-1761 switches: 56 players may be told to use, 428 diagnostic, 1277 developer-only; 1526 have a real explanation and 235 are marked `undocumented`.
+1761 switches: 56 players may be told to use, 428 diagnostic, 1277 developer-only; 1525 have a real explanation and 236 are marked `undocumented`.
 
 ## How to set a switch
 
@@ -10211,23 +10211,23 @@ It ran every stage on the pool in the castle scene, but one run of four stalled:
 
 #### `HL_MATH_CHECK` - diagnostic
 
-(1: The occlusion rasterizer native (checked under HL_MATH_CHECK=1); 0: off; unset: native, or as HL_MATH_UNITS says).
+undocumented: host/hl_b1c.c:79 reads it as a text value: `const char *e = getenv("HL_MATH"), *k = getenv("HL_MATH_CHECK"), *t = getenv("HL_MATH_TIME");`. No comment in the source says what it changes.
 
-**Values:** text (`1` named). **Default:** unset.
+**Values:** text. **Default:** unset.
 
 **When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_math.c:368`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b1c.c:79` and 1 more place.
 
 #### `HL_MATH_LOG` - diagnostic
 
-The game gets the translated results only. Counts and the first mismatches, with their inputs and both outputs, go to the log HL_MATH_LOG=1 the counters every 10 s (always with the check) HL_MATH_PROBE_CLOTH=1 count what Havok Cloth's collide and solve 0x81b5a3c0 is called with (a measurement) HL_MATH_PROBE_SOLVER=1 count what the contact solver's solveJacobians 0x8177b2a0 is given and which of its loops run (a measurement) HL_MATH_TIME=1 every unit's gate up and each call timed whole, native or translated (a measurement: timed()) HL_MATH_OCC=1 the occlusion rasterizer 0x808226e0 native (unit "occ", native by default; =0 off; checked under HL_MATH_CHECK=1) The counters also say which FPCR values the calls came with (the open question of physics-loops.md 4.1).
+HL_MATH=0 nothing native (hl_math.c's switch, read here too) HL_MATH_UNITS=basis these units native (as hl_math.c's; "all" every unit); without it, the validated units HL_MATH_CHECK=1 the differential check: each call computes the native answer, puts the output back, runs the translated function for real and compares every byte the call may write and the FPSR (counts and the first mismatches to the log). The game gets the translated results only HL_MATH_TIME=1 each unit's gate up and every call timed whole, native or translated (a measurement) HL_B1C_BASIS=0|1 the one unit off / on (over the default; under HL_MATH_CHECK=1: checked) Counters every 10 s with the check (or HL_MATH_LOG=1), and at exit.
 
-**Values:** on or off (0, false, off, no and empty are off); the description names `1`, `0`. **Default:** off (unset).
+**Values:** on or off (0, false, off, no and empty are off); the description names `0`, `1`. **Default:** off (unset).
 
 **When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_math.c:371`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b1c.c:83` and 1 more place.
 
 #### `HL_MATH_PROBE_CLOTH` - diagnostic
 
@@ -10983,13 +10983,13 @@ Not asked if you had set the Quality preset or the rows it sets. `HL_LOWEND=0` n
 
 #### `HL_MATH` - developer
 
-Native under HL_MATH=1: zero mismatches over full runs in the three scenes the bytes the function writes at out_at (0: 32) the answer into out: 1, or 0 when the kernel declines where the function writes its 32 bytes what it reads (at most SPANS ranges) its gate's switch; NULL: answered through the pointer.
+Units (names for HL_MATH_UNITS, as hl_math.c's): basis 0x814f9460 the frame builder over an array of 0x50-byte records (rotation matrix of a quaternion, or an orthonormal frame from two vectors; hl/math/Basis.h), called directly: HL_GATE A call takes the native path only when the thread's guest FPCR has no bit but FZ set and the kernel finds every value ordinary (hl/math/Exact.h); otherwise ("declined") the translated function runs, as before. HL_MATH=0 nothing native (hl_math.c's switch, read here too) HL_MATH_UNITS=basis these units native (as hl_math.c's; "all" every unit); without it, the validated units HL_MATH_CHECK=1 the differential check: each call computes the native answer, puts the output back, runs the translated function for real and compares every byte the call may write and the FPSR (counts and the first mismatches to the log).
 
-**Values:** text (`1` named). **Default:** unset.
+**Values:** text (`0`, `1` named). **Default:** unset.
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_math.c:368`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b1c.c:79` and 1 more place.
 
 #### `HL_MATH_BODY_SCALAR` - developer
 
@@ -11079,17 +11079,17 @@ HL_MATH_DEACT=1: sil answers the deactivation check 0x81830268 natively (exact, 
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_math.c:382`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b1c.c:79` and 1 more place.
 
 #### `HL_MATH_UNITS` - developer
 
-undocumented: host/hl_math.c:372 reads it as a text value: `chosen = getenv("HL_MATH_UNITS");`. No comment in the source says what it changes.
+undocumented: host/hl_b1c.c:84 reads it as a text value: `chosen = getenv("HL_MATH_UNITS");`. No comment in the source says what it changes.
 
 **Values:** text. **Default:** unset.
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_math.c:372`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b1c.c:84` and 1 more place.
 
 #### `HL_MEM_ACCOUNT` - developer
 
