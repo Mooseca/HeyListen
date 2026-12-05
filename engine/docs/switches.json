@@ -2,7 +2,7 @@
  "schema": 1,
  "generated_by": "engine/scripts/list_switches.py",
  "scope": "C, C++ and headers under engine/ (engine/tests and vendored trees other than a64-kit excluded) and the Python the builder, the lifter and the scripts run: getenv, std::getenv, _wgetenv, the code's own env helpers and table-driven reads, and os.environ.",
- "count": 1761,
+ "count": 1765,
  "switches": [
   {
    "name": "A64_",
@@ -226,11 +226,11 @@
    "files": [
     {
      "path": "nx2/guest_locals.py",
-     "line": 147
+     "line": 224
     },
     {
      "path": "nx2/guest_locals.py",
-     "line": 152
+     "line": 229
     }
    ],
    "default": "1",
@@ -276,16 +276,75 @@
    "files": [
     {
      "path": "nx2/guest_locals.py",
-     "line": 88
-    },
-    {
-     "path": "nx2/guest_locals.py",
-     "line": 93
+     "line": 90
     }
    ],
-   "default": "0",
-   "values": "a whole number",
-   "explanation": "undocumented: nx2/guest_locals.py:88 reads it as a number: `v = os.environ.get(\"A64_HOT_LOCALS\", \"0\").strip().lower()`. No comment in the source says what it changes.",
+   "default": "unset",
+   "values": "text (`0` named)",
+   "explanation": "undocumented: nx2/guest_locals.py:90 reads it as a text value: `raw = os.environ.get(\"A64_HOT_LOCALS\")`. No comment in the source says what it changes.",
+   "comment": null,
+   "documented_in": null,
+   "source": "undocumented",
+   "documented": false,
+   "set_via": "In the build's environment (the builder or the command line), before the build runs.",
+   "use": null
+  },
+  {
+   "name": "A64_HOT_LOCALS_FUNCS",
+   "area": "build",
+   "group": "Lift (A64_*)",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "nx2/guest_locals.py",
+     "line": 145
+    }
+   ],
+   "default": "",
+   "values": "text",
+   "explanation": "undocumented: nx2/guest_locals.py:145 reads it as a text value: `v = os.environ.get(\"A64_HOT_LOCALS_FUNCS\", \"\").strip()`. No comment in the source says what it changes.",
+   "comment": null,
+   "documented_in": null,
+   "source": "undocumented",
+   "documented": false,
+   "set_via": "In the build's environment (the builder or the command line), before the build runs.",
+   "use": null
+  },
+  {
+   "name": "A64_HOT_LOCALS_MAX",
+   "area": "build",
+   "group": "Lift (A64_*)",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "nx2/guest_locals.py",
+     "line": 132
+    }
+   ],
+   "default": "",
+   "values": "text",
+   "explanation": "undocumented: nx2/guest_locals.py:132 reads it as a text value: `v = os.environ.get(\"A64_HOT_LOCALS_MAX\", \"\").strip()`. No comment in the source says what it changes.",
+   "comment": null,
+   "documented_in": null,
+   "source": "undocumented",
+   "documented": false,
+   "set_via": "In the build's environment (the builder or the command line), before the build runs.",
+   "use": null
+  },
+  {
+   "name": "A64_HOT_LOCALS_N",
+   "area": "build",
+   "group": "Lift (A64_*)",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "nx2/guest_locals.py",
+     "line": 120
+    }
+   ],
+   "default": "",
+   "values": "text",
+   "explanation": "undocumented: nx2/guest_locals.py:120 reads it as a text value: `v = os.environ.get(\"A64_HOT_LOCALS_N\", \"\").strip()`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -301,16 +360,16 @@
    "files": [
     {
      "path": "nx2/guest_locals.py",
-     "line": 104
+     "line": 181
     },
     {
      "path": "nx2/guest_locals.py",
-     "line": 112
+     "line": 189
     }
    ],
    "default": "0",
    "values": "a whole number (`1` in the description)",
-   "explanation": "undocumented: nx2/guest_locals.py:104 reads it as a number: `v = os.environ.get(\"A64_HOT_VLOCALS\", \"0\").strip().lower()`. No comment in the source says what it changes.",
+   "explanation": "undocumented: nx2/guest_locals.py:181 reads it as a number: `v = os.environ.get(\"A64_HOT_VLOCALS\", \"0\").strip().lower()`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -326,12 +385,12 @@
    "files": [
     {
      "path": "nx2/guest_locals.py",
-     "line": 128
+     "line": 205
     }
    ],
    "default": "",
    "values": "text",
-   "explanation": "undocumented: nx2/guest_locals.py:128 reads it as a text value: `v = os.environ.get(\"A64_HOT_VLOCALS_FUNCS\", \"\").strip()`. No comment in the source says what it changes.",
+   "explanation": "undocumented: nx2/guest_locals.py:205 reads it as a text value: `v = os.environ.get(\"A64_HOT_VLOCALS_FUNCS\", \"\").strip()`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -347,12 +406,12 @@
    "files": [
     {
      "path": "nx2/guest_locals.py",
-     "line": 118
+     "line": 195
     }
    ],
    "default": "0",
    "values": "a whole number",
-   "explanation": "undocumented: nx2/guest_locals.py:118 reads it as a number: `v = os.environ.get(\"A64_HOT_VLOCALS_K\", \"0\").strip()`. No comment in the source says what it changes.",
+   "explanation": "undocumented: nx2/guest_locals.py:195 reads it as a number: `v = os.environ.get(\"A64_HOT_VLOCALS_K\", \"0\").strip()`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -414,12 +473,12 @@
    "files": [
     {
      "path": "nx2/guest_locals.py",
-     "line": 195
+     "line": 276
     }
    ],
    "default": "",
    "values": "text",
-   "explanation": "undocumented: nx2/guest_locals.py:195 reads it as a text value: `v = os.environ.get(\"A64_LOCAL_FUNCS\", \"\").strip()`. No comment in the source says what it changes.",
+   "explanation": "undocumented: nx2/guest_locals.py:276 reads it as a text value: `v = os.environ.get(\"A64_LOCAL_FUNCS\", \"\").strip()`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -505,13 +564,17 @@
    "audience": "developer",
    "files": [
     {
+     "path": "nx2/stackmarks.py",
+     "line": 80
+    },
+    {
      "path": "third_party/a64-kit/lift/a64_lift.py",
      "line": 2142
     }
    ],
    "default": "off (unset)",
    "values": "on or off (0, false, off, no and empty are off)",
-   "explanation": "undocumented: third_party/a64-kit/lift/a64_lift.py:2142 reads it as an on/off switch: `frame = not os.environ.get(\"A64_MARK_FRAME\")`. No comment in the source says what it changes.",
+   "explanation": "undocumented: nx2/stackmarks.py:80 reads it as an on/off switch: `if _suspended[0] or os.environ.get(\"A64_MARK_FRAME\"):`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -526,13 +589,17 @@
    "audience": "developer",
    "files": [
     {
+     "path": "nx2/stackmarks.py",
+     "line": 74
+    },
+    {
      "path": "third_party/a64-kit/lift/a64_lift.py",
      "line": 238
     }
    ],
    "default": "off (unset)",
    "values": "on or off (0, false, off, no and empty are off)",
-   "explanation": "undocumented: third_party/a64-kit/lift/a64_lift.py:238 reads it as an on/off switch: `if \"c->x[31]\" not in text or os.environ.get(\"A64_MARK_STACK\"):`. No comment in the source says what it changes.",
+   "explanation": "undocumented: nx2/stackmarks.py:74 reads it as an on/off switch: `if _suspended[0] or os.environ.get(\"A64_MARK_STACK\"):`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -700,6 +767,31 @@
    "use": null
   },
   {
+   "name": "A64_SP_VSTORES",
+   "area": "build",
+   "group": "Lift (A64_*)",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "nx2/stackmarks.py",
+     "line": 31
+    },
+    {
+     "path": "nx2/stackmarks.py",
+     "line": 36
+    }
+   ],
+   "default": "1",
+   "values": "a whole number",
+   "explanation": "undocumented: nx2/stackmarks.py:31 reads it as a number: `v = os.environ.get(\"A64_SP_VSTORES\", \"1\").strip().lower()`. No comment in the source says what it changes.",
+   "comment": null,
+   "documented_in": null,
+   "source": "undocumented",
+   "documented": false,
+   "set_via": "In the build's environment (the builder or the command line), before the build runs.",
+   "use": null
+  },
+  {
    "name": "A64_SUB_V",
    "area": "build",
    "group": "Lift (A64_*)",
@@ -732,12 +824,12 @@
    "files": [
     {
      "path": "nx2/guest_locals.py",
-     "line": 378
+     "line": 461
     }
    ],
    "default": "unset",
    "values": "text",
-   "explanation": "undocumented: nx2/guest_locals.py:378 reads it as a text value: `os.environ[\"A64_VBYTES\"] = os.environ[\"A64_VMOVES\"] = \"0\"`. No comment in the source says what it changes.",
+   "explanation": "undocumented: nx2/guest_locals.py:461 reads it as a text value: `os.environ[\"A64_VBYTES\"] = os.environ[\"A64_VMOVES\"] = \"0\"`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -778,12 +870,12 @@
    "files": [
     {
      "path": "nx2/guest_locals.py",
-     "line": 378
+     "line": 461
     }
    ],
    "default": "unset",
    "values": "text",
-   "explanation": "undocumented: nx2/guest_locals.py:378 reads it as a text value: `os.environ[\"A64_VBYTES\"] = os.environ[\"A64_VMOVES\"] = \"0\"`. No comment in the source says what it changes.",
+   "explanation": "undocumented: nx2/guest_locals.py:461 reads it as a text value: `os.environ[\"A64_VBYTES\"] = os.environ[\"A64_VMOVES\"] = \"0\"`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",

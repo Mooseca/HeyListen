@@ -14,6 +14,7 @@
     python -I -B tests/test_guest_locals.py
 """
 import os
+import re
 import sys
 import tempfile
 
@@ -160,6 +161,21 @@ def check_sets():
         os.environ["A64_HOT_LOCALS"] = "0"
         if gl.hot_locals():
             fail("A64_HOT_LOCALS=0 is on")
+        del os.environ["A64_HOT_LOCALS"]
+        # (LIFTREG1) unset: the listed hot functions (nx2/hot_locals_funcs.txt) get locals, the others keep the context; the list is addresses and
+        # a net count, the default count of registers is the lift's own
+        listed = gl.hot_locals_names()
+        if gl.hot_locals_mode() != "listed" or not gl.hot_locals() or not listed or not all(re.fullmatch(r"f_8[0-9a-f]{7}", n) for n in listed):
+            fail("A64_HOT_LOCALS unset: mode %s, %s names" % (gl.hot_locals_mode(), len(listed or ())))
+        if gl.hot_locals_n() != gl.local_regs() or gl.hot_locals_max() != 0:
+            fail("A64_HOT_LOCALS unset: %s registers, cap %s" % (gl.hot_locals_n(), gl.hot_locals_max()))
+        L8 = Lifter(funcs)
+        gl.keep_hot(L8)
+        if L8.no_local != {0x80000000, 0x80000300}:   # (neither is in the list: the context, as before)
+            fail("A64_HOT_LOCALS unset: a function of the test is not in the list but got locals: %s" % sorted(L8.no_local))
+        os.environ["A64_HOT_LOCALS"] = "1"
+        if gl.hot_locals_mode() != "all" or gl.hot_locals_names() is not None:
+            fail("A64_HOT_LOCALS=1 is not every hot function")
         del os.environ["A64_HOT_LOCALS"]
         del os.environ["A64_HOT_FUNCS"]
         lst = os.path.join(tmp, "ran.txt")

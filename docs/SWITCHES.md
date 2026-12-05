@@ -10,7 +10,7 @@ python -I engine/scripts/list_switches.py
 
 and commit both files. A test (`engine/tests/test_switches_documented.py`) fails when a switch read in the source is missing here or the data file is out of date.
 
-1761 switches: 56 players may be told to use, 428 diagnostic, 1277 developer-only; 1526 have a real explanation and 235 are marked `undocumented`.
+1765 switches: 56 players may be told to use, 428 diagnostic, 1281 developer-only; 1526 have a real explanation and 239 are marked `undocumented`.
 
 ## How to set a switch
 
@@ -73,7 +73,7 @@ The entries below say what each one does, its values and default, and when it is
 | [Host and OS (`HOS_*` and the system's variables)](#host-and-os-hos_-and-the-systems-variables) | 147 | 10 | 0 | 137 |
 | [Telemetry and crash reports](#telemetry-and-crash-reports) | 12 | 0 | 12 | 0 |
 | [Diagnostics and logging](#diagnostics-and-logging) | 325 | 0 | 325 | 0 |
-| [Build and lift time (`A64_*`, `RX_*` and `HOOKSHOT_*` the builder reads)](#build-and-lift-time-a64_-rx_-and-hookshot_-the-builder-reads) | 110 | 0 | 0 | 110 |
+| [Build and lift time (`A64_*`, `RX_*` and `HOOKSHOT_*` the builder reads)](#build-and-lift-time-a64_-rx_-and-hookshot_-the-builder-reads) | 114 | 0 | 0 | 114 |
 
 ## Renderer: upscaling, frame generation, HDR, V-Sync and presentation
 
@@ -16687,7 +16687,7 @@ The Khronos validation layer.
 
 ## Build and lift time (`A64_*`, `RX_*` and `HOOKSHOT_*` the builder reads)
 
-110 switches read by the builder or the lifter, in their environment.
+114 switches read by the builder or the lifter, in their environment.
 
 ### Lift (A64_*)
 
@@ -16799,7 +16799,7 @@ Lift time, on by default (LIFT1, `nx2/guest_locals.py`): the hot functions keep 
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `nx2/guest_locals.py:147` and 1 more place.
+**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `nx2/guest_locals.py:224` and 1 more place.
 
 #### `A64_HOT_FUNCS` - developer
 
@@ -16813,43 +16813,73 @@ undocumented: nx2/make_game.py:1751 reads it as a path: `env["A64_HOT_FUNCS"] = 
 
 #### `A64_HOT_LOCALS` - developer
 
-undocumented: nx2/guest_locals.py:88 reads it as a number: `v = os.environ.get("A64_HOT_LOCALS", "0").strip().lower()`. No comment in the source says what it changes.
+undocumented: nx2/guest_locals.py:90 reads it as a text value: `raw = os.environ.get("A64_HOT_LOCALS")`. No comment in the source says what it changes.
 
-**Values:** a whole number. **Default:** 0.
-
-**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
-
-**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `nx2/guest_locals.py:88` and 1 more place.
-
-#### `A64_HOT_VLOCALS` - developer
-
-undocumented: nx2/guest_locals.py:104 reads it as a number: `v = os.environ.get("A64_HOT_VLOCALS", "0").strip().lower()`. No comment in the source says what it changes.
-
-**Values:** a whole number (`1` in the description). **Default:** 0.
+**Values:** text (`0` named). **Default:** unset.
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `nx2/guest_locals.py:104` and 1 more place.
+**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `nx2/guest_locals.py:90`.
 
-#### `A64_HOT_VLOCALS_FUNCS` - developer
+#### `A64_HOT_LOCALS_FUNCS` - developer
 
-undocumented: nx2/guest_locals.py:128 reads it as a text value: `v = os.environ.get("A64_HOT_VLOCALS_FUNCS", "").strip()`. No comment in the source says what it changes.
+undocumented: nx2/guest_locals.py:145 reads it as a text value: `v = os.environ.get("A64_HOT_LOCALS_FUNCS", "").strip()`. No comment in the source says what it changes.
 
 **Values:** text. **Default:** .
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `nx2/guest_locals.py:128`.
+**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `nx2/guest_locals.py:145`.
+
+#### `A64_HOT_LOCALS_MAX` - developer
+
+undocumented: nx2/guest_locals.py:132 reads it as a text value: `v = os.environ.get("A64_HOT_LOCALS_MAX", "").strip()`. No comment in the source says what it changes.
+
+**Values:** text. **Default:** .
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `nx2/guest_locals.py:132`.
+
+#### `A64_HOT_LOCALS_N` - developer
+
+undocumented: nx2/guest_locals.py:120 reads it as a text value: `v = os.environ.get("A64_HOT_LOCALS_N", "").strip()`. No comment in the source says what it changes.
+
+**Values:** text. **Default:** .
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `nx2/guest_locals.py:120`.
+
+#### `A64_HOT_VLOCALS` - developer
+
+undocumented: nx2/guest_locals.py:181 reads it as a number: `v = os.environ.get("A64_HOT_VLOCALS", "0").strip().lower()`. No comment in the source says what it changes.
+
+**Values:** a whole number (`1` in the description). **Default:** 0.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `nx2/guest_locals.py:181` and 1 more place.
+
+#### `A64_HOT_VLOCALS_FUNCS` - developer
+
+undocumented: nx2/guest_locals.py:205 reads it as a text value: `v = os.environ.get("A64_HOT_VLOCALS_FUNCS", "").strip()`. No comment in the source says what it changes.
+
+**Values:** text. **Default:** .
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `nx2/guest_locals.py:205`.
 
 #### `A64_HOT_VLOCALS_K` - developer
 
-undocumented: nx2/guest_locals.py:118 reads it as a number: `v = os.environ.get("A64_HOT_VLOCALS_K", "0").strip()`. No comment in the source says what it changes.
+undocumented: nx2/guest_locals.py:195 reads it as a number: `v = os.environ.get("A64_HOT_VLOCALS_K", "0").strip()`. No comment in the source says what it changes.
 
 **Values:** a whole number. **Default:** 0.
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `nx2/guest_locals.py:118`.
+**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `nx2/guest_locals.py:195`.
 
 #### `A64_KEEP_FLAGS` - developer
 
@@ -16873,13 +16903,13 @@ undocumented: nx2/guest_locals.py:59 reads it as a number: `return os.environ.ge
 
 #### `A64_LOCAL_FUNCS` - developer
 
-undocumented: nx2/guest_locals.py:195 reads it as a text value: `v = os.environ.get("A64_LOCAL_FUNCS", "").strip()`. No comment in the source says what it changes.
+undocumented: nx2/guest_locals.py:276 reads it as a text value: `v = os.environ.get("A64_LOCAL_FUNCS", "").strip()`. No comment in the source says what it changes.
 
 **Values:** text. **Default:** .
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `nx2/guest_locals.py:195`.
+**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `nx2/guest_locals.py:276`.
 
 #### `A64_LOCAL_REGS` - developer
 
@@ -16913,23 +16943,23 @@ undocumented: nx2/test_leaf.py:319 reads it as an on/off switch: `src.append(bod
 
 #### `A64_MARK_FRAME` - developer
 
-undocumented: third_party/a64-kit/lift/a64_lift.py:2142 reads it as an on/off switch: `frame = not os.environ.get("A64_MARK_FRAME")`. No comment in the source says what it changes.
+undocumented: nx2/stackmarks.py:80 reads it as an on/off switch: `if _suspended[0] or os.environ.get("A64_MARK_FRAME"):`. No comment in the source says what it changes.
 
 **Values:** on or off (0, false, off, no and empty are off). **Default:** off (unset).
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `third_party/a64-kit/lift/a64_lift.py:2142`.
+**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `nx2/stackmarks.py:80` and 1 more place.
 
 #### `A64_MARK_STACK` - developer
 
-undocumented: third_party/a64-kit/lift/a64_lift.py:238 reads it as an on/off switch: `if "c->x[31]" not in text or os.environ.get("A64_MARK_STACK"):`. No comment in the source says what it changes.
+undocumented: nx2/stackmarks.py:74 reads it as an on/off switch: `if _suspended[0] or os.environ.get("A64_MARK_STACK"):`. No comment in the source says what it changes.
 
 **Values:** on or off (0, false, off, no and empty are off). **Default:** off (unset).
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `third_party/a64-kit/lift/a64_lift.py:238`.
+**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `nx2/stackmarks.py:74` and 1 more place.
 
 #### `A64_NATIVE_FP` - developer
 
@@ -17001,6 +17031,16 @@ undocumented: nx2/guest_locals.py:57 reads it as an on/off switch: `if os.enviro
 
 **Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `third_party/a64-kit/rt/a64_rt.c:148` and 1 more place.
 
+#### `A64_SP_VSTORES` - developer
+
+undocumented: nx2/stackmarks.py:31 reads it as a number: `v = os.environ.get("A64_SP_VSTORES", "1").strip().lower()`. No comment in the source says what it changes.
+
+**Values:** a whole number. **Default:** 1.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `nx2/stackmarks.py:31` and 1 more place.
+
 #### `A64_SUB_V` - developer
 
 undocumented: nx2/cmpflags.py:39 reads it as a number: `v = os.environ.get("A64_SUB_V", "1").strip().lower()`. No comment in the source says what it changes.
@@ -17013,13 +17053,13 @@ undocumented: nx2/cmpflags.py:39 reads it as a number: `v = os.environ.get("A64_
 
 #### `A64_VBYTES` - developer
 
-undocumented: nx2/guest_locals.py:378 reads it as a text value: `os.environ["A64_VBYTES"] = os.environ["A64_VMOVES"] = "0"`. No comment in the source says what it changes.
+undocumented: nx2/guest_locals.py:461 reads it as a text value: `os.environ["A64_VBYTES"] = os.environ["A64_VMOVES"] = "0"`. No comment in the source says what it changes.
 
 **Values:** text. **Default:** unset.
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `nx2/guest_locals.py:378`.
+**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `nx2/guest_locals.py:461`.
 
 #### `A64_VECFP` - developer
 
@@ -17033,13 +17073,13 @@ undocumented: nx2/guest_locals.py:378 reads it as a text value: `os.environ["A64
 
 #### `A64_VMOVES` - developer
 
-undocumented: nx2/guest_locals.py:378 reads it as a text value: `os.environ["A64_VBYTES"] = os.environ["A64_VMOVES"] = "0"`. No comment in the source says what it changes.
+undocumented: nx2/guest_locals.py:461 reads it as a text value: `os.environ["A64_VBYTES"] = os.environ["A64_VMOVES"] = "0"`. No comment in the source says what it changes.
 
 **Values:** text. **Default:** unset.
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `nx2/guest_locals.py:378`.
+**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `nx2/guest_locals.py:461`.
 
 ### Builder and toolchain
 
