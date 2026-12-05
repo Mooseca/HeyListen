@@ -178,26 +178,46 @@ def count_marks(text):
     return own, group
 
 
-def group_files(paths, stats):
-    """the lift's last step for the marks (nx2/chunks.py edit_c): the stores through aliases rewritten (A64_MARK_ALIAS), then the kit's
-    grouping of the marks (a64_lift.group_marks). A64_MARK_EACH=1: neither. A64_MARK_STATS=1 also groups the text without the alias
-    pass, for the counts of the lift's report (stores that mark by themselves / group marks, before and after)"""
+def _want_stats():
+    return os.environ.get("A64_MARK_STATS", "").strip() not in ("", "0")
+
+
+def _add(stats, key, counts):
+    stats[key + "_own"] = stats.get(key + "_own", 0) + counts[0]
+    stats[key + "_group"] = stats.get(key + "_group", 0) + counts[1]
+
+
+def pre(paths, stats):
+    """before the kit's grouping (nx2/chunks.py edit_c): the stores through aliases rewritten (A64_MARK_ALIAS), in place. A64_MARK_EACH=1:
+    nothing. A64_MARK_STATS=1: first the counts the text would have with the kit's grouping alone (for the lift's report)"""
     if os.environ.get("A64_MARK_EACH"):
         return 0
-    want = os.environ.get("A64_MARK_STATS", "").strip() not in ("", "0")
+    want = _want_stats()
     changed = 0
     for path in paths:
         with open(path, encoding="utf-8", newline="") as f:
             text = f.read()
-        new = a64_lift.mark_groups(alias_text(text, stats), stats)
         if want:
-            base = a64_lift.mark_groups(text) if on() else new
-            for key, t in (("marks_kit", base), ("marks_new", new)):
-                own, grp = count_marks(t)
-                stats[key + "_own"] = stats.get(key + "_own", 0) + own
-                stats[key + "_group"] = stats.get(key + "_group", 0) + grp
+            _add(stats, "marks_kit", count_marks(a64_lift.mark_groups(text)))
+        new = alias_text(text, stats)
         if new != text:
             with open(path, "w", encoding="utf-8", newline="") as f:
                 f.write(new)
             changed += 1
     return changed
+
+
+def post(paths, stats):
+    """after the kit's grouping: the counts of the finished text (A64_MARK_STATS=1)"""
+    if not _want_stats() or os.environ.get("A64_MARK_EACH"):
+        return
+    for path in paths:
+        with open(path, encoding="utf-8", newline="") as f:
+            _add(stats, "marks_new", count_marks(f.read()))
+
+
+def group_files(paths, stats):
+    """pre, the kit's grouping, post (the whole of the marks' step, as one call)"""
+    pre(paths, stats)
+    a64_lift.group_marks(paths, stats)
+    post(paths, stats)
