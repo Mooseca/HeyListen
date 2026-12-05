@@ -131,6 +131,13 @@ class AliasTests(unittest.TestCase):
         text = "\n".join((HEAD, "    x8_ = c->x[8];", add(13, 12, 8), store("store64", 13, 0, 0), "}"))
         self.assertEqual(markalias.alias_text(text), text)
 
+    def test_gated_functions_are_left_alone(self):
+        body = [add(13, 12, 8), store("store64", 13, 0, 0)]
+        text = "\n".join((HEAD,) + tuple(body) + ("}",))
+        self.assertNotEqual(markalias.alias_text(text), text)
+        with mock.patch.object(markalias, "_held", [{"f_80000000"}]):
+            self.assertEqual(markalias.alias_text(text), text)
+
     def test_off_switch_and_idempotence(self):
         body = [add(13, 12, 8), store("store64", 13, 0, 0), store("store64", 12, 0, 0)]
         with mock.patch.dict(os.environ, {"A64_MARK_ALIAS": "0"}):

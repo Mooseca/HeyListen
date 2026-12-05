@@ -36,6 +36,25 @@ STORE_NAME = re.compile(r"recomp_(store8|store16|store32|store64|stp32|stp64)\(c
 MG_HEAD = a64_lift.MG_HEAD
 
 
+HEAD_NAME = re.compile(r"\s*void (f_[0-9a-f]+)\(")
+_held = []
+
+
+def protected():
+    """the functions nx2/hl_gates.py gates or hooks (host/hl_*.c): their lifted text is hashed after the marks' grouping, as the kit leaves it, so
+    this pass leaves them alone (a changed store address there and the gate or the hook is lost). {"f_<address>"}; empty when hl_gates is not importable"""
+    if not _held:
+        try:
+            import hl_gates
+            found = set()
+            for table in (hl_gates.wanted(), hl_gates.wanted_steps(), hl_gates.wanted_movies(), hl_gates.wanted_lifts()):
+                found |= {"f_%x" % int(a, 16) for a in table}
+            _held.append(found)
+        except ImportError:
+            _held.append(set())
+    return _held[0]
+
+
 def on():
     # A64_MARK_ALIAS (lift time, on unless 0): stores through a register that is another register plus a constant are written through that other
     # register, so the page marks of its group cover them (nx2/markalias.py); 0: the kit's text, byte for byte
@@ -137,9 +156,14 @@ def alias_text(text, stats=None):
     starts = [0] + [m.start() + 1 for m in MG_HEAD.finditer(text)]
     starts.append(len(text))
     out = []
+    held = protected()
     for a, b in zip(starts, starts[1:]):
         part = text[a:b]
         if part.count("recomp_st") < 1 or part.count("_ = c->x[") and a64_lift.MG_LOCAL.search(part):
+            out.append(part)
+            continue
+        if held and HEAD_NAME.match(part) and HEAD_NAME.match(part).group(1) in held:
+            st["held"] = st.get("held", 0) + 1
             out.append(part)
             continue
         out.append("\n".join(alias_lines(part.split("\n"), st)))
