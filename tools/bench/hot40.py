@@ -238,10 +238,10 @@ def main():
             static = collections.Counter(cls)
             at = {rva: c for (rva, _), c in zip(ins, cls)}
             starts = [rva for rva, _ in ins]
-            dyn = collections.Counter()   # (a sample reads the address of the instruction AFTER the one that waited: JOBS8, game-cpu.md; the class is the one before)
+            dyn = collections.Counter()
             for sc in res:
                 for rva, c in res[sc]["leafrva"][k].items():
-                    p = bisect.bisect_right(starts, rva) - 2
+                    p = bisect.bisect_right(starts, rva) - 1
                     dyn[cls[p] if p >= 0 else "other"] += c
             row["x86"] = {"n": len(ins), "bytes": end - base, "ctx": ctxreg, "static": dict(static), "dyn": dict(dyn)}
         g = guest.get(k[2:])
