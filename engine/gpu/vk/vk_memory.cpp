@@ -2549,9 +2549,18 @@ bool memory_read_as_submitted(uint64_t gpu, void* dst, uint64_t n) {
     if (memory_late_fix_pending()) replay_sub_complete_if_pending();   // (stream SUB1: a late slot's wait below may be for a submission whose end is not sent yet: sent first, outside pools_mu)
     static std::atomic<int64_t> reads{0}, pages_from{0};
     int64_t from = 0;
+    // (RX_VK_LATE_WAIT_OUT, on by default (=0: as before): the wait for a late slot's value below ran under pools_mu, 0.1-0.6 s at a time
+    // in the zone tour, while every thread that needs pools_mu (and the ParLock each took before it) stood behind it: ParLock holds of
+    // 100-2000 ms at gpu_buffer_bind_main. Now the read is given up where it finds one pending: pools_mu released, the value waited for and its
+    // fixes applied (memory_late_fix_apply: late_fix_mu alone orders it), the guest bytes read again, and the read starts over under the
+    // lock, as many as three times; a fourth waits under the lock as before. The same checks run under the lock on the state after the wait)
+    static const bool late_out = [] { const char* e = getenv("RX_VK_LATE_WAIT_OUT"); return !e || atoi(e) != 0; }();
     {
-        std::lock_guard lk(pools_mu);
+        std::unique_lock<SrwMutex> lk(pools_mu);
         bool late_read = false;
+        bool out_wait = false;
+        uint64_t out_lv = 0;
+        int out_tries = 0;
         auto overlay = [&](const uint64_t guest, uint8_t* const dst, const uint64_t n) {   // (the capture's pages over [guest, guest + n) of guest memory, into dst)
         bool stale = false;
         for (uint64_t page = guest >> kPageShift; page < (guest + n + 4095) >> kPageShift; page++) {
@@ -2566,6 +2575,10 @@ bool memory_read_as_submitted(uint64_t gpu, void* dst, uint64_t n) {
             // (TICK-060m), so this read and the GPU take the same bytes, the slot's, as with the take's wait. Only past the wait's
             // timeouts (the value not reached in 2 s) guest memory as it is, not kept for the next reads
             if (uint64_t lv = 0; late_fix_slot_pending(e.gen, e.slot, &lv)) {
+                if (late_out && out_tries < 3) {
+                    out_wait = true, out_lv = lv;
+                    return;
+                }
                 vk_timeline_wait_sent(lv);
                 memory_late_fix_apply(vk_timeline_completed());
                 st_late_reads.fetch_add(1, std::memory_order_relaxed);
@@ -2603,16 +2616,27 @@ bool memory_read_as_submitted(uint64_t gpu, void* dst, uint64_t n) {
         // of the wrong one was laid over the live bytes the read had already made
         static const bool mapped_on = !getenv("RX_VK_READ_MAPPED") || atoi(getenv("RX_VK_READ_MAPPED")) != 0;
         const bool segmented = mapped_on && gpu >= (1ull << 40) && n > 4096 - (gpu & 4095);
-        if (segmented) {
-            const uint64_t limit = host->guest_size();
-            for (uint64_t at = 0; at < n;) {
-                const uint64_t bytes = std::min<uint64_t>(n - at, 4096 - ((gpu + at) & 4095));
-                const uint64_t physical = at ? host->gpu_guest(gpu + at) : guest;
-                if (physical && physical < limit && bytes <= limit - physical) overlay(physical, (uint8_t*)dst + at, bytes);
-                at += bytes;
+        for (;;) {
+            if (segmented) {
+                const uint64_t limit = host->guest_size();
+                for (uint64_t at = 0; at < n && !out_wait;) {
+                    const uint64_t bytes = std::min<uint64_t>(n - at, 4096 - ((gpu + at) & 4095));
+                    const uint64_t physical = at ? host->gpu_guest(gpu + at) : guest;
+                    if (physical && physical < limit && bytes <= limit - physical) overlay(physical, (uint8_t*)dst + at, bytes);
+                    at += bytes;
+                }
+            } else {
+                overlay(guest, (uint8_t*)dst, n);
             }
-        } else {
-            overlay(guest, (uint8_t*)dst, n);
+            if (!out_wait) break;
+            lk.unlock();   // (the wait outside pools_mu, then everything read again under it)
+            vk_timeline_wait_sent(out_lv);
+            memory_late_fix_apply(vk_timeline_completed());
+            st_late_reads.fetch_add(1, std::memory_order_relaxed);
+            host->gpu_read(gpu, dst, n);
+            lk.lock();
+            out_wait = false, late_read = false, from = 0;
+            out_tries++;
         }
         // (stream SUB1: not for a worker whose capture limit is behind the newest: its answer is for its submission's view only)
         const bool behind = tl_rec_set && tl_cap_limit && tl_cap_limit != cap_latest.load(std::memory_order_relaxed);

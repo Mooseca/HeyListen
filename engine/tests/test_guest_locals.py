@@ -14,6 +14,7 @@
     python -I -B tests/test_guest_locals.py
 """
 import os
+import re
 import sys
 import tempfile
 
@@ -113,9 +114,68 @@ def check_sets():
         L4.plain0 |= {0x80000300}
         if not gl.hot_locals() or gl.keep_hot(L4) != 2 or L4.no_local != {0x80000300} or L4.plain1 != {0x80000000}:
             fail("keep_hot with A64_HOT_LOCALS=1: no_local %s plain1 %s" % (sorted(L4.no_local), sorted(L4.plain1)))
+        # (LIFTREG1) A64_HOT_LOCALS=leaf: only a hot function with no bl and no blr gets locals (4 registers unless A64_HOT_LOCALS_N), within
+        # A64_HOT_LOCALS_MAX instructions; 1 keeps the count of the lift's own
+        os.environ["A64_HOT_LOCALS"] = "leaf"
+        L5 = Lifter(funcs)
+        L5.funcs[0x80000000] = ({0x80000000: (("alu",), 0), 0x80000004: (("b", 0x80000000), 0)}, set())
+        L5.funcs[0x80000300] = ({0x80000300: (("bl", 0x80000100), 0), 0x80000304: (("ret",), 0)}, set())
+        if gl.hot_locals_mode() != "leaf" or gl.hot_locals_n() != 4 or gl.keep_hot(L5) != 2 or L5.no_local != {0x80000300} or L5.plain1 != {0x80000000, 0x80000300}:
+            fail("keep_hot with A64_HOT_LOCALS=leaf: no_local %s plain1 %s n %s" % (sorted(L5.no_local), sorted(L5.plain1), gl.hot_locals_n()))
+        L5.funcs[0x80000300] = ({0x80000300: (("blr", 3), 0)}, set())
+        if gl.hot_selected(L5, 0x80000300):
+            fail("a function with a blr is a leaf")
+        os.environ["A64_HOT_LOCALS_N"] = "3"
+        os.environ["A64_HOT_LOCALS_MAX"] = "1"
+        if gl.hot_locals_n() != 3 or gl.hot_selected(L5, 0x80000000):
+            fail("A64_HOT_LOCALS_N / A64_HOT_LOCALS_MAX: %s %s" % (gl.hot_locals_n(), gl.hot_selected(L5, 0x80000000)))
+        os.environ["A64_HOT_LOCALS"] = "1"
+        del os.environ["A64_HOT_LOCALS_N"]
+        L6 = Lifter(funcs)
+        gl.keep_hot(L6)
+        if gl.hot_locals_n() != 6 or L6.no_local != {0x80000000}:   # (a cap of 1 instruction: the 3-instruction function keeps the context, the 1-instruction one has locals)
+            fail("A64_HOT_LOCALS=1 with a cap: n %s no_local %s" % (gl.hot_locals_n(), sorted(L6.no_local)))
+        del os.environ["A64_HOT_LOCALS_MAX"]
+        # (LIFTREG1) A64_HOT_LOCALS_FUNCS: a file names the hot functions that may have locals; the others keep the context
+        os.environ["A64_HOT_LOCALS"] = "1"
+        names = os.path.join(tmp, "names.txt")
+        with open(names, "w") as f:
+            f.write("f_80000300 -120" + chr(10))
+        os.environ["A64_HOT_LOCALS_FUNCS"] = names
+        L7 = Lifter(funcs)
+        if gl.keep_hot(L7) != 2 or L7.no_local != {0x80000000}:
+            fail("A64_HOT_LOCALS_FUNCS: no_local %s" % sorted(L7.no_local))
+        os.environ["A64_HOT_LOCALS_FUNCS"] = os.path.join(tmp, "nothing.txt")
+        try:
+            gl.hot_locals_names()
+            fail("A64_HOT_LOCALS_FUNCS: a missing file was accepted")
+        except SystemExit:
+            pass
+        del os.environ["A64_HOT_LOCALS_FUNCS"]
+        os.environ["A64_HOT_LOCALS"] = "perhaps"
+        try:
+            gl.hot_locals()
+            fail("A64_HOT_LOCALS=perhaps accepted")
+        except SystemExit:
+            pass
         os.environ["A64_HOT_LOCALS"] = "0"
         if gl.hot_locals():
             fail("A64_HOT_LOCALS=0 is on")
+        del os.environ["A64_HOT_LOCALS"]
+        # (LIFTREG1) unset: the listed hot functions (nx2/hot_locals_funcs.txt) get locals, the others keep the context; the list is addresses and
+        # a net count, the default count of registers is the lift's own
+        listed = gl.hot_locals_names()
+        if gl.hot_locals_mode() != "listed" or not gl.hot_locals() or not listed or not all(re.fullmatch(r"f_8[0-9a-f]{7}", n) for n in listed):
+            fail("A64_HOT_LOCALS unset: mode %s, %s names" % (gl.hot_locals_mode(), len(listed or ())))
+        if gl.hot_locals_n() != gl.local_regs() or gl.hot_locals_max() != 0:
+            fail("A64_HOT_LOCALS unset: %s registers, cap %s" % (gl.hot_locals_n(), gl.hot_locals_max()))
+        L8 = Lifter(funcs)
+        gl.keep_hot(L8)
+        if L8.no_local != {0x80000000, 0x80000300}:   # (neither is in the list: the context, as before)
+            fail("A64_HOT_LOCALS unset: a function of the test is not in the list but got locals: %s" % sorted(L8.no_local))
+        os.environ["A64_HOT_LOCALS"] = "1"
+        if gl.hot_locals_mode() != "all" or gl.hot_locals_names() is not None:
+            fail("A64_HOT_LOCALS=1 is not every hot function")
         del os.environ["A64_HOT_LOCALS"]
         del os.environ["A64_HOT_FUNCS"]
         lst = os.path.join(tmp, "ran.txt")
@@ -181,7 +241,7 @@ def check_patched():
 
 def check_text_passes():
     """(LIFT2) the main texts are kept whenever a pass changes the text, the locals off too; all off, none"""
-    names = ("A64_LOCAL_REGS", "A64_LOCAL_FLAGS", "A64_SUB_V", "A64_VECFP", "A64_VBYTES", "A64_VMOVES", "A64_NATIVE_FP")
+    names = ("A64_LOCAL_REGS", "A64_LOCAL_FLAGS", "A64_SUB_V", "A64_VECFP", "A64_VBYTES", "A64_VMOVES", "A64_NATIVE_FP", "A64_SP_VSTORES")
     saved = {n: os.environ.get(n) for n in names}
     try:
         for n in names:

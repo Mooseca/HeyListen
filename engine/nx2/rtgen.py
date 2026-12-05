@@ -62,6 +62,12 @@ extern uint8_t *a64_gran;
                         __atomic_store_n(&a64_gran[A64_GRAN_AT((a) + (n) - 1)], 1, __ATOMIC_RELEASE), \
                         __atomic_store_n(&a64_dirty[A64_DIRTY_AT(a)], 1, __ATOMIC_RELEASE), \
                         __atomic_store_n(&a64_dirty[A64_DIRTY_AT((a) + (n) - 1)], 1, __ATOMIC_RELEASE))
+#elif defined(A64_MARK_ONE)
+/* (HeyListen, LIFTMARK1, A64_MARK_ONE: build.py RX_MARK_ONE, on by default) a store of one byte has one page: the second mark of
+   (a, 1) is the first again, and the compiler leaves both atomic stores in (clang x86-64-v3: two identical `movb $1`). n is a
+   constant at every use that matters (the store helpers, the groups' spans): the conditional folds away. Same marks. */
+#define A64_MARK_BYTES(a, n) (__atomic_store_n(&a64_dirty[A64_DIRTY_AT(a)], 1, __ATOMIC_RELEASE), \
+                        (void)((n) > 1 ? __atomic_store_n(&a64_dirty[A64_DIRTY_AT((a) + (n) - 1)], 1, __ATOMIC_RELEASE) : 0))
 #else
 #define A64_MARK_BYTES(a, n) (__atomic_store_n(&a64_dirty[A64_DIRTY_AT(a)], 1, __ATOMIC_RELEASE), \
                         __atomic_store_n(&a64_dirty[A64_DIRTY_AT((a) + (n) - 1)], 1, __ATOMIC_RELEASE))

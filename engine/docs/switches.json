@@ -2,7 +2,7 @@
  "schema": 1,
  "generated_by": "engine/scripts/list_switches.py",
  "scope": "C, C++ and headers under engine/ (engine/tests and vendored trees other than a64-kit excluded) and the Python the builder, the lifter and the scripts run: getenv, std::getenv, _wgetenv, the code's own env helpers and table-driven reads, and os.environ.",
- "count": 1761,
+ "count": 1772,
  "switches": [
   {
    "name": "A64_",
@@ -226,11 +226,11 @@
    "files": [
     {
      "path": "nx2/guest_locals.py",
-     "line": 147
+     "line": 224
     },
     {
      "path": "nx2/guest_locals.py",
-     "line": 152
+     "line": 229
     }
    ],
    "default": "1",
@@ -276,16 +276,75 @@
    "files": [
     {
      "path": "nx2/guest_locals.py",
-     "line": 88
-    },
-    {
-     "path": "nx2/guest_locals.py",
-     "line": 93
+     "line": 90
     }
    ],
-   "default": "0",
-   "values": "a whole number",
-   "explanation": "undocumented: nx2/guest_locals.py:88 reads it as a number: `v = os.environ.get(\"A64_HOT_LOCALS\", \"0\").strip().lower()`. No comment in the source says what it changes.",
+   "default": "unset",
+   "values": "text (`0` named)",
+   "explanation": "undocumented: nx2/guest_locals.py:90 reads it as a text value: `raw = os.environ.get(\"A64_HOT_LOCALS\")`. No comment in the source says what it changes.",
+   "comment": null,
+   "documented_in": null,
+   "source": "undocumented",
+   "documented": false,
+   "set_via": "In the build's environment (the builder or the command line), before the build runs.",
+   "use": null
+  },
+  {
+   "name": "A64_HOT_LOCALS_FUNCS",
+   "area": "build",
+   "group": "Lift (A64_*)",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "nx2/guest_locals.py",
+     "line": 145
+    }
+   ],
+   "default": "",
+   "values": "text",
+   "explanation": "undocumented: nx2/guest_locals.py:145 reads it as a text value: `v = os.environ.get(\"A64_HOT_LOCALS_FUNCS\", \"\").strip()`. No comment in the source says what it changes.",
+   "comment": null,
+   "documented_in": null,
+   "source": "undocumented",
+   "documented": false,
+   "set_via": "In the build's environment (the builder or the command line), before the build runs.",
+   "use": null
+  },
+  {
+   "name": "A64_HOT_LOCALS_MAX",
+   "area": "build",
+   "group": "Lift (A64_*)",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "nx2/guest_locals.py",
+     "line": 132
+    }
+   ],
+   "default": "",
+   "values": "text",
+   "explanation": "undocumented: nx2/guest_locals.py:132 reads it as a text value: `v = os.environ.get(\"A64_HOT_LOCALS_MAX\", \"\").strip()`. No comment in the source says what it changes.",
+   "comment": null,
+   "documented_in": null,
+   "source": "undocumented",
+   "documented": false,
+   "set_via": "In the build's environment (the builder or the command line), before the build runs.",
+   "use": null
+  },
+  {
+   "name": "A64_HOT_LOCALS_N",
+   "area": "build",
+   "group": "Lift (A64_*)",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "nx2/guest_locals.py",
+     "line": 120
+    }
+   ],
+   "default": "",
+   "values": "text",
+   "explanation": "undocumented: nx2/guest_locals.py:120 reads it as a text value: `v = os.environ.get(\"A64_HOT_LOCALS_N\", \"\").strip()`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -301,16 +360,16 @@
    "files": [
     {
      "path": "nx2/guest_locals.py",
-     "line": 104
+     "line": 181
     },
     {
      "path": "nx2/guest_locals.py",
-     "line": 112
+     "line": 189
     }
    ],
    "default": "0",
    "values": "a whole number (`1` in the description)",
-   "explanation": "undocumented: nx2/guest_locals.py:104 reads it as a number: `v = os.environ.get(\"A64_HOT_VLOCALS\", \"0\").strip().lower()`. No comment in the source says what it changes.",
+   "explanation": "undocumented: nx2/guest_locals.py:181 reads it as a number: `v = os.environ.get(\"A64_HOT_VLOCALS\", \"0\").strip().lower()`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -326,12 +385,12 @@
    "files": [
     {
      "path": "nx2/guest_locals.py",
-     "line": 128
+     "line": 205
     }
    ],
    "default": "",
    "values": "text",
-   "explanation": "undocumented: nx2/guest_locals.py:128 reads it as a text value: `v = os.environ.get(\"A64_HOT_VLOCALS_FUNCS\", \"\").strip()`. No comment in the source says what it changes.",
+   "explanation": "undocumented: nx2/guest_locals.py:205 reads it as a text value: `v = os.environ.get(\"A64_HOT_VLOCALS_FUNCS\", \"\").strip()`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -347,12 +406,12 @@
    "files": [
     {
      "path": "nx2/guest_locals.py",
-     "line": 118
+     "line": 195
     }
    ],
    "default": "0",
    "values": "a whole number",
-   "explanation": "undocumented: nx2/guest_locals.py:118 reads it as a number: `v = os.environ.get(\"A64_HOT_VLOCALS_K\", \"0\").strip()`. No comment in the source says what it changes.",
+   "explanation": "undocumented: nx2/guest_locals.py:195 reads it as a number: `v = os.environ.get(\"A64_HOT_VLOCALS_K\", \"0\").strip()`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -414,12 +473,12 @@
    "files": [
     {
      "path": "nx2/guest_locals.py",
-     "line": 195
+     "line": 276
     }
    ],
    "default": "",
    "values": "text",
-   "explanation": "undocumented: nx2/guest_locals.py:195 reads it as a text value: `v = os.environ.get(\"A64_LOCAL_FUNCS\", \"\").strip()`. No comment in the source says what it changes.",
+   "explanation": "undocumented: nx2/guest_locals.py:276 reads it as a text value: `v = os.environ.get(\"A64_LOCAL_FUNCS\", \"\").strip()`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -474,11 +533,44 @@
    "use": null
   },
   {
+   "name": "A64_MARK_ALIAS",
+   "area": "build",
+   "group": "Lift (A64_*)",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "nx2/markalias.py",
+     "line": 61
+    },
+    {
+     "path": "nx2/markalias.py",
+     "line": 66
+    }
+   ],
+   "default": "1",
+   "values": "a whole number",
+   "explanation": "undocumented: nx2/markalias.py:61 reads it as a number: `v = os.environ.get(\"A64_MARK_ALIAS\", \"1\").strip().lower()`. No comment in the source says what it changes.",
+   "comment": null,
+   "documented_in": null,
+   "source": "undocumented",
+   "documented": false,
+   "set_via": "In the build's environment (the builder or the command line), before the build runs.",
+   "use": null
+  },
+  {
    "name": "A64_MARK_EACH",
    "area": "build",
    "group": "Lift (A64_*)",
    "audience": "developer",
    "files": [
+    {
+     "path": "nx2/markalias.py",
+     "line": 219
+    },
+    {
+     "path": "nx2/markalias.py",
+     "line": 238
+    },
     {
      "path": "nx2/test_leaf.py",
      "line": 319
@@ -489,8 +581,8 @@
     }
    ],
    "default": "off (unset)",
-   "values": "on or off (0, false, off, no and empty are off)",
-   "explanation": "undocumented: nx2/test_leaf.py:319 reads it as an on/off switch: `src.append(body if os.environ.get(\"A64_MARK_EACH\") else a64_lift.mark_groups(body)) # (nx2/lift.py's last step)`. No comment in the source says what it changes.",
+   "values": "on or off (0, false, off, no and empty are off); the description names `1`",
+   "explanation": "undocumented: nx2/markalias.py:219 reads it as an on/off switch: `if os.environ.get(\"A64_MARK_EACH\"):`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -505,13 +597,17 @@
    "audience": "developer",
    "files": [
     {
+     "path": "nx2/stackmarks.py",
+     "line": 80
+    },
+    {
      "path": "third_party/a64-kit/lift/a64_lift.py",
      "line": 2142
     }
    ],
    "default": "off (unset)",
    "values": "on or off (0, false, off, no and empty are off)",
-   "explanation": "undocumented: third_party/a64-kit/lift/a64_lift.py:2142 reads it as an on/off switch: `frame = not os.environ.get(\"A64_MARK_FRAME\")`. No comment in the source says what it changes.",
+   "explanation": "undocumented: nx2/stackmarks.py:80 reads it as an on/off switch: `if _suspended[0] or os.environ.get(\"A64_MARK_FRAME\"):`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -526,13 +622,42 @@
    "audience": "developer",
    "files": [
     {
+     "path": "nx2/markalias.py",
+     "line": 81
+    },
+    {
+     "path": "nx2/stackmarks.py",
+     "line": 74
+    },
+    {
      "path": "third_party/a64-kit/lift/a64_lift.py",
      "line": 238
     }
    ],
-   "default": "off (unset)",
-   "values": "on or off (0, false, off, no and empty are off)",
-   "explanation": "undocumented: third_party/a64-kit/lift/a64_lift.py:238 reads it as an on/off switch: `if \"c->x[31]\" not in text or os.environ.get(\"A64_MARK_STACK\"):`. No comment in the source says what it changes.",
+   "default": "unset",
+   "values": "text",
+   "explanation": "undocumented: nx2/markalias.py:81 reads it as a text value: `keep_stack = bool(os.environ.get(\"A64_MARK_STACK\"))`. No comment in the source says what it changes.",
+   "comment": null,
+   "documented_in": null,
+   "source": "undocumented",
+   "documented": false,
+   "set_via": "In the build's environment (the builder or the command line), before the build runs.",
+   "use": null
+  },
+  {
+   "name": "A64_MARK_STATS",
+   "area": "build",
+   "group": "Lift (A64_*)",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "nx2/markalias.py",
+     "line": 208
+    }
+   ],
+   "default": "",
+   "values": "text",
+   "explanation": "undocumented: nx2/markalias.py:208 reads it as a text value: `return os.environ.get(\"A64_MARK_STATS\", \"\").strip() not in (\"\", \"0\")`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -700,6 +825,31 @@
    "use": null
   },
   {
+   "name": "A64_SP_VSTORES",
+   "area": "build",
+   "group": "Lift (A64_*)",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "nx2/stackmarks.py",
+     "line": 31
+    },
+    {
+     "path": "nx2/stackmarks.py",
+     "line": 36
+    }
+   ],
+   "default": "1",
+   "values": "a whole number",
+   "explanation": "undocumented: nx2/stackmarks.py:31 reads it as a number: `v = os.environ.get(\"A64_SP_VSTORES\", \"1\").strip().lower()`. No comment in the source says what it changes.",
+   "comment": null,
+   "documented_in": null,
+   "source": "undocumented",
+   "documented": false,
+   "set_via": "In the build's environment (the builder or the command line), before the build runs.",
+   "use": null
+  },
+  {
    "name": "A64_SUB_V",
    "area": "build",
    "group": "Lift (A64_*)",
@@ -732,12 +882,12 @@
    "files": [
     {
      "path": "nx2/guest_locals.py",
-     "line": 378
+     "line": 461
     }
    ],
    "default": "unset",
    "values": "text",
-   "explanation": "undocumented: nx2/guest_locals.py:378 reads it as a text value: `os.environ[\"A64_VBYTES\"] = os.environ[\"A64_VMOVES\"] = \"0\"`. No comment in the source says what it changes.",
+   "explanation": "undocumented: nx2/guest_locals.py:461 reads it as a text value: `os.environ[\"A64_VBYTES\"] = os.environ[\"A64_VMOVES\"] = \"0\"`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -778,12 +928,12 @@
    "files": [
     {
      "path": "nx2/guest_locals.py",
-     "line": 378
+     "line": 461
     }
    ],
    "default": "unset",
    "values": "text",
-   "explanation": "undocumented: nx2/guest_locals.py:378 reads it as a text value: `os.environ[\"A64_VBYTES\"] = os.environ[\"A64_VMOVES\"] = \"0\"`. No comment in the source says what it changes.",
+   "explanation": "undocumented: nx2/guest_locals.py:461 reads it as a text value: `os.environ[\"A64_VBYTES\"] = os.environ[\"A64_VMOVES\"] = \"0\"`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -2799,16 +2949,20 @@
    "audience": "developer",
    "files": [
     {
+     "path": "host/hl_b1c.c",
+     "line": 81
+    },
+    {
      "path": "host/hl_math.c",
      "line": 368
     }
    ],
    "default": "unset",
-   "values": "text (`1` named)",
-   "explanation": "Native under HL_MATH=1: zero mismatches over full runs in the three scenes the bytes the function writes at out_at (0: 32) the answer into out: 1, or 0 when the kernel declines where the function writes its 32 bytes what it reads (at most SPANS ranges) its gate's switch; NULL: answered through the pointer.",
-   "comment": "Native under HL_MATH=1: zero mismatches over full runs in the three scenes the bytes the function writes at out_at (0: 32) the answer into out: 1, or 0 when the kernel declines where the function writes its 32 bytes what it reads (at most SPANS ranges) its gate's switch; NULL: answered through the pointer.",
+   "values": "text (`0`, `1` named)",
+   "explanation": "Units (names for HL_MATH_UNITS, as hl_math.c's): basis 0x814f9460 the frame builder over an array of 0x50-byte records (rotation matrix of a quaternion, or an orthonormal frame from two vectors; hl/math/Basis.h), called directly: HL_GATE A call takes the native path only when the thread's guest FPCR has no bit but FZ set and the kernel finds every value ordinary (hl/math/Exact.h); otherwise (\"declined\") the translated function runs, as before. HL_MATH=0 nothing native (hl_math.c's switch, read here too) HL_MATH_UNITS=basis these units native (as hl_math.c's; \"all\" every unit); without it, the validated units HL_MATH_CHECK=1 the differential check: each call computes the native answer, puts the output back, runs the translated function for real and compares every byte the call may write and the FPSR (counts and the first mismatches to the log).",
+   "comment": "Units (names for HL_MATH_UNITS, as hl_math.c's): basis 0x814f9460 the frame builder over an array of 0x50-byte records (rotation matrix of a quaternion, or an orthonormal frame from two vectors; hl/math/Basis.h), called directly: HL_GATE A call takes the native path only when the thread's guest FPCR has no bit but FZ set and the kernel finds every value ordinary (hl/math/Exact.h); otherwise (\"declined\") the translated function runs, as before. HL_MATH=0 nothing native (hl_math.c's switch, read here too) HL_MATH_UNITS=basis these units native (as hl_math.c's; \"all\" every unit); without it, the validated units HL_MATH_CHECK=1 the differential check: each call computes the native answer, puts the output back, runs the translated function for real and compares every byte the call may write and the FPSR (counts and the first mismatches to the log).",
    "documented_in": null,
-   "source": "comment at host/hl_math.c",
+   "source": "comment at host/hl_b1c.c",
    "documented": true,
    "set_via": "In `hookshot_env.txt`, or in the environment.",
    "use": null
@@ -2841,17 +2995,21 @@
    "audience": "diagnostic",
    "files": [
     {
+     "path": "host/hl_b1c.c",
+     "line": 81
+    },
+    {
      "path": "host/hl_math.c",
      "line": 368
     }
    ],
    "default": "unset",
-   "values": "text (`1` named)",
-   "explanation": "(1: The occlusion rasterizer native (checked under HL_MATH_CHECK=1); 0: off; unset: native, or as HL_MATH_UNITS says).",
-   "comment": "(1: The occlusion rasterizer native (checked under HL_MATH_CHECK=1); 0: off; unset: native, or as HL_MATH_UNITS says).",
+   "values": "text",
+   "explanation": "undocumented: host/hl_b1c.c:81 reads it as a text value: `const char *e = getenv(\"HL_MATH\"), *k = getenv(\"HL_MATH_CHECK\"), *t = getenv(\"HL_MATH_TIME\");`. No comment in the source says what it changes.",
+   "comment": null,
    "documented_in": null,
-   "source": "comment at host/hl_math.c",
-   "documented": true,
+   "source": "undocumented",
+   "documented": false,
    "set_via": "In `hookshot_env.txt`, or in the environment.",
    "use": null
   },
@@ -2904,16 +3062,20 @@
    "audience": "diagnostic",
    "files": [
     {
+     "path": "host/hl_b1c.c",
+     "line": 85
+    },
+    {
      "path": "host/hl_math.c",
      "line": 371
     }
    ],
    "default": "off (unset)",
-   "values": "on or off (0, false, off, no and empty are off); the description names `1`, `0`",
-   "explanation": "The game gets the translated results only. Counts and the first mismatches, with their inputs and both outputs, go to the log HL_MATH_LOG=1 the counters every 10 s (always with the check) HL_MATH_PROBE_CLOTH=1 count what Havok Cloth's collide and solve 0x81b5a3c0 is called with (a measurement) HL_MATH_PROBE_SOLVER=1 count what the contact solver's solveJacobians 0x8177b2a0 is given and which of its loops run (a measurement) HL_MATH_TIME=1 every unit's gate up and each call timed whole, native or translated (a measurement: timed()) HL_MATH_OCC=1 the occlusion rasterizer 0x808226e0 native (unit \"occ\", native by default; =0 off; checked under HL_MATH_CHECK=1) The counters also say which FPCR values the calls came with (the open question of physics-loops.md 4.1).",
-   "comment": "The game gets the translated results only. Counts and the first mismatches, with their inputs and both outputs, go to the log HL_MATH_LOG=1 the counters every 10 s (always with the check) HL_MATH_PROBE_CLOTH=1 count what Havok Cloth's collide and solve 0x81b5a3c0 is called with (a measurement) HL_MATH_PROBE_SOLVER=1 count what the contact solver's solveJacobians 0x8177b2a0 is given and which of its loops run (a measurement) HL_MATH_TIME=1 every unit's gate up and each call timed whole, native or translated (a measurement: timed()) HL_MATH_OCC=1 the occlusion rasterizer 0x808226e0 native (unit \"occ\", native by default; =0 off; checked under HL_MATH_CHECK=1) The counters also say which FPCR values the calls came with (the open question of physics-loops.md 4.1).",
+   "values": "on or off (0, false, off, no and empty are off); the description names `0`, `1`",
+   "explanation": "HL_MATH=0 nothing native (hl_math.c's switch, read here too) HL_MATH_UNITS=basis these units native (as hl_math.c's; \"all\" every unit); without it, the validated units HL_MATH_CHECK=1 the differential check: each call computes the native answer, puts the output back, runs the translated function for real and compares every byte the call may write and the FPSR (counts and the first mismatches to the log). The game gets the translated results only HL_MATH_TIME=1 each unit's gate up and every call timed whole, native or translated (a measurement) HL_B1C_BASIS=0|1 the one unit off / on (over the default; under HL_MATH_CHECK=1: checked) Counters every 10 s with the check (or HL_MATH_LOG=1), and at exit.",
+   "comment": "HL_MATH=0 nothing native (hl_math.c's switch, read here too) HL_MATH_UNITS=basis these units native (as hl_math.c's; \"all\" every unit); without it, the validated units HL_MATH_CHECK=1 the differential check: each call computes the native answer, puts the output back, runs the translated function for real and compares every byte the call may write and the FPSR (counts and the first mismatches to the log). The game gets the translated results only HL_MATH_TIME=1 each unit's gate up and every call timed whole, native or translated (a measurement) HL_B1C_BASIS=0|1 the one unit off / on (over the default; under HL_MATH_CHECK=1: checked) Counters every 10 s with the check (or HL_MATH_LOG=1), and at exit.",
    "documented_in": null,
-   "source": "comment at host/hl_math.c",
+   "source": "comment at host/hl_b1c.c",
    "documented": true,
    "set_via": "In `hookshot_env.txt`, or in the environment.",
    "use": null
@@ -3093,6 +3255,10 @@
    "audience": "developer",
    "files": [
     {
+     "path": "host/hl_b1c.c",
+     "line": 81
+    },
+    {
      "path": "host/hl_math.c",
      "line": 382
     }
@@ -3114,13 +3280,17 @@
    "audience": "developer",
    "files": [
     {
+     "path": "host/hl_b1c.c",
+     "line": 86
+    },
+    {
      "path": "host/hl_math.c",
      "line": 372
     }
    ],
    "default": "unset",
    "values": "text",
-   "explanation": "undocumented: host/hl_math.c:372 reads it as a text value: `chosen = getenv(\"HL_MATH_UNITS\");`. No comment in the source says what it changes.",
+   "explanation": "undocumented: host/hl_b1c.c:86 reads it as a text value: `chosen = getenv(\"HL_MATH_UNITS\");`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -4478,7 +4648,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 7293
+     "line": 7317
     }
    ],
    "default": "unset",
@@ -4499,7 +4669,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 7308
+     "line": 7332
     }
    ],
    "default": "off (unset)",
@@ -4520,7 +4690,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 7299
+     "line": 7323
     }
    ],
    "default": "unset",
@@ -4541,7 +4711,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 7309
+     "line": 7333
     }
    ],
    "default": "off (unset)",
@@ -4890,6 +5060,27 @@
    "comment": "HL_SLACK=0: off. HL_SLACK_LRS=<pt queue lr>,<main event lr> (hex): other callers.",
    "documented_in": null,
    "source": "comment at host/hos_slack.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_STACK_WATCH_CHECK",
+   "area": "native",
+   "group": "Native engine diagnostics",
+   "audience": "diagnostic",
+   "files": [
+    {
+     "path": "host/nvdrv.c",
+     "line": 238
+    }
+   ],
+   "default": "0 (unset)",
+   "values": "a whole number (`0`, `1` in the description)",
+   "explanation": "(HeyListen, LIFTMARK1) HL_STACK_WATCH_CHECK=1: the guest stacks are never write-watched. The lifted code leaves out the page marks of every store through SP or x29 (and, with A64_MARK_ALIAS, through a register that is SP plus a constant): that is right only while no guest thread's or fiber's stack lies in a page the GPU can read (the renderer reads the marks of those pages only: this file's hos_gpu_guest_ranges_exact, the GPU mappings and the native pools).",
+   "comment": "(HeyListen, LIFTMARK1) HL_STACK_WATCH_CHECK=1: the guest stacks are never write-watched. The lifted code leaves out the page marks of every store through SP or x29 (and, with A64_MARK_ALIAS, through a register that is SP plus a constant): that is right only while no guest thread's or fiber's stack lies in a page the GPU can read (the renderer reads the marks of those pages only: this file's hos_gpu_guest_ranges_exact, the GPU mappings and the native pools).",
+   "documented_in": null,
+   "source": "comment at host/nvdrv.c",
    "documented": true,
    "set_via": "In `hookshot_env.txt`, or in the environment.",
    "use": null
@@ -5516,7 +5707,7 @@
     },
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 9893
+     "line": 9917
     },
     {
      "path": "host/hl_trace.c",
@@ -6100,12 +6291,12 @@
    "files": [
     {
      "path": "nx2/build.py",
-     "line": 1056
+     "line": 1058
     }
    ],
    "default": "off (unset)",
    "values": "on or off (0, false, off, no and empty are off)",
-   "explanation": "undocumented: nx2/build.py:1056 reads it as an on/off switch: `GATE = None if os.environ.get(\"HOOKSHOT_MEM_GATE\") == \"0\" else MemoryGate()`. No comment in the source says what it changes.",
+   "explanation": "undocumented: nx2/build.py:1058 reads it as an on/off switch: `GATE = None if os.environ.get(\"HOOKSHOT_MEM_GATE\") == \"0\" else MemoryGate()`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -6462,12 +6653,12 @@
    "files": [
     {
      "path": "nx2/build.py",
-     "line": 1135
+     "line": 1137
     }
    ],
    "default": "",
    "values": "text",
-   "explanation": "undocumented: nx2/build.py:1135 reads it as a text value: `sdl = os.environ.get(\"HOOKSHOT_SDL2\", \"\") # (libSDL2-2.0.so.0 beside it, when the AppImage brings one)`. No comment in the source says what it changes.",
+   "explanation": "undocumented: nx2/build.py:1137 reads it as a text value: `sdl = os.environ.get(\"HOOKSHOT_SDL2\", \"\") # (libSDL2-2.0.so.0 beside it, when the AppImage brings one)`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -6612,7 +6803,7 @@
    "files": [
     {
      "path": "nx2/build.py",
-     "line": 1058
+     "line": 1060
     },
     {
      "path": "nx2/make_game.py",
@@ -6621,7 +6812,7 @@
    ],
    "default": "unset",
    "values": "text",
-   "explanation": "undocumented: nx2/build.py:1058 reads it as a text value: `counted, expected, pending = os.environ.get(\"HOOKSHOT_TIMES\"), {}, []`. No comment in the source says what it changes.",
+   "explanation": "undocumented: nx2/build.py:1060 reads it as a text value: `counted, expected, pending = os.environ.get(\"HOOKSHOT_TIMES\"), {}, []`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -6736,7 +6927,7 @@
    "files": [
     {
      "path": "nx2/build.py",
-     "line": 927
+     "line": 929
     },
     {
      "path": "nx2/make_game.py",
@@ -6749,7 +6940,7 @@
    ],
    "default": "",
    "values": "text",
-   "explanation": "undocumented: nx2/build.py:927 reads it as a text value: `vk_prebuilt = os.environ.get(\"HOOKSHOT_VK_PREBUILT\", \"\")`. No comment in the source says what it changes.",
+   "explanation": "undocumented: nx2/build.py:929 reads it as a text value: `vk_prebuilt = os.environ.get(\"HOOKSHOT_VK_PREBUILT\", \"\")`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -7168,7 +7359,7 @@
    "files": [
     {
      "path": "host/hos_thread.c",
-     "line": 1544
+     "line": 1547
     }
    ],
    "default": "unset",
@@ -7189,7 +7380,7 @@
    "files": [
     {
      "path": "host/hos_thread.c",
-     "line": 1544
+     "line": 1547
     }
    ],
    "default": "unset",
@@ -7210,7 +7401,7 @@
    "files": [
     {
      "path": "host/hos_thread.c",
-     "line": 2077
+     "line": 2080
     }
    ],
    "default": "unset",
@@ -7231,7 +7422,7 @@
    "files": [
     {
      "path": "host/hos_thread.c",
-     "line": 1544
+     "line": 1547
     }
    ],
    "default": "unset",
@@ -7319,7 +7510,7 @@
    "files": [
     {
      "path": "host/hos_thread.c",
-     "line": 1133
+     "line": 1135
     }
    ],
    "default": "off (unset)",
@@ -9156,7 +9347,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 6269
+     "line": 6293
     },
     {
      "path": "host/hos_main.c",
@@ -9181,7 +9372,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 6268
+     "line": 6292
     },
     {
      "path": "host/mkw_glue.c",
@@ -9190,7 +9381,7 @@
    ],
    "default": "unset",
    "values": "text",
-   "explanation": "undocumented: gpu/vk/vk_memory.cpp:6268 (in `noaccess_ram_on()`) reads it as a text value: `const char* lazy = getenv(\"HOS_LAZY_COMMIT\");`. No comment in the source says what it changes.",
+   "explanation": "undocumented: gpu/vk/vk_memory.cpp:6292 (in `noaccess_ram_on()`) reads it as a text value: `const char* lazy = getenv(\"HOS_LAZY_COMMIT\");`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -9834,7 +10025,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 6267
+     "line": 6291
     },
     {
      "path": "host/hos_memsplit.c",
@@ -10581,7 +10772,7 @@
    "files": [
     {
      "path": "host/hos_thread.c",
-     "line": 917
+     "line": 919
     }
    ],
    "default": "unset",
@@ -10711,7 +10902,7 @@
    "files": [
     {
      "path": "host/hos_thread.c",
-     "line": 969
+     "line": 971
     }
    ],
    "default": "unset",
@@ -10828,7 +11019,7 @@
    "files": [
     {
      "path": "host/hos_thread.c",
-     "line": 907
+     "line": 909
     }
    ],
    "default": "off (unset)",
@@ -10870,7 +11061,7 @@
    "files": [
     {
      "path": "host/hos_thread.c",
-     "line": 1176
+     "line": 1178
     }
    ],
    "default": "unset",
@@ -11126,7 +11317,7 @@
    "files": [
     {
      "path": "host/hos_thread.c",
-     "line": 1226
+     "line": 1228
     }
    ],
    "default": "off (unset)",
@@ -11168,7 +11359,7 @@
    "files": [
     {
      "path": "host/hos_thread.c",
-     "line": 908
+     "line": 910
     }
    ],
    "default": "off (unset)",
@@ -11394,7 +11585,7 @@
    "files": [
     {
      "path": "host/hos_thread.c",
-     "line": 843
+     "line": 845
     }
    ],
    "default": "off (unset)",
@@ -11838,7 +12029,7 @@
     },
     {
      "path": "host/hos_thread.c",
-     "line": 1037
+     "line": 1039
     }
    ],
    "default": "on (set at the start by host/hos_main.c; =0: off)",
@@ -11859,11 +12050,11 @@
    "files": [
     {
      "path": "host/hos_thread.c",
-     "line": 1021
+     "line": 1023
     },
     {
      "path": "host/hos_thread.c",
-     "line": 1023
+     "line": 1025
     }
    ],
    "default": "off (unset)",
@@ -11905,11 +12096,11 @@
    "files": [
     {
      "path": "host/hos_thread.c",
-     "line": 1181
+     "line": 1183
     },
     {
      "path": "host/hos_thread.c",
-     "line": 1253
+     "line": 1255
     }
    ],
    "default": "off (unset)",
@@ -11976,7 +12167,7 @@
    "files": [
     {
      "path": "host/hos_thread.c",
-     "line": 884
+     "line": 886
     }
    ],
    "default": "unset",
@@ -12282,7 +12473,7 @@
    "files": [
     {
      "path": "host/hos_thread.c",
-     "line": 1326
+     "line": 1328
     }
    ],
    "default": "off (unset)",
@@ -12303,7 +12494,7 @@
    "files": [
     {
      "path": "host/hos_thread.c",
-     "line": 1312
+     "line": 1314
     }
    ],
    "default": "off (unset)",
@@ -12366,7 +12557,7 @@
    "files": [
     {
      "path": "host/hos_thread.c",
-     "line": 1509
+     "line": 1512
     }
    ],
    "default": "unset",
@@ -12387,7 +12578,7 @@
    "files": [
     {
      "path": "host/hos_thread.c",
-     "line": 1844
+     "line": 1847
     }
    ],
    "default": "unset",
@@ -12408,7 +12599,7 @@
    "files": [
     {
      "path": "host/hos_thread.c",
-     "line": 1845
+     "line": 1848
     }
    ],
    "default": "unset",
@@ -12429,7 +12620,7 @@
    "files": [
     {
      "path": "host/hos_thread.c",
-     "line": 1657
+     "line": 1660
     }
    ],
    "default": "off (unset)",
@@ -12450,7 +12641,7 @@
    "files": [
     {
      "path": "host/hos_thread.c",
-     "line": 1846
+     "line": 1849
     }
    ],
    "default": "unset",
@@ -12471,7 +12662,7 @@
    "files": [
     {
      "path": "host/hos_thread.c",
-     "line": 1847
+     "line": 1850
     }
    ],
    "default": "unset",
@@ -12492,7 +12683,7 @@
    "files": [
     {
      "path": "host/hos_thread.c",
-     "line": 1795
+     "line": 1798
     }
    ],
    "default": "off (unset)",
@@ -12513,7 +12704,7 @@
    "files": [
     {
      "path": "host/hos_thread.c",
-     "line": 2011
+     "line": 2014
     }
    ],
    "default": "unset",
@@ -12941,7 +13132,7 @@
    "files": [
     {
      "path": "host/hos_thread.c",
-     "line": 1001
+     "line": 1003
     }
    ],
    "default": "off (unset)",
@@ -15395,12 +15586,12 @@
    "files": [
     {
      "path": "nx2/build.py",
-     "line": 828
+     "line": 830
     }
    ],
    "default": "100000",
    "values": "a whole number",
-   "explanation": "undocumented: nx2/build.py:828 reads it as a number: `_cap = \"-capture-tracking-max-uses-to-explore=\" + os.environ.get(\"RX_HOT_CAPTURE\", \"100000\").strip()`. No comment in the source says what it changes.",
+   "explanation": "undocumented: nx2/build.py:830 reads it as a number: `_cap = \"-capture-tracking-max-uses-to-explore=\" + os.environ.get(\"RX_HOT_CAPTURE\", \"100000\").strip()`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -15416,12 +15607,12 @@
    "files": [
     {
      "path": "nx2/build.py",
-     "line": 823
+     "line": 825
     }
    ],
    "default": "",
    "values": "text",
-   "explanation": "undocumented: nx2/build.py:823 reads it as a text value: `hot_fl = hot_fl + os.environ.get(\"RX_HOT_FLAGS\", \"\").split()`. No comment in the source says what it changes.",
+   "explanation": "undocumented: nx2/build.py:825 reads it as a text value: `hot_fl = hot_fl + os.environ.get(\"RX_HOT_FLAGS\", \"\").split()`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -15437,12 +15628,12 @@
    "files": [
     {
      "path": "nx2/build.py",
-     "line": 820
+     "line": 822
     }
    ],
    "default": "O2",
    "values": "text (`1` named)",
-   "explanation": "undocumented: nx2/build.py:820 reads it as a text value: `hot_fl = [(\"-\" + os.environ.get(\"RX_HOT_OPT\", \"O2\")) if f == \"-\" + a.opt else f for f in fl]`. No comment in the source says what it changes.",
+   "explanation": "undocumented: nx2/build.py:822 reads it as a text value: `hot_fl = [(\"-\" + os.environ.get(\"RX_HOT_OPT\", \"O2\")) if f == \"-\" + a.opt else f for f in fl]`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -15780,7 +15971,7 @@
    "files": [
     {
      "path": "nx2/build.py",
-     "line": 566
+     "line": 568
     },
     {
      "path": "nx2/make_game.py",
@@ -15809,11 +16000,32 @@
     }
    ],
    "default": "off (unset)",
-   "values": "on or off (0, false, off, no and empty are off); the description names `1`",
+   "values": "on or off (0, false, off, no and empty are off); the description names `0`",
    "explanation": "The lifted game's stores mark only pages the GPU can read (a bit per page, `host/mark_bitmap.c`, `nx2/rtgen.py`; Longshot 35a4a9fc, #1617). Off by default: measured on the main PC (Ryzen 7 7800X3D, RTX 5070, castle-move, 3 interleaved rounds against the same build without it) 87.0 -> 85.9 fps, inside the runs' spread either way and the 1% lows a little lower, because our mark grouping already removed the cost (Longshot's +11% was on an ungrouped build). Unset or `0` (also `off`, `false`, `no`): every lifted store marks its page, and none of the bitmap is built; the host's own writes mark every page either way.",
-   "comment": "Off by default (RX_MARK_BITMAP=1 turns it on): measured on the main PC # (Ryzen 7 7800X3D, RTX 5070, castle-move, 3 interleaved rounds against the same build without it) 87.0 -> 85.9 fps, # within the runs' spread either way, and the 1% lows a little lower: our mark grouping (A64_MARK_STACK/FRAME, # group_marks: 155k shared marks for 689k stores) already removed the cost Longshot measured on an ungrouped build # (a 5600X: 40.4 -> 46.1 fps). With it off the bitmap is not built either: no 16 MB table, and map_add sets no bits MARK_BITMAP = [\"-DA64_MARK_BITMAP\"] if os.environ.get(\"RX_MARK_BITMAP\", \"\").strip().lower() in (\"1\", \"on\", \"true\", \"yes\") else [] # (JOBS13) RX_STORE_LOG=1: a CHECK build whose store helpers log (address, size, old, new) while a host flag is set # (nx2/rtgen.py A64_STORE_LOG, host/hl_storelog.c).",
+   "comment": "Off by default (RX_MARK_BITMAP=1 turns it on): measured on the main PC # (Ryzen 7 7800X3D, RTX 5070, castle-move, 3 interleaved rounds against the same build without it) 87.0 -> 85.9 fps, # within the runs' spread either way, and the 1% lows a little lower: our mark grouping (A64_MARK_STACK/FRAME, # group_marks: 155k shared marks for 689k stores) already removed the cost Longshot measured on an ungrouped build # (a 5600X: 40.4 -> 46.1 fps). With it off the bitmap is not built either: no 16 MB table, and map_add sets no bits MARK_BITMAP = [\"-DA64_MARK_BITMAP\"] if os.environ.get(\"RX_MARK_BITMAP\", \"\").strip().lower() in (\"1\", \"on\", \"true\", \"yes\") else [] # (LIFTMARK1) RX_MARK_ONE (on by default; =0 off): a one-byte store marks its page once, not twice (nx2/rtgen.py A64_MARK_ONE) MARK_ONE = [] if os.environ.get(\"RX_MARK_ONE\", \"1\").strip().lower() in (\"0\", \"off\", \"false\", \"no\") else ...",
    "documented_in": "development.md",
    "source": "development.md",
+   "documented": true,
+   "set_via": "In the build's environment (the builder or the command line), before the build runs.",
+   "use": null
+  },
+  {
+   "name": "RX_MARK_ONE",
+   "area": "build",
+   "group": "Build behaviour and paths",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "nx2/build.py",
+     "line": 555
+    }
+   ],
+   "default": "off (unset)",
+   "values": "on or off (0, false, off, no and empty are off); the description names `0`, `1`",
+   "explanation": "With it off the bitmap is not built either: no 16 MB table, and map_add sets no bits MARK_BITMAP = [\"-DA64_MARK_BITMAP\"] if os.environ.get(\"RX_MARK_BITMAP\", \"\").strip().lower() in (\"1\", \"on\", \"true\", \"yes\") else [] # (LIFTMARK1) RX_MARK_ONE (on by default; =0 off): a one-byte store marks its page once, not twice (nx2/rtgen.py A64_MARK_ONE) MARK_ONE = [] if os.environ.get(\"RX_MARK_ONE\", \"1\").strip().lower() in (\"0\", \"off\", \"false\", \"no\") else [\"-DA64_MARK_ONE\"] # (JOBS13) RX_STORE_LOG=1: a CHECK build whose store helpers log (address, size, old, new) while a host flag is set # (nx2/rtgen.py A64_STORE_LOG, host/hl_storelog.c).",
+   "comment": "With it off the bitmap is not built either: no 16 MB table, and map_add sets no bits MARK_BITMAP = [\"-DA64_MARK_BITMAP\"] if os.environ.get(\"RX_MARK_BITMAP\", \"\").strip().lower() in (\"1\", \"on\", \"true\", \"yes\") else [] # (LIFTMARK1) RX_MARK_ONE (on by default; =0 off): a one-byte store marks its page once, not twice (nx2/rtgen.py A64_MARK_ONE) MARK_ONE = [] if os.environ.get(\"RX_MARK_ONE\", \"1\").strip().lower() in (\"0\", \"off\", \"false\", \"no\") else [\"-DA64_MARK_ONE\"] # (JOBS13) RX_STORE_LOG=1: a CHECK build whose store helpers log (address, size, old, new) while a host flag is set # (nx2/rtgen.py A64_STORE_LOG, host/hl_storelog.c).",
+   "documented_in": null,
+   "source": "comment at nx2/build.py",
    "documented": true,
    "set_via": "In the build's environment (the builder or the command line), before the build runs.",
    "use": null
@@ -17637,11 +17849,11 @@
    "files": [
     {
      "path": "nx2/build.py",
-     "line": 954
+     "line": 956
     },
     {
      "path": "nx2/build.py",
-     "line": 1147
+     "line": 1149
     }
    ],
    "default": "off (unset)",
@@ -18136,7 +18348,7 @@
    "files": [
     {
      "path": "nx2/build.py",
-     "line": 556
+     "line": 558
     },
     {
      "path": "nx2/hl_gates.py",
@@ -18144,9 +18356,9 @@
     }
    ],
    "default": "off (unset)",
-   "values": "on or off (0, false, off, no and empty are off); the description names `1`",
-   "explanation": "With it off the bitmap is not built either: no 16 MB table, and map_add sets no bits MARK_BITMAP = [\"-DA64_MARK_BITMAP\"] if os.environ.get(\"RX_MARK_BITMAP\", \"\").strip().lower() in (\"1\", \"on\", \"true\", \"yes\") else [] # (JOBS13) RX_STORE_LOG=1: a CHECK build whose store helpers log (address, size, old, new) while a host flag is set # (nx2/rtgen.py A64_STORE_LOG, host/hl_storelog.c). Off: the helpers and the lifted text are what they were. STORE_LOG = [\"-DA64_STORE_LOG\"] if os.environ.get(\"RX_STORE_LOG\", \"\").strip().lower() in (\"1\", \"on\", \"true\", \"yes\") else [] # (hookshot) the host CPU the lifted game and the runtime are built for: x86-64-v3 (AVX2, FMA, BMI1/2, LZCNT, # MOVBE; Haswell and Zen 1 on).",
-   "comment": "With it off the bitmap is not built either: no 16 MB table, and map_add sets no bits MARK_BITMAP = [\"-DA64_MARK_BITMAP\"] if os.environ.get(\"RX_MARK_BITMAP\", \"\").strip().lower() in (\"1\", \"on\", \"true\", \"yes\") else [] # (JOBS13) RX_STORE_LOG=1: a CHECK build whose store helpers log (address, size, old, new) while a host flag is set # (nx2/rtgen.py A64_STORE_LOG, host/hl_storelog.c). Off: the helpers and the lifted text are what they were. STORE_LOG = [\"-DA64_STORE_LOG\"] if os.environ.get(\"RX_STORE_LOG\", \"\").strip().lower() in (\"1\", \"on\", \"true\", \"yes\") else [] # (hookshot) the host CPU the lifted game and the runtime are built for: x86-64-v3 (AVX2, FMA, BMI1/2, LZCNT, # MOVBE; Haswell and Zen 1 on).",
+   "values": "on or off (0, false, off, no and empty are off); the description names `0`, `1`",
+   "explanation": "With it off the bitmap is not built either: no 16 MB table, and map_add sets no bits MARK_BITMAP = [\"-DA64_MARK_BITMAP\"] if os.environ.get(\"RX_MARK_BITMAP\", \"\").strip().lower() in (\"1\", \"on\", \"true\", \"yes\") else [] # (LIFTMARK1) RX_MARK_ONE (on by default; =0 off): a one-byte store marks its page once, not twice (nx2/rtgen.py A64_MARK_ONE) MARK_ONE = [] if os.environ.get(\"RX_MARK_ONE\", \"1\").strip().lower() in (\"0\", \"off\", \"false\", \"no\") else [\"-DA64_MARK_ONE\"] # (JOBS13) RX_STORE_LOG=1: a CHECK build whose store helpers log (address, size, old, new) while a host flag is set # (nx2/rtgen.py A64_STORE_LOG, host/hl_storelog.c).",
+   "comment": "With it off the bitmap is not built either: no 16 MB table, and map_add sets no bits MARK_BITMAP = [\"-DA64_MARK_BITMAP\"] if os.environ.get(\"RX_MARK_BITMAP\", \"\").strip().lower() in (\"1\", \"on\", \"true\", \"yes\") else [] # (LIFTMARK1) RX_MARK_ONE (on by default; =0 off): a one-byte store marks its page once, not twice (nx2/rtgen.py A64_MARK_ONE) MARK_ONE = [] if os.environ.get(\"RX_MARK_ONE\", \"1\").strip().lower() in (\"0\", \"off\", \"false\", \"no\") else [\"-DA64_MARK_ONE\"] # (JOBS13) RX_STORE_LOG=1: a CHECK build whose store helpers log (address, size, old, new) while a host flag is set # (nx2/rtgen.py A64_STORE_LOG, host/hl_storelog.c).",
    "documented_in": null,
    "source": "comment at nx2/build.py",
    "documented": true,
@@ -18639,7 +18851,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 5040
+     "line": 5168
     }
    ],
    "default": "off (unset)",
@@ -18660,7 +18872,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 9008
+     "line": 9032
     }
    ],
    "default": "off (unset)",
@@ -18681,7 +18893,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 9030
+     "line": 9054
     }
    ],
    "default": "1200",
@@ -18702,7 +18914,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 9000
+     "line": 9024
     }
    ],
    "default": "unset",
@@ -18828,7 +19040,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 6496
+     "line": 6520
     }
    ],
    "default": "off (unset)",
@@ -18863,6 +19075,48 @@
    "use": null
   },
   {
+   "name": "RX_VK_ASTC_ALPHA_CHECK",
+   "area": "logging",
+   "group": "Checks and validation",
+   "audience": "diagnostic",
+   "files": [
+    {
+     "path": "gpu/vk/vk_texture.cpp",
+     "line": 1360
+    }
+   ],
+   "default": "off (unset)",
+   "values": "on or off (0, false, off, no and empty are off); the description names `0`, `1`",
+   "explanation": "(RX_VK_ASTC_ALPHA_FAST, on by default; =0: the reference scan alone) The same verdict as astc_block_alpha, from a table made once per 11-bit block mode: what the mode alone decides (reserved or not, the weight bits, a 3-D block) is looked up, and the endpoint-mode bits that follow are read with shifts instead of a bit loop. Exact by construction (the table is built by the reference's own steps) and checked: RX_VK_ASTC_ALPHA_CHECK=1 runs both on every block, counts the blocks they disagree on, and logs each one's time. kind: 0 invalid, 1 valid, 2 void extent.",
+   "comment": "(RX_VK_ASTC_ALPHA_FAST, on by default; =0: the reference scan alone) The same verdict as astc_block_alpha, from a table made once per 11-bit block mode: what the mode alone decides (reserved or not, the weight bits, a 3-D block) is looked up, and the endpoint-mode bits that follow are read with shifts instead of a bit loop. Exact by construction (the table is built by the reference's own steps) and checked: RX_VK_ASTC_ALPHA_CHECK=1 runs both on every block, counts the blocks they disagree on, and logs each one's time. kind: 0 invalid, 1 valid, 2 void extent.",
+   "documented_in": null,
+   "source": "comment at gpu/vk/vk_texture.cpp",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "RX_VK_ASTC_ALPHA_FAST",
+   "area": "memory",
+   "group": "Textures, uploads and write-backs",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "gpu/vk/vk_texture.cpp",
+     "line": 1356
+    }
+   ],
+   "default": "on (unless set to 0, false, off or no)",
+   "values": "on or off (0, false, off, no and empty are off); the description names `0`, `1`",
+   "explanation": "(RX_VK_ASTC_ALPHA_FAST, on by default; =0: the reference scan alone) The same verdict as astc_block_alpha, from a table made once per 11-bit block mode: what the mode alone decides (reserved or not, the weight bits, a 3-D block) is looked up, and the endpoint-mode bits that follow are read with shifts instead of a bit loop. Exact by construction (the table is built by the reference's own steps) and checked: RX_VK_ASTC_ALPHA_CHECK=1 runs both on every block, counts the blocks they disagree on, and logs each one's time. kind: 0 invalid, 1 valid, 2 void extent.",
+   "comment": "(RX_VK_ASTC_ALPHA_FAST, on by default; =0: the reference scan alone) The same verdict as astc_block_alpha, from a table made once per 11-bit block mode: what the mode alone decides (reserved or not, the weight bits, a 3-D block) is looked up, and the endpoint-mode bits that follow are read with shifts instead of a bit loop. Exact by construction (the table is built by the reference's own steps) and checked: RX_VK_ASTC_ALPHA_CHECK=1 runs both on every block, counts the blocks they disagree on, and logs each one's time. kind: 0 invalid, 1 valid, 2 void extent.",
+   "documented_in": null,
+   "source": "comment at gpu/vk/vk_texture.cpp",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
    "name": "RX_VK_ASTC_BATCH",
    "area": "memory",
    "group": "Textures, uploads and write-backs",
@@ -18870,7 +19124,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 1545
+     "line": 1673
     }
    ],
    "default": "true",
@@ -18912,7 +19166,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 3453
+     "line": 3581
     }
    ],
    "default": "unset",
@@ -18933,7 +19187,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 3448
+     "line": 3576
     }
    ],
    "default": "2",
@@ -18954,7 +19208,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 3465
+     "line": 3593
     }
    ],
    "default": "64",
@@ -18996,7 +19250,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 1922
+     "line": 2050
     }
    ],
    "default": "unset",
@@ -19038,7 +19292,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 3528
+     "line": 3656
     }
    ],
    "default": "off (unset)",
@@ -19080,7 +19334,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 2062
+     "line": 2190
     }
    ],
    "default": "on (unless set to 0, false, off or no)",
@@ -19101,7 +19355,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 6783
+     "line": 6807
     },
     {
      "path": "gpu/vk/vk_replay.cpp",
@@ -19126,7 +19380,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8072
+     "line": 8096
     }
    ],
    "default": "0 (unset)",
@@ -19252,7 +19506,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 4011
+     "line": 4139
     }
    ],
    "default": "off (unset)",
@@ -19273,7 +19527,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 4151
+     "line": 4279
     }
    ],
    "default": "off (unset)",
@@ -19294,7 +19548,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 3843
+     "line": 3971
     }
    ],
    "default": "on (set at the start by host/hos_main.c; =0: off)",
@@ -19336,7 +19590,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 3954
+     "line": 4082
     }
    ],
    "default": "0",
@@ -19357,7 +19611,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 3896
+     "line": 4024
     }
    ],
    "default": "on (set at the start by host/hos_main.c; =0: off)",
@@ -19462,7 +19716,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 1645
+     "line": 1773
     }
    ],
    "default": "0",
@@ -19483,7 +19737,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 1602
+     "line": 1730
     }
    ],
    "default": "0 (unset)",
@@ -19504,7 +19758,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 1586
+     "line": 1714
     }
    ],
    "default": "the engine's own value",
@@ -19588,7 +19842,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 4583
+     "line": 4711
     }
    ],
    "default": "the engine's own value",
@@ -19630,11 +19884,11 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 1710
+     "line": 1838
     },
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 1712
+     "line": 1840
     }
    ],
    "default": "unset",
@@ -19655,7 +19909,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 1880
+     "line": 2008
     }
    ],
    "default": "60000",
@@ -19676,7 +19930,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 1745
+     "line": 1873
     }
    ],
    "default": "0",
@@ -19697,7 +19951,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 1808
+     "line": 1936
     }
    ],
    "default": "unset",
@@ -19718,7 +19972,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 1810
+     "line": 1938
     }
    ],
    "default": "off (unset)",
@@ -19806,7 +20060,7 @@
     },
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 2158
+     "line": 2286
     }
    ],
    "default": "0 (unset)",
@@ -19852,7 +20106,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 3587
+     "line": 3715
     }
    ],
    "default": "unset",
@@ -19894,7 +20148,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 3572
+     "line": 3700
     }
    ],
    "default": "on (unless set to 0, false, off or no)",
@@ -19936,7 +20190,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 7758
+     "line": 7782
     }
    ],
    "default": "off (unset)",
@@ -19978,12 +20232,12 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 7958
+     "line": 7982
     }
    ],
    "default": "unset",
    "values": "text",
-   "explanation": "undocumented: gpu/vk/vk_memory.cpp:7958 (in `probe_prefix()`) reads it as a text value: `static const char* v = getenv(\"RX_VK_BIND_PROBE\");`. No comment in the source says what it changes.",
+   "explanation": "undocumented: gpu/vk/vk_memory.cpp:7982 (in `probe_prefix()`) reads it as a text value: `static const char* v = getenv(\"RX_VK_BIND_PROBE\");`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -20049,7 +20303,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 6497
+     "line": 6625
     }
    ],
    "default": "unset",
@@ -20070,11 +20324,11 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 6512
+     "line": 6640
     },
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 6513
+     "line": 6641
     }
    ],
    "default": "512",
@@ -20095,11 +20349,11 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 6514
+     "line": 6642
     },
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 6515
+     "line": 6643
     }
    ],
    "default": "256",
@@ -20120,11 +20374,11 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 6510
+     "line": 6638
     },
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 6511
+     "line": 6639
     }
    ],
    "default": "1800",
@@ -20145,7 +20399,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 6897
+     "line": 7025
     }
    ],
    "default": "off (unset)",
@@ -20166,7 +20420,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 7068
+     "line": 7196
     }
    ],
    "default": "off (unset)",
@@ -20212,11 +20466,11 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 3085
+     "line": 3109
     },
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 3094
+     "line": 3118
     },
     {
      "path": "host/hos_main.c",
@@ -20241,11 +20495,11 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 3355
+     "line": 3379
     },
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 3744
+     "line": 3768
     }
    ],
    "default": "off (unset)",
@@ -20266,7 +20520,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 3890
+     "line": 3914
     }
    ],
    "default": "off (unset)",
@@ -20308,7 +20562,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 6781
+     "line": 6805
     }
    ],
    "default": "unset",
@@ -20329,7 +20583,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 2976
+     "line": 3000
     }
    ],
    "default": "on (unless set to 0, false, off or no)",
@@ -20371,7 +20625,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 3352
+     "line": 3376
     }
    ],
    "default": "on (set at the start by host/hos_main.c; =0: off)",
@@ -20392,7 +20646,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 3139
+     "line": 3163
     }
    ],
    "default": "off (unset)",
@@ -20413,7 +20667,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 3290
+     "line": 3314
     }
    ],
    "default": "off (unset)",
@@ -20434,7 +20688,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 3759
+     "line": 3783
     }
    ],
    "default": "2",
@@ -20455,7 +20709,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 2925
+     "line": 2949
     }
    ],
    "default": "on (unless set to 0, false, off or no)",
@@ -20476,11 +20730,11 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 3163
+     "line": 3187
     },
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 3164
+     "line": 3188
     }
    ],
    "default": "2",
@@ -20501,7 +20755,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 3743
+     "line": 3767
     }
    ],
    "default": "2",
@@ -20522,7 +20776,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 4494
+     "line": 4518
     }
    ],
    "default": "on (unless set to 0, false, off or no)",
@@ -20543,7 +20797,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 4496
+     "line": 4520
     }
    ],
    "default": "4",
@@ -20564,11 +20818,11 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 4493
+     "line": 4517
     },
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 4495
+     "line": 4519
     }
    ],
    "default": "20",
@@ -20589,7 +20843,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 3792
+     "line": 3816
     }
    ],
    "default": "off (unset)",
@@ -20652,7 +20906,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 6189
+     "line": 6213
     }
    ],
    "default": "off (unset)",
@@ -20694,7 +20948,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 7951
+     "line": 7975
     }
    ],
    "default": "off (unset)",
@@ -20866,7 +21120,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 6093
+     "line": 6117
     }
    ],
    "default": "unset",
@@ -20887,7 +21141,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 6101
+     "line": 6125
     }
    ],
    "default": "20000",
@@ -21238,7 +21492,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 3076
+     "line": 3100
     }
    ],
    "default": "unset",
@@ -21477,7 +21731,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 3280
+     "line": 3408
     }
    ],
    "default": "off (unset)",
@@ -21582,7 +21836,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 3718
+     "line": 3846
     }
    ],
    "default": "off (unset)",
@@ -21603,7 +21857,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 6318
+     "line": 6342
     }
    ],
    "default": "off (unset)",
@@ -21624,7 +21878,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 4692
+     "line": 4820
     }
    ],
    "default": "off (unset)",
@@ -21666,7 +21920,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 6408
+     "line": 6536
     }
    ],
    "default": "1",
@@ -21687,7 +21941,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 6412
+     "line": 6540
     }
    ],
    "default": "1",
@@ -21708,7 +21962,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 6404
+     "line": 6532
     }
    ],
    "default": "on (unless set to 0, false, off or no)",
@@ -21813,7 +22067,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 3355
+     "line": 3483
     }
    ],
    "default": "unset",
@@ -21981,7 +22235,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 6816
+     "line": 6944
     }
    ],
    "default": "0",
@@ -22044,7 +22298,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 4210
+     "line": 4338
     }
    ],
    "default": "off (unset)",
@@ -23334,7 +23588,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 2586
+     "line": 2714
     }
    ],
    "default": "0",
@@ -23670,7 +23924,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 7341
+     "line": 7474
     }
    ],
    "default": "60",
@@ -23691,7 +23945,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 7584
+     "line": 7717
     }
    ],
    "default": "off (unset)",
@@ -23712,7 +23966,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 7310
+     "line": 7443
     }
    ],
    "default": "unset",
@@ -23733,7 +23987,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 7525
+     "line": 7658
     }
    ],
    "default": "off (unset)",
@@ -23754,7 +24008,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 7558
+     "line": 7691
     }
    ],
    "default": "off (unset)",
@@ -24101,7 +24355,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 2705
+     "line": 2729
     }
    ],
    "default": "unset",
@@ -24248,7 +24502,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 5253
+     "line": 5381
     }
    ],
    "default": "off (unset)",
@@ -24499,7 +24753,7 @@
     },
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 7586
+     "line": 7610
     }
    ],
    "default": "off (unset)",
@@ -24809,7 +25063,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 7493
+     "line": 7626
     }
    ],
    "default": "unset",
@@ -25090,7 +25344,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 3906
+     "line": 4034
     }
    ],
    "default": "off (unset)",
@@ -25111,7 +25365,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 4239
+     "line": 4367
     }
    ],
    "default": "unset",
@@ -25132,7 +25386,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 4533
+     "line": 4661
     },
     {
      "path": "host/rx_backend.c",
@@ -25287,7 +25541,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 2375
+     "line": 2503
     }
    ],
    "default": "off (unset)",
@@ -25350,7 +25604,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 3767
+     "line": 3791
     }
    ],
    "default": "off (unset)",
@@ -25844,7 +26098,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 5027
+     "line": 5051
     }
    ],
    "default": "16",
@@ -25886,7 +26140,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8407
+     "line": 8431
     }
    ],
    "default": "unset",
@@ -25907,7 +26161,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8767
+     "line": 8791
     }
    ],
    "default": "unset",
@@ -25928,11 +26182,11 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8774
+     "line": 8798
     },
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8777
+     "line": 8801
     }
    ],
    "default": "75",
@@ -25953,7 +26207,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 5118
+     "line": 5142
     }
    ],
    "default": "on (unless set to 0, false, off or no)",
@@ -25995,7 +26249,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 5035
+     "line": 5059
     }
    ],
    "default": "64",
@@ -26037,7 +26291,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 9420
+     "line": 9444
     }
    ],
    "default": "off (unset)",
@@ -26171,7 +26425,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 7384
+     "line": 7517
     }
    ],
    "default": "512",
@@ -26192,7 +26446,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8702
+     "line": 8726
     }
    ],
    "default": "off (unset)",
@@ -26213,7 +26467,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 7533
+     "line": 7666
     }
    ],
    "default": "off (unset)",
@@ -26234,19 +26488,19 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8377
+     "line": 8401
     },
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8408
+     "line": 8432
     },
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8456
+     "line": 8480
     },
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8459
+     "line": 8483
     }
    ],
    "default": "unset",
@@ -26359,7 +26613,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 4225
+     "line": 4249
     }
    ],
    "default": "on (unless set to 0, false, off or no)",
@@ -26380,7 +26634,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 4448
+     "line": 4472
     }
    ],
    "default": "on (unless set to 0, false, off or no)",
@@ -26422,7 +26676,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 4120
+     "line": 4144
     }
    ],
    "default": "off (unset)",
@@ -26443,13 +26697,34 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 4454
+     "line": 4478
     }
    ],
    "default": "off (unset)",
    "values": "on or off (0, false, off, no and empty are off); the description names `1`",
    "explanation": "(Sprint 5, RX_VK_LATE_TEX_LOG=1: which late pages lie in a live texture's storage, 40 takes).",
    "comment": "(Sprint 5, RX_VK_LATE_TEX_LOG=1: which late pages lie in a live texture's storage, 40 takes).",
+   "documented_in": null,
+   "source": "comment at gpu/vk/vk_memory.cpp",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "RX_VK_LATE_WAIT_OUT",
+   "area": "renderer",
+   "group": "Rendering and GPU",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "gpu/vk/vk_memory.cpp",
+     "line": 2557
+    }
+   ],
+   "default": "on (unless set to 0, false, off or no)",
+   "values": "on or off (0, false, off, no and empty are off); the description names `0`",
+   "explanation": "(RX_VK_LATE_WAIT_OUT, on by default (=0: as before): the wait for a late slot's value below ran under pools_mu, 0.1-0.6 s at a time in the zone tour, while every thread that needs pools_mu (and the ParLock each took before it) stood behind it: ParLock holds of 100-2000 ms at gpu_buffer_bind_main. Now the read is given up where it finds one pending: pools_mu released, the value waited for and its fixes applied (memory_late_fix_apply: late_fix_mu alone orders it), the guest bytes read again, and the read starts over under the lock, as many as three times; a fourth waits under the lock as before. The same checks run under the lock on the state after the wait).",
+   "comment": "(RX_VK_LATE_WAIT_OUT, on by default (=0: as before): the wait for a late slot's value below ran under pools_mu, 0.1-0.6 s at a time in the zone tour, while every thread that needs pools_mu (and the ParLock each took before it) stood behind it: ParLock holds of 100-2000 ms at gpu_buffer_bind_main. Now the read is given up where it finds one pending: pools_mu released, the value waited for and its fixes applied (memory_late_fix_apply: late_fix_mu alone orders it), the guest bytes read again, and the read starts over under the lock, as many as three times; a fourth waits under the lock as before. The same checks run under the lock on the state after the wait).",
    "documented_in": null,
    "source": "comment at gpu/vk/vk_memory.cpp",
    "documented": true,
@@ -26665,11 +26940,11 @@
     },
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8217
+     "line": 8241
     },
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 9356
+     "line": 9380
     }
    ],
    "default": "off (unset)",
@@ -26715,7 +26990,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 7219
+     "line": 7352
     }
    ],
    "default": "off (unset)",
@@ -26971,7 +27246,7 @@
     },
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 9446
+     "line": 9470
     }
    ],
    "default": "off (unset)",
@@ -27013,7 +27288,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 7095
+     "line": 7119
     }
    ],
    "default": "unset",
@@ -27034,12 +27309,12 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 4488
+     "line": 4616
     }
    ],
    "default": "-1",
    "values": "a whole number",
-   "explanation": "undocumented: gpu/vk/vk_texture.cpp:4488 (in `texture_get()`) reads it as a number: `static const int64_t log_from = getenv(\"RX_VK_LOG_MADE\") ? atoll(getenv(\"RX_VK_LOG_MADE\")) : -1;`. No comment in the source says what it changes.",
+   "explanation": "undocumented: gpu/vk/vk_texture.cpp:4616 (in `texture_get()`) reads it as a number: `static const int64_t log_from = getenv(\"RX_VK_LOG_MADE\") ? atoll(getenv(\"RX_VK_LOG_MADE\")) : -1;`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -27189,7 +27464,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 5504
+     "line": 5528
     }
    ],
    "default": "off (unset)",
@@ -27210,12 +27485,12 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 4833
+     "line": 4961
     }
    ],
    "default": "unset",
    "values": "text",
-   "explanation": "undocumented: gpu/vk/vk_texture.cpp:4833 (in `texture_touch()`) reads it as a text value: `if (partial && getenv(\"RX_VK_LOG_PARTIAL\")) {`. No comment in the source says what it changes.",
+   "explanation": "undocumented: gpu/vk/vk_texture.cpp:4961 (in `texture_touch()`) reads it as a text value: `if (partial && getenv(\"RX_VK_LOG_PARTIAL\")) {`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -27399,7 +27674,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 3181
+     "line": 3309
     }
    ],
    "default": "off (unset)",
@@ -27462,7 +27737,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 5043
+     "line": 5171
     }
    ],
    "default": "off (unset)",
@@ -27504,7 +27779,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 5330
+     "line": 5458
     }
    ],
    "default": "off (unset)",
@@ -27525,7 +27800,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 2896
+     "line": 3024
     }
    ],
    "default": "-1",
@@ -27571,7 +27846,7 @@
     },
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 10680
+     "line": 10704
     }
    ],
    "default": "off (unset)",
@@ -27613,7 +27888,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 3165
+     "line": 3189
     },
     {
      "path": "gpu/vk/vk_menu.cpp",
@@ -27638,7 +27913,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 6762
+     "line": 6890
     }
    ],
    "default": "192",
@@ -27768,7 +28043,7 @@
     },
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 6975
+     "line": 7103
     }
    ],
    "default": "unset",
@@ -28263,7 +28538,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 5247
+     "line": 5271
     }
    ],
    "default": "unset",
@@ -28284,7 +28559,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8105
+     "line": 8129
     }
    ],
    "default": "off (unset)",
@@ -28305,7 +28580,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 9141
+     "line": 9165
     }
    ],
    "default": "0 (unset)",
@@ -28347,7 +28622,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 9128
+     "line": 9152
     }
    ],
    "default": "64",
@@ -28368,7 +28643,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8654
+     "line": 8678
     }
    ],
    "default": "off (unset)",
@@ -28389,11 +28664,11 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 5324
+     "line": 5348
     },
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 5334
+     "line": 5358
     }
    ],
    "default": "0 (unset)",
@@ -28414,7 +28689,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 9133
+     "line": 9157
     }
    ],
    "default": "unset",
@@ -28435,7 +28710,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8190
+     "line": 8214
     }
    ],
    "default": "unset",
@@ -28456,7 +28731,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 9313
+     "line": 9337
     }
    ],
    "default": "off (unset)",
@@ -28477,7 +28752,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8670
+     "line": 8694
     }
    ],
    "default": "unset",
@@ -28670,7 +28945,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 6759
+     "line": 6783
     }
    ],
    "default": "unset",
@@ -28691,7 +28966,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 6791
+     "line": 6815
     }
    ],
    "default": "1",
@@ -28712,7 +28987,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 6856
+     "line": 6880
     },
     {
      "path": "host/hos_main.c",
@@ -28737,7 +29012,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 6566
+     "line": 6590
     }
    ],
    "default": "on (unless set to 0, false, off or no)",
@@ -28758,7 +29033,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 6795
+     "line": 6819
     }
    ],
    "default": "off (unset)",
@@ -29126,7 +29401,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 5757
+     "line": 5885
     }
    ],
    "default": "off (unset)",
@@ -29147,7 +29422,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 5497
+     "line": 5625
     }
    ],
    "default": "off (unset)",
@@ -29252,11 +29527,11 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 6859
+     "line": 6987
     },
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 7292
+     "line": 7425
     }
    ],
    "default": "off (unset)",
@@ -29373,7 +29648,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8549
+     "line": 8573
     }
    ],
    "default": "unset",
@@ -29415,7 +29690,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 6516
+     "line": 6540
     }
    ],
    "default": "off (unset)",
@@ -29587,7 +29862,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 4743
+     "line": 4871
     }
    ],
    "default": "off (unset)",
@@ -29650,7 +29925,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 9247
+     "line": 9271
     }
    ],
    "default": "off (unset)",
@@ -29742,7 +30017,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 7255
+     "line": 7279
     }
    ],
    "default": "off (unset)",
@@ -29763,7 +30038,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 2861
+     "line": 2885
     },
     {
      "path": "gpu/vk/vk_replay.cpp",
@@ -29930,7 +30205,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 5146
+     "line": 5274
     }
    ],
    "default": "off (unset)",
@@ -29976,7 +30251,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 10560
+     "line": 10584
     }
    ],
    "default": "off (unset)",
@@ -30257,15 +30532,15 @@
    "files": [
     {
      "path": "nx2/build.py",
-     "line": 774
+     "line": 776
     },
     {
      "path": "nx2/build.py",
-     "line": 811
+     "line": 813
     },
     {
      "path": "nx2/build.py",
-     "line": 1042
+     "line": 1044
     }
    ],
    "default": "off (unset)",
@@ -30626,7 +30901,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 2686
+     "line": 2710
     },
     {
      "path": "gpu/vk/vk_rbring.cpp",
@@ -31002,7 +31277,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 4253
+     "line": 4381
     }
    ],
    "default": "unset",
@@ -31132,7 +31407,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 4195
+     "line": 4323
     }
    ],
    "default": "off (unset)",
@@ -31577,20 +31852,20 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 7847
+     "line": 7871
     },
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 7865
+     "line": 7889
     },
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 7878
+     "line": 7902
     }
    ],
    "default": "off (unset)",
    "values": "on or off (0, false, off, no and empty are off)",
-   "explanation": "undocumented: gpu/vk/vk_memory.cpp:7847 (in `guest_span_cached()`) reads it as an on/off switch: `static const bool imported_only = getenv(\"RX_VK_POOL_END_IMPORTED\") != nullptr;`. No comment in the source says what it changes.",
+   "explanation": "undocumented: gpu/vk/vk_memory.cpp:7871 (in `guest_span_cached()`) reads it as an on/off switch: `static const bool imported_only = getenv(\"RX_VK_POOL_END_IMPORTED\") != nullptr;`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -31606,7 +31881,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8885
+     "line": 8909
     }
    ],
    "default": "unset",
@@ -31648,7 +31923,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8253
+     "line": 8277
     }
    ],
    "default": "unset",
@@ -31669,7 +31944,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 11475
+     "line": 11499
     }
    ],
    "default": "on (unless set to 0, false, off or no)",
@@ -31925,11 +32200,11 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 3437
+     "line": 3461
     },
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 3449
+     "line": 3473
     }
    ],
    "default": "2 (set at the start by host/hos_main.c)",
@@ -31950,7 +32225,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 3364
+     "line": 3388
     }
    ],
    "default": "250",
@@ -32122,7 +32397,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 4990
+     "line": 5014
     }
    ],
    "default": "0",
@@ -32315,7 +32590,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 6845
+     "line": 6869
     }
    ],
    "default": "off (unset)",
@@ -32977,7 +33252,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 7233
+     "line": 7257
     }
    ],
    "default": "off (unset)",
@@ -32998,7 +33273,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 7585
+     "line": 7609
     }
    ],
    "default": "off (unset)",
@@ -33019,7 +33294,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 7381
+     "line": 7405
     }
    ],
    "default": "off (unset)",
@@ -33149,7 +33424,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 2604
+     "line": 2617
     }
    ],
    "default": "on (unless set to 0, false, off or no)",
@@ -33212,7 +33487,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 4140
+     "line": 4268
     }
    ],
    "default": "0",
@@ -33543,12 +33818,12 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8389
+     "line": 8413
     }
    ],
    "default": "unset",
    "values": "text",
-   "explanation": "undocumented: gpu/vk/vk_memory.cpp:8389 (in `retired_bound_settings()`) reads it as a text value: `r.cfg.age = env_u64(\"RX_VK_RETIRED_BOUND_AGE\", 600);`. No comment in the source says what it changes.",
+   "explanation": "undocumented: gpu/vk/vk_memory.cpp:8413 (in `retired_bound_settings()`) reads it as a text value: `r.cfg.age = env_u64(\"RX_VK_RETIRED_BOUND_AGE\", 600);`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -33564,7 +33839,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8390
+     "line": 8414
     }
    ],
    "default": "unset",
@@ -33585,7 +33860,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8379
+     "line": 8403
     }
    ],
    "default": "unset",
@@ -33606,7 +33881,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8386
+     "line": 8410
     }
    ],
    "default": "unset",
@@ -33627,7 +33902,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8388
+     "line": 8412
     }
    ],
    "default": "unset",
@@ -33648,7 +33923,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 6460
+     "line": 6484
     }
    ],
    "default": "on (unless set to 0, false, off or no)",
@@ -33669,7 +33944,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 9097
+     "line": 9121
     }
    ],
    "default": "0",
@@ -33690,7 +33965,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 9098
+     "line": 9122
     }
    ],
    "default": "2",
@@ -33711,11 +33986,11 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 4720
+     "line": 4848
     },
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 5824
+     "line": 5952
     }
    ],
    "default": "unset",
@@ -33736,7 +34011,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 2727
+     "line": 2751
     }
    ],
    "default": "unset",
@@ -33778,7 +34053,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 4769
+     "line": 4897
     }
    ],
    "default": "off (unset)",
@@ -34054,7 +34329,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 3330
+     "line": 3458
     }
    ],
    "default": "0 (unset)",
@@ -34075,7 +34350,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 4598
+     "line": 4622
     }
    ],
    "default": "off (unset)",
@@ -34523,7 +34798,7 @@
     },
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 5660
+     "line": 5684
     }
    ],
    "default": "the engine's own value",
@@ -34653,7 +34928,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 6836
+     "line": 6964
     }
    ],
    "default": "256",
@@ -34695,7 +34970,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 6100
+     "line": 6228
     }
    ],
    "default": "unset",
@@ -34842,7 +35117,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 6733
+     "line": 6861
     }
    ],
    "default": "2",
@@ -34884,7 +35159,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 6725
+     "line": 6853
     }
    ],
    "default": "30",
@@ -34905,7 +35180,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 6711
+     "line": 6839
     }
    ],
    "default": "0 (unset)",
@@ -34989,7 +35264,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 4361
+     "line": 4385
     },
     {
      "path": "host/hos_main.c",
@@ -35895,7 +36170,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 4122
+     "line": 4250
     }
    ],
    "default": "0",
@@ -35979,7 +36254,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 5302
+     "line": 5326
     }
    ],
    "default": "0",
@@ -36021,7 +36296,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 4900
+     "line": 5028
     }
    ],
    "default": "off (unset)",
@@ -36042,7 +36317,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 2662
+     "line": 2686
     }
    ],
    "default": "unset",
@@ -36063,7 +36338,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 4394
+     "line": 4522
     }
    ],
    "default": "unset",
@@ -36155,7 +36430,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 3385
+     "line": 3513
     }
    ],
    "default": "2048",
@@ -36176,7 +36451,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 3386
+     "line": 3514
     }
    ],
    "default": "1536",
@@ -36218,7 +36493,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 3408
+     "line": 3536
     }
    ],
    "default": "64",
@@ -36335,7 +36610,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 4883
+     "line": 4907
     },
     {
      "path": "gpu/vk/vk_replay.cpp",
@@ -36418,7 +36693,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 5801
+     "line": 5929
     }
    ],
    "default": "unset",
@@ -36439,7 +36714,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 5800
+     "line": 5928
     }
    ],
    "default": "off (unset)",
@@ -36682,7 +36957,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 3487
+     "line": 3615
     }
    ],
    "default": "unset",
@@ -36703,7 +36978,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 3490
+     "line": 3618
     }
    ],
    "default": "off (unset)",
@@ -36724,12 +36999,12 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 3047
+     "line": 3175
     }
    ],
    "default": "off (unset)",
    "values": "on or off (0, false, off, no and empty are off)",
-   "explanation": "undocumented: gpu/vk/vk_texture.cpp:3047 (in `upload_inner()`) reads it as an on/off switch: `static const bool check = getenv(\"RX_VK_UNSWIZZLE_CHECK\") != nullptr;`. No comment in the source says what it changes.",
+   "explanation": "undocumented: gpu/vk/vk_texture.cpp:3175 (in `upload_inner()`) reads it as an on/off switch: `static const bool check = getenv(\"RX_VK_UNSWIZZLE_CHECK\") != nullptr;`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -36745,7 +37020,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 4767
+     "line": 4895
     }
    ],
    "default": "off (unset)",
@@ -36766,7 +37041,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 4656
+     "line": 4784
     }
    ],
    "default": "the engine's own value",
@@ -36787,7 +37062,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 4648
+     "line": 4776
     }
    ],
    "default": "the engine's own value",
@@ -36808,7 +37083,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 4649
+     "line": 4777
     }
    ],
    "default": "off (unset)",
@@ -36967,7 +37242,7 @@
     },
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 2496
+     "line": 2624
     }
    ],
    "default": "unset",
@@ -37009,15 +37284,15 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 6867
+     "line": 6995
     },
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 6879
+     "line": 7007
     },
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 7062
+     "line": 7190
     }
    ],
    "default": "70",
@@ -37038,7 +37313,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 7061
+     "line": 7189
     }
    ],
    "default": "80",
@@ -37356,12 +37631,12 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 2568
+     "line": 2696
     }
    ],
    "default": "unset",
    "values": "text",
-   "explanation": "undocumented: gpu/vk/vk_texture.cpp:2568 (in `watch_tex()`) reads it as a text value: `if (const char* e = getenv(\"RX_VK_WATCH_DIM\")) sscanf(e, \"%ux%u\", &w, &h);`. No comment in the source says what it changes.",
+   "explanation": "undocumented: gpu/vk/vk_texture.cpp:2696 (in `watch_tex()`) reads it as a text value: `if (const char* e = getenv(\"RX_VK_WATCH_DIM\")) sscanf(e, \"%ux%u\", &w, &h);`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -37377,7 +37652,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 5906
+     "line": 6034
     }
    ],
    "default": "unset",
@@ -37452,11 +37727,11 @@
     },
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 2573
+     "line": 2701
     },
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 7760
+     "line": 7893
     },
     {
      "path": "gpu/vk/vk_xfer.cpp",
@@ -37506,7 +37781,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 2556
+     "line": 2684
     }
    ],
    "default": "unset",
@@ -37527,7 +37802,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 6045
+     "line": 6069
     }
    ],
    "default": "unset",
@@ -37548,7 +37823,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 9554
+     "line": 9578
     }
    ],
    "default": "on (unless set to 0, false, off or no)",
@@ -37569,7 +37844,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 5431
+     "line": 5455
     }
    ],
    "default": "on (unless set to 0, false, off or no)",
@@ -37590,7 +37865,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 5706
+     "line": 5730
     }
    ],
    "default": "off (unset)",
@@ -37611,7 +37886,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 7925
+     "line": 7949
     }
    ],
    "default": "unset",
@@ -37632,7 +37907,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 9821
+     "line": 9845
     }
    ],
    "default": "unset",
@@ -37653,7 +37928,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 5659
+     "line": 5683
     }
    ],
    "default": "unset",
@@ -37674,7 +37949,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 5683
+     "line": 5707
     }
    ],
    "default": "off (unset)",
@@ -37695,12 +37970,12 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 9995
+     "line": 10019
     }
    ],
    "default": "off (unset)",
    "values": "on or off (0, false, off, no and empty are off)",
-   "explanation": "undocumented: gpu/vk/vk_memory.cpp:9995 (in `wbl_put_off()`) reads it as an on/off switch: `static const uint32_t hot_need = wb_defer::hot_frames(getenv(\"RX_VK_WB_LAZY_HOT\"));`. No comment in the source says what it changes.",
+   "explanation": "undocumented: gpu/vk/vk_memory.cpp:10019 (in `wbl_put_off()`) reads it as an on/off switch: `static const uint32_t hot_need = wb_defer::hot_frames(getenv(\"RX_VK_WB_LAZY_HOT\"));`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -37716,12 +37991,12 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 9992
+     "line": 10016
     }
    ],
    "default": "off (unset)",
    "values": "on or off (0, false, off, no and empty are off)",
-   "explanation": "undocumented: gpu/vk/vk_memory.cpp:9992 (in `wbl_put_off()`) reads it as an on/off switch: `static const uint64_t min_run = wb_defer::min_run_bytes(getenv(\"RX_VK_WB_LAZY_MIN_KB\"));`. No comment in the source says what it changes.",
+   "explanation": "undocumented: gpu/vk/vk_memory.cpp:10016 (in `wbl_put_off()`) reads it as an on/off switch: `static const uint64_t min_run = wb_defer::min_run_bytes(getenv(\"RX_VK_WB_LAZY_MIN_KB\"));`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -37737,12 +38012,12 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 5692
+     "line": 5716
     }
    ],
    "default": "off (unset)",
    "values": "on or off (0, false, off, no and empty are off); the description names `0`",
-   "explanation": "undocumented: gpu/vk/vk_memory.cpp:5692 (in `wbl_flush_own()`) reads it as an on/off switch: `static const bool on = getenv(\"RX_VK_WB_LAZY_OWN\") && atoi(getenv(\"RX_VK_WB_LAZY_OWN\")) != 0;`. No comment in the source says what it changes.",
+   "explanation": "undocumented: gpu/vk/vk_memory.cpp:5716 (in `wbl_flush_own()`) reads it as an on/off switch: `static const bool on = getenv(\"RX_VK_WB_LAZY_OWN\") && atoi(getenv(\"RX_VK_WB_LAZY_OWN\")) != 0;`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -37758,7 +38033,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 5711
+     "line": 5735
     }
    ],
    "default": "on (unless set to 0, false, off or no)",
@@ -37779,7 +38054,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 5688
+     "line": 5712
     }
    ],
    "default": "off (unset)",
@@ -37800,16 +38075,16 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 5774
+     "line": 5798
     },
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 5937
+     "line": 5961
     }
    ],
    "default": "off (unset)",
    "values": "on or off (0, false, off, no and empty are off)",
-   "explanation": "undocumented: gpu/vk/vk_memory.cpp:5774 (in `wbl_guard_handler()`) reads it as an on/off switch: `static const uint64_t region = wb_defer::region_bytes(getenv(\"RX_VK_WB_LAZY_REGION_KB\"));`. No comment in the source says what it changes.",
+   "explanation": "undocumented: gpu/vk/vk_memory.cpp:5798 (in `wbl_guard_handler()`) reads it as an on/off switch: `static const uint64_t region = wb_defer::region_bytes(getenv(\"RX_VK_WB_LAZY_REGION_KB\"));`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -37825,11 +38100,11 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 5771
+     "line": 5795
     },
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 11240
+     "line": 11264
     }
    ],
    "default": "on (unless set to 0, false, off or no)",
@@ -37850,7 +38125,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8153
+     "line": 8177
     }
    ],
    "default": "unset",
@@ -37871,7 +38146,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 5452
+     "line": 5476
     }
    ],
    "default": "on (unless set to 0, false, off or no)",
@@ -37892,7 +38167,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 6332
+     "line": 6356
     }
    ],
    "default": "off (unset)",
@@ -37913,7 +38188,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 9573
+     "line": 9597
     }
    ],
    "default": "0 (unset)",
@@ -37934,7 +38209,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 9709
+     "line": 9733
     }
    ],
    "default": "on (unless set to 0, false, off or no)",
@@ -37955,7 +38230,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 5446
+     "line": 5470
     }
    ],
    "default": "unset",
@@ -37997,7 +38272,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 3856
+     "line": 3984
     },
     {
      "path": "host/hos_main.c",
@@ -38006,7 +38281,7 @@
    ],
    "default": "on (set at the start by host/hos_main.c; =0: off)",
    "values": "text",
-   "explanation": "undocumented: gpu/vk/vk_texture.cpp:3856 (in `work_seg_begin()`) reads it as a text value: `const char* e = getenv(\"RX_VK_WORK_LOCAL\");`. No comment in the source says what it changes.",
+   "explanation": "undocumented: gpu/vk/vk_texture.cpp:3984 (in `work_seg_begin()`) reads it as a text value: `const char* e = getenv(\"RX_VK_WORK_LOCAL\");`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -38043,7 +38318,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 10210
+     "line": 10234
     }
    ],
    "default": "unset",
@@ -38064,7 +38339,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 2785
+     "line": 2913
     }
    ],
    "default": "off (unset)",
