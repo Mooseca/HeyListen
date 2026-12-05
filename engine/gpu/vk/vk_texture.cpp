@@ -2939,6 +2939,58 @@ bool upload_all_zero(Texture& tex, uint64_t total, const Ranges* dirty, bool wid
     const uint8_t* p = host->gpu_ptr(tex.gpu, &avail);
     if (!p || avail < total) return false;
     const auto t0 = std::chrono::steady_clock::now();
+#if defined(_WIN32)
+    // (longshot de091ae29, RX_VK_ZERO_UNTOUCHED) Windows has no holes to seek: a committed page nothing touched reads as
+    // zero, but reading it gives it a physical page, zeroed (private memory has no shared zero page). The 12288 x 12288 D16
+    // shadow map's check read 288 MB at the first Hyrule Field load (31-51 ms) and left ~284 MB of zeroed pages in the
+    // working set. A page is skipped only when four things say it holds nothing: it is not in the working set
+    // (QueryWorkingSetEx, Valid), no page stands behind its entry anywhere, no write was ever stamped on it (memory_written_runs
+    // from generation 0), and it is in no GPU import. RX_VK_ZERO_UNTOUCHED=0 reads them all as before; =2 reads them all and
+    // says how many of the ones it would skip were not zero.
+    std::vector<uint8_t> page_keep;   // (per 4 KB page of total: 1 reads it, 0 skips; empty: read all)
+    {
+        static const int mode = [] { const char* e = getenv("RX_VK_ZERO_UNTOUCHED"); return e ? atoi(e) : 1; }();
+        if (mode && tex.gpu < (1ull << 40) && total >= 4096) {
+            const uint64_t pages = total >> 12;
+            std::vector<PSAPI_WORKING_SET_EX_INFORMATION> ws(pages);
+            for (uint64_t i = 0; i < pages; i++) ws[i].VirtualAddress = (PVOID)(p + (i << 12));
+            if (K32QueryWorkingSetEx(GetCurrentProcess(), ws.data(), (DWORD)(pages * sizeof ws[0]))) {
+                page_keep.assign(pages, 0);
+                for (uint64_t i = 0; i < pages; i++) {
+                    const ULONG_PTR f = ws[i].VirtualAttributes.Flags;
+                    if ((f & 1) || ((f >> 22) & 3) != 0) page_keep[i] = 1;
+                }
+                std::vector<std::pair<uint64_t, uint64_t>> ever;
+                memory_written_runs(tex.gpu, total, 0, ever);
+                for (const auto& [a, b] : ever)
+                    for (uint64_t i = a >> 12; i < ((b + 4095) >> 12) && i < pages; i++) page_keep[i] = 1;
+                for (uint64_t i = 0; i < pages;) {   // (a run of pages to skip inside an import: read)
+                    if (page_keep[i]) { i++; continue; }
+                    uint64_t j = i;
+                    while (j < pages && !page_keep[j]) j++;
+                    if (memory_guest_imported(tex.gpu + (i << 12), tex.gpu + (j << 12)))
+                        std::fill(page_keep.begin() + i, page_keep.begin() + j, 1);
+                    i = j;
+                }
+                if (mode == 2) {
+                    const double asked_ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+                    uint64_t skipped = 0, dirty = 0;
+                    for (uint64_t i = 0; i < pages; i++) {
+                        if (page_keep[i]) continue;
+                        skipped++;
+                        uint64_t acc = 0, w;
+                        for (uint64_t k = 0; k < 4096; k += 8) std::memcpy(&w, p + (i << 12) + k, 8), acc |= w;
+                        dirty += acc != 0;
+                    }
+                    logf("vk: zero check (RX_VK_ZERO_UNTOUCHED=2): %llu MB it would skip of %llu, %llu pages of them not zero "
+                         "(asked in %.2f ms)", (unsigned long long)(skipped * 4096 >> 20), (unsigned long long)(total >> 20),
+                         (unsigned long long)dirty, asked_ms);
+                    page_keep.assign(pages, 1);
+                }
+            }
+        }
+    }
+#endif
     std::atomic<bool> found{false};
     const uint32_t nthreads = std::clamp(std::thread::hardware_concurrency() / 2, 1u, 8u);
     const uint64_t per = ((total / nthreads) + 4095) & ~4095ull;
@@ -2946,6 +2998,14 @@ bool upload_all_zero(Texture& tex, uint64_t total, const Ranges* dirty, bool wid
         const uint64_t a = std::min<uint64_t>(total, (uint64_t)t * per), b = std::min<uint64_t>(total, a + per);
         for (uint64_t at = a; at < b && !found.load(std::memory_order_relaxed); at += 65536) {
             const uint64_t end = std::min<uint64_t>(b, at + 65536);
+#if defined(_WIN32)
+            if (!page_keep.empty()) {   // (RX_VK_ZERO_UNTOUCHED: a chunk of pages nothing touched holds)
+                bool all_untouched = true;
+                for (uint64_t q = at >> 12; q < (end + 4095) >> 12; q++)
+                    if (q < page_keep.size() && page_keep[q]) { all_untouched = false; break; }
+                if (all_untouched) continue;
+            }
+#endif
             uint64_t acc = 0;
             uint64_t k = at;
             for (; k + 8 <= end; k += 8) {
