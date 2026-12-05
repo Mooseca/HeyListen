@@ -251,4 +251,4 @@ static int timed_basis(Ctx *c) {
     if (now - was >= 10000000000LL && InterlockedCompareExchange64(&last, now, was) == was) b1c_report(1);
     return 1;
 }
-HL_GATE(814f9460, "56ac4bcd0f927fe6") { return timed_basis(c); }
+HL_GATE(814f9460, "022542934a8d1048") { return timed_basis(c); }
