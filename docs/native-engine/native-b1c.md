@@ -14,13 +14,13 @@ orthonormal frame from the vectors at +0x30 and +0x20 (a normalised, then b x a 
 cross products are fused multiply-subtracts, one rounding). A record whose sum of squares is zero stops where the guest stops, its
 copies already written.
 
-Native: `engine/native/src/math/Basis.cpp` (header `hl/math/Basis.h`, C surface `hl/c/hl_b1c.h`), every operation the guest's, in
-its order, tested by the scalar `Guard`; the whole array is computed first and stored after, so a call that gives up writes nothing.
-Declined (the translation runs): an FPCR with a bit but FZ, a count of 0, the descriptor inside the output, buffers overlapping,
-any NaN, infinity or subnormal input and any result the Guard's rules do not give the same bits for (the fused lane's rounding on a
-binary32 midpoint, a tiny result, an overflow). The fourth lanes are zeros the guest computes from zero operands and the unit stores.
-Exact zeros of a cancelling fused subtract are accepted (the sum is +0 under round to nearest on both sides). The cumulative
-FPSR gets IXC, as the other units do.
+Native: `engine/native/src/math/Basis.cpp` (header `hl/math/Basis.h`, C surface `hl/c/hl_b1c.h`), each record the guest's vector
+operations in its lane order on the blocks of `hl/math/Vec.h` (tested once at the end of the call by the translation's own fast-path
+rules); the fused multiply-subtracts are the hardware's (`_mm_fnmadd_ps`, one rounding as the guest's, a zero sum from cancelling values
+is +0 on both). The whole array is computed first and stored after, so a call that gives up writes nothing. Declined (the translation
+runs): an FPCR with a bit but FZ, a count of 0, the descriptor inside the output, buffers overlapping, any NaN, infinity or subnormal
+input and any result outside the rules (a tiny result, an overflow). The fourth lanes are zeros the guest computes from zero operands and
+the unit stores. The cumulative FPSR gets IXC, as the other units do.
 
 Test: `engine/native/tests/basis_test.cpp` (a reference written from the description, 4,000 random and special-value calls, overlap
 and decline cases). Replay check (the game's translated function run on the same input, every byte of the output range and the
@@ -58,6 +58,6 @@ ticks a record offline) was checked too (Market 182 k, Kakariko 18.8 k calls, 0 
   eight floats, scaled, then compared against two running vectors, one 16-byte result updated by a select a step) under about ten
   branch variants, with the ordered compares and selects (`fcmgt`, `fcmle`, `bsl`, `bif`) that make NaN lanes matter, divisions whose zero
   divisors give infinities that a mask then drops (DZC to raise), one callee `0x820e1ae0` (the other branch's twin, 200 instructions) and a
-  result in w0 (1 or 0). Called from `0x820e2350` (the capsule against the agent's circle test, one caller) with seven arguments. A unit
+  result in w0 (1 or 0). Called from `0x820e2350` (its one caller found in the lift) with seven arguments. A unit
   needs its own sheet of the ten variants first; the lane helpers of `hl/math/Vec.h` (gt, eqz, div, sqrt, fused through `_mm_fnmadd_ps`)
   cover every operation it uses.
