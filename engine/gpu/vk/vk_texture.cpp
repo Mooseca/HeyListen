@@ -2555,6 +2555,20 @@ bool upload_unswizzle_gpu(Texture& tex, uint64_t total, const Ranges* dirty) {
     default: return false;
     }
     if (!unswizzle_ready()) return false;
+    // (longshot de091ae29, RX_VK_UNSWIZZLE_IMPORT_MB) Below RX_VK_UNSWIZZLE_IMPORT_MB (64 unless set; 0: always), a texture
+    // whose pool is not imported yet goes the CPU's way: gpu_buffer would import it first, which took 15-26 ms for 12-21 MB
+    // terrain arrays at area loads (the driver locks the pages), where the CPU unswizzles them in about 2 ms
+    static const uint64_t import_below = [] {
+        const char* e = getenv("RX_VK_UNSWIZZLE_IMPORT_MB");
+        return (uint64_t)(e ? std::max(0, atoi(e)) : 64) << 20;
+    }();
+    if (total < import_below && tex.gpu < (1ull << 40) && !memory_guest_imported(tex.gpu, tex.gpu + total)) {
+        static std::atomic<int> logged{0};
+        if (logged++ < 20)
+            logf("vk: unswizzle on the CPU, pool not imported: %ux%u x%u NVN %#x, %.1f MB", tex.width, tex.height, tex.layers,
+                 tex.nvn_format, total / 1048576.0);
+        return false;
+    }
     const BufferRef src = gpu_buffer(tex.gpu, total, kGpuBufferUnswizzle);
     const uint64_t align = std::max<uint64_t>(dev.props.limits.minStorageBufferOffsetAlignment, 16);
     if (!src || (src.offset % align)) return false;
