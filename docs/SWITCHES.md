@@ -10091,9 +10091,9 @@ HL_DISPATCH_ALL=0: only the worker message path is native, as before. HL_DISPATC
 
 #### `HL_DRV_PROBE` - diagnostic
 
-HL_DRV_PROBE=<file> (JOBS12, a measurement): the loop heads of the physics driver's queue runner 0x8037adc0 ---- A lift hook (HL_PROBE_HOOK on 0x8037adc0, ids from DRV_BASE) stamps each hit of the heads of its loops: id 0 the outer loop of the first queue, 1 the head that pops one controller and calls 0x804f5030 (one body), 2 to 5 the heads of its later loops; id 10 (0x803798c0, the per-entry clearing loop) once an entry. The records (the host clock in ns, the id, the thread) fill a ring from DRV_FROM_S seconds after the first hit until it is full, and are written to <file> at exit: tools read bodies a call, the stretch between hits, and the two graphs of a frame.
+HL_DRV_PROBE=<file> (JOBS12, a measurement): the loop heads of the physics driver's queue runner 0x8037adc0 ---- A lift hook (HL_PROBED_HOOK on 0x8037adc0, in the lift only when HL_PROBES=1; ids from DRV_BASE) stamps each hit of the heads of its loops: id 0 the outer loop of the first queue, 1 the head that pops one controller and calls 0x804f5030 (one body), 2 to 5 the heads of its later loops; id 10 (0x803798c0, the per-entry clearing loop) once an entry. The records (the host clock in ns, the id, the thread) fill a ring from DRV_FROM_S seconds after the first hit until it is full, and are written to <file> at exit: tools read bodies a call, the stretch between hits, and the two graphs of a frame.
 
-**Values:** text. **Default:** unset.
+**Values:** text (`1` named). **Default:** unset.
 
 **When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
 
@@ -11453,13 +11453,13 @@ undocumented: gpu/vk/vk_replay.cpp:8290 (in `thread_main()`) reads it as a text 
 
 #### `HL_PROBES` - developer
 
-undocumented: nx2/hl_gates.py:577 reads it as an on/off switch: `if os.environ.get("HL_PROBES", "").strip().lower() not in ("1", "on", "true", "yes"): # (RECRUN2) HL_PROBES=1: the li...`. No comment in the source says what it changes.
+undocumented: nx2/hl_gates.py:226 reads it as a text value: `return os.environ.get("HL_PROBES", "").strip().lower() in ("1", "on", "true", "yes")`. No comment in the source says what it changes.
 
-**Values:** on or off (0, false, off, no and empty are off); the description names `1`. **Default:** off (unset).
+**Values:** text (`1` named). **Default:** .
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `nx2/hl_gates.py:577`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `nx2/hl_gates.py:226`.
 
 #### `HL_PROG_MEMO` - developer
 
