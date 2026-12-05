@@ -6540,6 +6540,19 @@ uint64_t dead_min_unused_presents() {
     static const uint64_t n = getenv("RX_VK_DEAD_MIN_UNUSED") ? (uint64_t)std::max(1, atoi(getenv("RX_VK_DEAD_MIN_UNUSED"))) : 1;
     return n;
 }
+// (longshot de091ae29, #3259) The dead render targets' own switches. RX_VK_TARGET_LAYERS_OVER=0: a target of several layers
+// goes only one of one layer does (an eighth of one layer drawn over); on, seven eighths of one let the whole go
+bool target_layers_over_on() {
+    static const bool on = !getenv("RX_VK_TARGET_LAYERS_OVER") || atoi(getenv("RX_VK_TARGET_LAYERS_OVER")) != 0;
+    return on;
+}
+// (longshot de091ae29, #3259) RX_VK_STALE_ALIAS=0: a texture the GPU never drew stays while within the budget; on, a
+// render target from the same start drawing over all of its storage after its last use lets it go (the game's 4096 x 4096
+// R32F view of its D32F shadow target, 64 MB, uploaded once at the start and never used again)
+bool stale_alias_on() {
+    static const bool on = !getenv("RX_VK_STALE_ALIAS") || atoi(getenv("RX_VK_STALE_ALIAS")) != 0;
+    return on;
+}
 uint64_t st_dead_swept, st_dead_swept_bytes;   // (let go by dead_targets_sweep so far)
 /// (longshot #1255) Between the eviction's passes (dead_targets.h): the render targets another target was drawn over from another
 /// start since their last use (target_overlap.h), unused for RX_VK_DEAD_MIN_UNUSED presents and done with by the GPU, let go as that
@@ -6560,14 +6573,15 @@ void dead_targets_sweep(uint64_t completed) {
         Texture* tex = kv.second.get();
         if (!tex->gpu_written || !tex->first_render_frame || !tex->guest_size ||
             !dead_targets::candidate(frame_no, tex->last_frame, need, tex->last_value, completed,
-                                     tex->levels == 1 && tex->layers == 1 && tex->depth <= 1))
+                                     tex->levels == 1 && (tex->layers == 1 || target_layers_over_on()) &&
+                                     tex->depth <= 1))
             continue;
         const uint64_t lo = tex->gpu, hi = tex->gpu + tex->guest_size;
         auto it = std::lower_bound(by_start.begin(), by_start.end(), lo > longest ? lo - longest : 0,
                                    [](const Texture* t, uint64_t g) { return t->gpu < g; });
         for (; it != by_start.end() && (*it)->gpu < hi; ++it)
             if (*it != tex && target_overlap::shifted_over(lo, hi, tex->last_frame, (*it)->gpu, (*it)->gpu + (*it)->guest_size,
-                                                           (*it)->last_written)) {
+                                                           (*it)->last_written, target_layers_over_on() && tex->layers > 1)) {
                 gone.insert(tex);
                 break;
             }
@@ -7477,24 +7491,26 @@ void texture_frame(uint64_t completed) {
     // goes like any other. Kept, they were 3.6 GB of 4.5 GB rendered, VRAM near the driver's limit, and the
     // driver's paging made submissions of seconds (5-9 fps for a minute)
     const auto drawn_over = [&](const Texture* tex) {
-        if (!tex->gpu_written) return false;
+        if (!tex->gpu_written && !stale_alias_on()) return false;
         auto [a, e] = by_gpu.equal_range(tex->gpu);
-        for (auto o = a; o != e; ++o)
-            if (o->second != tex && o->second->last_written > tex->last_frame) return true;
+        for (auto o = a; o != e; ++o)   // (one never drawn: by a target over all of its storage, RX_VK_STALE_ALIAS)
+            if (o->second != tex && o->second->last_written > tex->last_frame &&
+                (tex->gpu_written || (o->second->gpu_written && o->second->guest_size >= tex->guest_size)))
+                return true;
         return false;
     };
     // (hookshot-amd) a render target of one level and layer whose storage another render target drew over from another start
     // after its last use (target_overlap.h): the transient targets above. Its texels are gone from that memory on the console too
     const auto drawn_over_shifted = [&](const Texture* tex) {
         if (!dead_targets || !tex->gpu_written || !tex->first_render_frame || !tex->guest_size || tex->levels != 1 ||
-            tex->layers != 1 || tex->depth > 1)
+            (tex->layers != 1 && !target_layers_over_on()) || tex->depth > 1)
             return false;
         const uint64_t lo = tex->gpu, hi = tex->gpu + tex->guest_size;
         auto it = std::lower_bound(by_start.begin(), by_start.end(), lo > longest ? lo - longest : 0,
                                    [](const Texture* t, uint64_t g) { return t->gpu < g; });
         for (; it != by_start.end() && (*it)->gpu < hi; ++it)
             if (*it != tex && target_overlap::shifted_over(lo, hi, tex->last_frame, (*it)->gpu, (*it)->gpu + (*it)->guest_size,
-                                                           (*it)->last_written))
+                                                           (*it)->last_written, target_layers_over_on() && tex->layers > 1))
                 return true;
         return false;
     };
