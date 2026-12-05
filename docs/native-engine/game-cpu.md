@@ -1361,3 +1361,21 @@ Order: cut the module runner's chain and the order thread together. RECRUN2's ow
 - Kept, on by default: `RX_VK_COLLECT_PEEK` (host API 26, `collect_peek_in`): `memory_collect_written` reads the marks outside the captures' ranges first (the same gaps as `RX_VK_COLLECT_GAPS`) without taking `collect_mu` and without clearing anything, and when none is set it takes neither the marks nor the lock. Exact: a collection that takes nothing has no window (it clears no mark, stamps no page, has none to mark again, `collect_mu`'s own comment), and a mark set after the read is the next collection's, as a write after a take always was. When any mark is set (or the host cannot tell) the take is as before, with the lock. In the Market and the Field every collection found the gaps clean (6000 of 6000): the order thread no longer waits behind a capture scan there (the wait was 3.3 % of its samples in the Field).
 - Proof: `RX_VK_DRAW_CHECK=1` differing 0 on Market, Field, Kokiri, Kakariko (68, 58, 66, 60 million lookups; partial-descriptor check 0 differed; rb-early check 0 mismatches); the replay check (`scratch-phys/check8.sh`, `HL_MATH_CHECK=1 HL_MATH_LOG=1`) 0 mismatches and 0 crashes on the four scenes; pictures of Market, Field, Kokiri, Kakariko looked at; `tests/test_vk_collect_window.py`, `test_capture_claim.py`, `test_collect_fast.py`, `test_wb_stamp.py` (API 26) and `test_target_image_pool.py` / `test_target_pool_cap.py` (idle_for) pass.
 - A/B (one speed lease, same binary, 3 pairs each, uncapped, last 50 s): Market fps50 123.8 -> 125.6 (+1.8, +1.5 %; 3 of 3 pairs, +1.5 / +1.9 / +2.1), low 1 % 87.9 -> 94.0, submit 5.89 -> 5.63 ms, crit2 path (job 80083960) 3.15 -> 3.08 ms, cycle 8.59 -> 8.52 ms. Field fps50 136.6 -> 136.7 (pairs -1.4 / +0.3 / +1.2: unresolved), submit 5.13 -> 5.04 ms, crit2 path 3.55 -> 3.50 ms, cycle 7.15 -> 7.12 ms. Order thread in replay runs (RX_VK_TL, 5 cycles each: noisy): Market 2.82 -> 2.52 ms a cycle, Field 3.08 -> 2.50 ms.
+
+# LIFTREG1 (5 December 2026): guest registers as locals, selected by static net (main PC)
+
+Switch (nx2/guest_locals.py). A64_HOT_LOCALS is now a mode: unset = "listed" (default; only the functions in nx2/hot_locals_funcs.txt, 6 locals), `1`/`all` = every hot function (the old JOBS8 variant), `leaf` = hot functions without bl/blr (4 locals), 0/off = none. Companions: A64_HOT_LOCALS_N (3/4/6), A64_HOT_LOCALS_MAX (cap, 0 none), A64_HOT_LOCALS_FUNCS (a names file or `all`).
+
+Static counts over the whole lift (ctx + host stack accesses, vs lo0):
+- leaf-only (4 locals): about 1 % of the hot context traffic is in leaves; net +0.4k to +1.1k, a no-op.
+- small-function caps: -1.7k at <= 200 insns, -8.9k at <= 600.
+- all hot (6 locals): -26k net; huge functions lose (+17k to +29k each), the rest win.
+- listed (297 functions with static net <= -50): -87k accesses (-6.8 % of ctx + stack), instructions +0.0 %. Confirmed on the real exe (lr1a vs lo0: -87.9k).
+
+Build lr1a: gated/hooked counts equal to lo0, no "NOT gated"/"not found". Exactness: differential tests (20 variants equal), check8 replay 0 mismatches, DRAW_CHECK differing 0 on 4 scenes, pictures equal.
+
+A/B (3 interleaved pairs, uncapped, last 50 s): Market fps50 121.4 -> 122.1, Field 137.2 -> 136.9 (-0.2 %); Field job 80083960 3.50 -> 3.65 ms (+4 % in 3 of 3 pairs, offset by a lower vcore wait). Sampler, Market: selected set self time -5.2 % per frame, other hot code -0.2 %. The Field sampler run of lr1a was cut short (133 rounds) and is not usable.
+
+Register-file reading: the A/B cannot separate 24 % from 8.7 % (the predicted gain is at most about 1 %); the flat fps fits the 8.7 % reading (guest loads dominate) better.
+
+Decision: exact and lowers work, so ON by default (owner rule, 5 Dec); A64_HOT_LOCALS=0 turns it off. Watch: the Field culling job 80083960 +4 %.

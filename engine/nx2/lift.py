@@ -207,7 +207,12 @@ def main():
         print("locals: %d functions that hold an address the text edits name kept in the context" % (
             local_regs.keep_mentioned(L, local_regs.mentioned_addresses())))
         _nh = local_regs.keep_hot(L)
-        print("locals: %d hot functions %s%s" % (_nh, "have general registers as locals (A64_HOT_LOCALS=1; the functions the edits name stay in the context)"
+        if local_regs.hot_locals():
+            _sel = sum(1 for e in L.funcs if L.fname(e) in a64_lift.hot_functions() and e not in L.no_local)
+            print("locals: %d of the hot functions get %d registers as locals (A64_HOT_LOCALS=%s, A64_HOT_LOCALS_MAX=%d, %s)" % (
+                _sel, local_regs.hot_locals_n(), local_regs.hot_locals_mode(), local_regs.hot_locals_max(),
+                "the functions of A64_HOT_LOCALS_FUNCS / nx2/hot_locals_funcs.txt" if local_regs.hot_locals_names() is not None else "no list"))
+        print("locals: %d hot functions %s%s" % (_nh, "may have general registers as locals (A64_HOT_LOCALS; the functions the edits name stay in the context)"
                                                  if local_regs.hot_locals() else "kept in the context (FP blocks)",
                                                  "; their flags are locals (A64_HOT_FLAGS, default on)" if local_regs.hot_flags() else ""))
         cold = local_regs.keep_not_ran(L)

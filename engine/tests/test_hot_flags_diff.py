@@ -33,7 +33,7 @@ SCRUB = ["mov x9, #0", "mov x10, #0", "mov x11, #0", "mov x12, #0"]   # (x9-x15 
 
 
 def gen_function(rng, k, nfuncs, last):
-    """assembly text of function k: the entry is f<k>; calls and tail exits go only to higher ones (no recursion)"""
+    """assembly text of function k: the entry is f<k>; calls and tail exits go only to higher ones (no recursion); the odd functions call nothing (leaves)"""
     lab = [0]
 
     def L():
@@ -219,7 +219,7 @@ def gen_function(rng, k, nfuncs, last):
             out.append(skip + ":")
             out.append("subs x13, x13, #1")
             out.append("b.ne " + lp)
-        elif t < 0.82 and k + 1 < nfuncs:   # a call, a call through a register, an SVC (flags die here: the generator reads none after)
+        elif t < 0.82 and k + 1 < nfuncs and k % 2 == 0:   # a call (the odd functions are leaves: LIFTREG1), a call through a register, an SVC (flags die here: the generator reads none after)
             target = rng.randrange(k + 1, nfuncs)
             c = rng.random()
             out.extend(SCRUB)
@@ -369,6 +369,12 @@ VARIANTS = {   # name: (env, hot)
     "E": ({"A64_HOT_FLAGS": "1", "A64_HOT_LOCALS": "0", "A64_HOT_VLOCALS": "1"}, True),
     "F": ({"A64_HOT_FLAGS": "1", "A64_HOT_LOCALS": "1", "A64_HOT_VLOCALS": "1"}, True),
     "G": ({"A64_HOT_FLAGS": "1", "A64_HOT_LOCALS": "0", "A64_HOT_VLOCALS": "1", "A64_HOT_VLOCALS_K": "3"}, True),   # (the 3 most named)
+    # (LIFTREG1) the leaf functions alone with locals: H 4 registers, I 3, J 6 within a cap of 40 instructions
+    "H": ({"A64_HOT_FLAGS": "1", "A64_HOT_LOCALS": "leaf"}, True),
+    "I": ({"A64_HOT_FLAGS": "1", "A64_HOT_LOCALS": "leaf", "A64_HOT_LOCALS_N": "3"}, True),
+    "J": ({"A64_HOT_FLAGS": "1", "A64_HOT_LOCALS": "leaf", "A64_HOT_LOCALS_N": "6", "A64_HOT_LOCALS_MAX": "40"}, True),
+    # (LIFTREG1) K: every function with locals, but only the ones a list names (the even ones, which call: A64_HOT_LOCALS_FUNCS)
+    "K": ({"A64_HOT_FLAGS": "1", "A64_HOT_LOCALS": "1", "A64_HOT_LOCALS_FUNCS": "@even"}, True),
 }
 
 
@@ -383,6 +389,11 @@ def run_variant(tmp, name, blocks, words, entries, seeds, keep):
     hotfile = os.path.join(tmp, "hot.txt")
     with open(hotfile, "w") as f:
         f.write("".join("f_%08x\n" % e for e in sorted(entries)[:-1]) if hot else "")
+    if env.get("A64_HOT_LOCALS_FUNCS") == "@even":
+        names = os.path.join(tmp, "locals_funcs.txt")
+        with open(names, "w") as f:
+            f.write("".join("f_%08x -1" % e + chr(10) for k, e in enumerate(sorted(entries)) if k % 2 == 0))
+        env["A64_HOT_LOCALS_FUNCS"] = names
     if hot:
         env["A64_HOT_FUNCS"] = hotfile
     else:
@@ -432,7 +443,7 @@ def main():
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--funcs", type=int, default=4)
     ap.add_argument("--keep", default="")
-    ap.add_argument("--variants", default="ABCEFG")
+    ap.add_argument("--variants", default="ABCEFGHIJK")
     a = ap.parse_args()
     root = a.keep or tempfile.mkdtemp(prefix="hotflags_", dir=os.environ.get("TMP"))
     os.makedirs(root, exist_ok=True)

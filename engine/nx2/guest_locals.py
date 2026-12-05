@@ -78,19 +78,96 @@ def keep_entered_below(lifter):
     return len(below)
 
 
+HOT_LOCALS_LIST = os.path.join(HERE, "hot_locals_funcs.txt")   # (the hot functions that get locals by default: addresses and the static net of each)
+
+
+def hot_locals_mode():
+    """A64_HOT_LOCALS (lift time, so in the lift key): None (off: `0`), "listed" (unset, the default since LIFTREG1: only the hot functions
+    nx2/hot_locals_funcs.txt names), "all" (`1`: every hot function that may have locals, JOBS8's option) or "leaf" (only the hot leaf
+    functions: no bl, no blr). With A64_HOT_VLOCALS on and the variable unset the general registers stay in the context as before"""
+    # A64_HOT_LOCALS=0 turns the hot functions' locals off, 1 gives them to every hot function, leaf to the hot leaf functions, listed (unset) to the hot
+    # functions nx2/hot_locals_funcs.txt names (lift time, in the lift key)
+    raw = os.environ.get("A64_HOT_LOCALS")
+    if raw is None:
+        if hot_vlocals() or not os.path.isfile(HOT_LOCALS_LIST):
+            return None
+        return "listed"
+    v = raw.strip().lower()
+    if v in ("", "0", "off", "false", "no"):
+        return None
+    if v in ("1", "on", "true", "yes", "all"):
+        return "all"
+    if v in ("leaf", "listed"):
+        return v
+    raise SystemExit("A64_HOT_LOCALS=%s: 1, leaf, listed or 0" % raw)
+
+
 def hot_locals():
-    """A64_HOT_LOCALS (lift time, so in the lift key; off unless 1): the hot functions get their most used general registers (and SP)
+    """A64_HOT_LOCALS (lift time, so in the lift key; on for the listed functions unless 0): the hot functions get their most used general registers (and SP)
     as C locals, as every other function has them (JOBS8, game-cpu.md "Tenth session"). The vector registers and the flags stay in
     the context, and the instruction texts stay the plain1 ones (the FP blocks, whose shapes read the context, are made first, and
     the PGO profile's control flow is the same: renaming c->x[N] to locals adds no branch); only the context traffic of the
     general registers changes: they are written back where code outside the function can see them (calls, returns, tail calls,
-    SVCs, traps, indirect jumps: the lifter's marks) and not after every instruction"""
-    v = os.environ.get("A64_HOT_LOCALS", "0").strip().lower()
-    if v in ("", "0", "off", "false", "no"):
+    SVCs, traps, indirect jumps: the lifter's marks) and not after every instruction. `leaf` (LIFTREG1): only the hot functions that
+    call nothing (no bl, no blr), see hot_locals_n and hot_locals_max"""
+    return hot_locals_mode() is not None
+
+
+def hot_locals_n():
+    """A64_HOT_LOCALS_N (lift time; unset: the lift's own count, A64_LOCAL_REGS or 6, for 1; 4 for leaf): how many registers the hot functions
+    that get locals keep in them (the static count of LIFTREG1 compares 3, 4 and 6)"""
+    # A64_HOT_LOCALS_N=<n>: how many guest registers the hot functions that get locals keep in C locals (lift time; unset: 6, 4 for leaf)
+    v = os.environ.get("A64_HOT_LOCALS_N", "").strip()
+    if v.isdigit():
+        return int(v)
+    if v:
+        raise SystemExit("A64_HOT_LOCALS_N=%s: a number" % v)
+    return 4 if hot_locals_mode() == "leaf" else local_regs()
+
+
+def hot_locals_max():
+    """A64_HOT_LOCALS_MAX (lift time; unset or 0: no cap): the most guest instructions of a hot function that gets locals (a huge function's
+    locals compete with the FP blocks' values and the address temporaries on x86: JOBS8's static counts)"""
+    # A64_HOT_LOCALS_MAX=<n>: the most guest instructions of a hot function that gets locals (lift time; unset or 0: no cap)
+    v = os.environ.get("A64_HOT_LOCALS_MAX", "").strip()
+    if v and not v.isdigit():
+        raise SystemExit("A64_HOT_LOCALS_MAX=%s: a number" % v)
+    return int(v) if v else 0
+
+
+def hot_locals_names():
+    """A64_HOT_LOCALS_FUNCS (lift time; unset: nx2/hot_locals_funcs.txt for the default `listed` mode, every hot function for the others;
+    `all`: every hot function): a file, one `f_<address>` a line (what follows on the line is ignored, so are `#` lines), naming the hot
+    functions that may get locals under A64_HOT_LOCALS; the others keep the context to the byte. Static counts choose them (LIFTREG1): the
+    locals remove context accesses and add host stack accesses, and win only in some functions"""
+    # A64_HOT_LOCALS_FUNCS=<file>|all: the hot functions that may get locals, one f_<address> a line (lift time; unset: nx2/hot_locals_funcs.txt in the
+    # default mode, every hot function in the others)
+    v = os.environ.get("A64_HOT_LOCALS_FUNCS", "").strip()
+    if v.lower() == "all":
+        return None
+    if not v:
+        if hot_locals_mode() != "listed":
+            return None
+        v = HOT_LOCALS_LIST
+    if not os.path.isfile(v):
+        raise SystemExit("A64_HOT_LOCALS_FUNCS=%s: not a file" % v)
+    with open(v, encoding="ascii") as f:
+        return {w for line in f for w in line.split()[:1] if w.startswith("f_")}
+
+
+def hot_selected(lifter, e):
+    """the hot function e gets locals under A64_HOT_LOCALS: always for 1, only a leaf (no bl, no blr in its body) for leaf, in both only
+    within A64_HOT_LOCALS_MAX instructions and only when A64_HOT_LOCALS_FUNCS names it (if set)"""
+    names = hot_locals_names()
+    if names is not None and lifter.fname(e) not in names:
         return False
-    if v in ("1", "on", "true", "yes"):
-        return True
-    raise SystemExit("A64_HOT_LOCALS=%s: 1 or 0" % os.environ.get("A64_HOT_LOCALS"))
+    body = lifter.funcs[e][0]
+    cap = hot_locals_max()
+    if cap and len(body) > cap:
+        return False
+    if hot_locals_mode() == "leaf":
+        return not any(k[0] in ("bl", "blr") for k, _w in body.values())
+    return True
 
 
 def hot_vlocals():
@@ -182,6 +259,10 @@ def keep_hot(lifter):
     lifter.hotflags = (hot - lifter.no_local) if hot_flags() else set()   # (before the union: what an edit, a gate or a splice names stays)
     if not (hot_locals() or hot_vlocals()):
         lifter.no_local |= hot
+    elif hot_locals() and (hot_locals_mode() != "all" or hot_locals_max() or hot_locals_names() is not None):   # (LIFTREG1: the others keep the context, as without the option)
+        if hot_vlocals():
+            raise SystemExit("A64_HOT_LOCALS=%s (or A64_HOT_LOCALS_MAX, A64_HOT_LOCALS_FUNCS) with A64_HOT_VLOCALS: not supported together" % hot_locals_mode())
+        lifter.no_local |= {e for e in hot if not hot_selected(lifter, e)}
     elif not hot_locals() and vlocals_names() is not None:   # (A64_HOT_VLOCALS_FUNCS: the others keep the context, as without the option)
         names_v = vlocals_names()
         lifter.no_local |= {e for e in hot if lifter.fname(e) not in names_v}
@@ -389,9 +470,13 @@ def install():
         nativefp.WIDE[0] = wide             # (A64_HOT_VLOCALS: 128-bit locals for the vector registers, and the general
         nativefp.NOGPR[0] = not hot_locals()   # registers stay in the context unless A64_HOT_LOCALS=1 too)
         nativefp.VK[0] = vlocals_k() if wide else 0
+        if hot_locals():   # (LIFTREG1: how many registers; the kit's localize_regs reads a64_lift.local_regs() once)
+            n = hot_locals_n()
+            a64_lift.local_regs = lambda: n
         try:
             return base_localize(text, True, dirty)
         finally:
+            a64_lift.local_regs = local_regs
             nativefp.VREG_REF = vref
             nativefp.WIDE[0] = nativefp.NOGPR[0] = False
             nativefp.VK[0] = 0
