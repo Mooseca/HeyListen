@@ -2,7 +2,7 @@
  "schema": 1,
  "generated_by": "engine/scripts/list_switches.py",
  "scope": "C, C++ and headers under engine/ (engine/tests and vendored trees other than a64-kit excluded) and the Python the builder, the lifter and the scripts run: getenv, std::getenv, _wgetenv, the code's own env helpers and table-driven reads, and os.environ.",
- "count": 1773,
+ "count": 1775,
  "switches": [
   {
    "name": "A64_",
@@ -20303,7 +20303,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 6625
+     "line": 6639
     }
    ],
    "default": "unset",
@@ -20324,11 +20324,11 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 6640
+     "line": 6654
     },
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 6641
+     "line": 6655
     }
    ],
    "default": "512",
@@ -20349,11 +20349,11 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 6642
+     "line": 6656
     },
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 6643
+     "line": 6657
     }
    ],
    "default": "256",
@@ -20374,11 +20374,11 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 6638
+     "line": 6652
     },
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 6639
+     "line": 6653
     }
    ],
    "default": "1800",
@@ -20399,7 +20399,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 7025
+     "line": 7039
     }
    ],
    "default": "off (unset)",
@@ -20420,7 +20420,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 7196
+     "line": 7210
     }
    ],
    "default": "off (unset)",
@@ -21947,7 +21947,7 @@
    "default": "1",
    "values": "a whole number (`3` in the description)",
    "explanation": "The render target pool: the most its idle images may hold (by default a twelfth of what the driver allows, 256 to 768 MB: `gpu/vk/target_pool.h`; `0`: no pool), how often the dead transient targets are looked for (every present by default) and how long one must have gone unused (1 present). `RX_VK_TARGET_POOL_MB=256 RX_VK_DEAD_EVERY=10 RX_VK_DEAD_MIN_UNUSED=3` is the earlier behaviour, in which the game's per-frame targets were made and destroyed about twice a frame (Longshot #994: ~20 % of the render thread in `vkDestroyImage` and image creation in Castle Town at night).",
-   "comment": "(Let go by dead_targets_sweep so far) (longshot #1255) Between the eviction's passes (dead_targets.h): the render targets another target was drawn over from another start since their last use (target_overlap.h), unused for RX_VK_DEAD_MIN_UNUSED presents and done with by the GPU, let go as that pass lets them go: nothing written back (their storage is another target's now), their images to the target pool.",
+   "comment": "(Longshot #1255) The dead transient targets' switches (texture_frame's eviction reads them too). RX_VK_DEAD_TARGETS=0: none let go before the sweep of every 600 presents; RX_VK_DEAD_EVERY=<presents>: how often they are looked for; RX_VK_DEAD_MIN_UNUSED.",
    "documented_in": "development.md",
    "source": "development.md",
    "documented": true,
@@ -22235,7 +22235,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 6944
+     "line": 6958
     }
    ],
    "default": "0",
@@ -23924,7 +23924,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 7474
+     "line": 7488
     }
    ],
    "default": "60",
@@ -23945,7 +23945,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 7717
+     "line": 7733
     }
    ],
    "default": "off (unset)",
@@ -23966,7 +23966,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 7443
+     "line": 7457
     }
    ],
    "default": "unset",
@@ -23987,7 +23987,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 7658
+     "line": 7674
     }
    ],
    "default": "off (unset)",
@@ -24008,7 +24008,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 7691
+     "line": 7707
     }
    ],
    "default": "off (unset)",
@@ -25063,7 +25063,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 7626
+     "line": 7642
     }
    ],
    "default": "unset",
@@ -26425,7 +26425,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 7517
+     "line": 7533
     }
    ],
    "default": "512",
@@ -26467,7 +26467,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 7666
+     "line": 7682
     }
    ],
    "default": "off (unset)",
@@ -26990,7 +26990,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 7352
+     "line": 7366
     }
    ],
    "default": "off (unset)",
@@ -27913,7 +27913,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 6890
+     "line": 6904
     }
    ],
    "default": "192",
@@ -28043,7 +28043,7 @@
     },
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 7103
+     "line": 7117
     }
    ],
    "default": "unset",
@@ -29527,11 +29527,11 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 6987
+     "line": 7001
     },
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 7425
+     "line": 7439
     }
    ],
    "default": "off (unset)",
@@ -34949,7 +34949,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 6964
+     "line": 6978
     }
    ],
    "default": "256",
@@ -35138,7 +35138,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 6861
+     "line": 6875
     }
    ],
    "default": "2",
@@ -35180,7 +35180,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 6853
+     "line": 6867
     }
    ],
    "default": "30",
@@ -35201,13 +35201,34 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 6839
+     "line": 6853
     }
    ],
    "default": "0 (unset)",
    "values": "a whole number",
    "explanation": "A scene change makes the ones it needs again. RX_VK_STAGING_KEEP_MB=256: as before).",
    "comment": "A scene change makes the ones it needs again. RX_VK_STAGING_KEEP_MB=256: as before).",
+   "documented_in": null,
+   "source": "comment at gpu/vk/vk_texture.cpp",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "RX_VK_STALE_ALIAS",
+   "area": "renderer",
+   "group": "Rendering and GPU",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "gpu/vk/vk_texture.cpp",
+     "line": 6553
+    }
+   ],
+   "default": "on (unless set to 0, false, off or no)",
+   "values": "on or off (0, false, off, no and empty are off); the description names `0`",
+   "explanation": "(Longshot de091ae29, #3259) RX_VK_STALE_ALIAS=0: a texture the GPU never drew stays while within the budget; on, a render target from the same start drawing over all of its storage after its last use lets it go (the game's 4096 x 4096 R32F view of its D32F shadow target, 64 MB, uploaded once at the start and never used again).",
+   "comment": "(Longshot de091ae29, #3259) RX_VK_STALE_ALIAS=0: a texture the GPU never drew stays while within the budget; on, a render target from the same start drawing over all of its storage after its last use lets it go (the game's 4096 x 4096 R32F view of its D32F shadow target, 64 MB, uploaded once at the start and never used again).",
    "documented_in": null,
    "source": "comment at gpu/vk/vk_texture.cpp",
    "documented": true,
@@ -36095,6 +36116,27 @@
    "comment": "(Hookshot) and the render targets' images in blocks of their own (texture_get's for a target: OoT's transient ones, made and let go all the time). In the same blocks as the textures that stay, each one gone left a hole beside a texture that kept its block: the pool's 47-54 blocks (6-6.9 GB) held 1.9-3.6 GB of images in Kokiri Forest, VRAM sat at 93-98% of what the driver allows, and an image made there then took 30-70 ms (RTX 5070). RX_VK_TARGET_BLOCKS=0: in the textures' blocks, as before.",
    "documented_in": null,
    "source": "comment at gpu/vk/vk_vma.cpp",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "RX_VK_TARGET_LAYERS_OVER",
+   "area": "memory",
+   "group": "VRAM, pools and mirrors",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "gpu/vk/vk_texture.cpp",
+     "line": 6546
+    }
+   ],
+   "default": "on (unless set to 0, false, off or no)",
+   "values": "on or off (0, false, off, no and empty are off); the description names `0`",
+   "explanation": "(Longshot de091ae29, #3259) The dead render targets' own switches. RX_VK_TARGET_LAYERS_OVER=0: a target of several layers goes only one of one layer does (an eighth of one layer drawn over); on, seven eighths of one let the whole go.",
+   "comment": "(Longshot de091ae29, #3259) The dead render targets' own switches. RX_VK_TARGET_LAYERS_OVER=0: a target of several layers goes only one of one layer does (an eighth of one layer drawn over); on, seven eighths of one let the whole go.",
+   "documented_in": null,
+   "source": "comment at gpu/vk/vk_texture.cpp",
    "documented": true,
    "set_via": "In `hookshot_env.txt`, or in the environment.",
    "use": null
@@ -37305,15 +37347,15 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 6995
+     "line": 7009
     },
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 7007
+     "line": 7021
     },
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 7190
+     "line": 7204
     }
    ],
    "default": "70",
@@ -37334,7 +37376,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 7189
+     "line": 7203
     }
    ],
    "default": "80",
@@ -37752,7 +37794,7 @@
     },
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 7893
+     "line": 7909
     },
     {
      "path": "gpu/vk/vk_xfer.cpp",
