@@ -122,9 +122,25 @@ def hot_locals_max():
     return int(v) if v else 0
 
 
+def hot_locals_names():
+    """A64_HOT_LOCALS_FUNCS (lift time; unset or `all`: every hot function): a file, one `f_<address>` a line (what follows on the line is
+    ignored), naming the hot functions that may get locals under A64_HOT_LOCALS; the others keep the context to the byte. Static counts
+    choose them (LIFTREG1): the locals remove context accesses and add host stack accesses, and win only in some functions"""
+    v = os.environ.get("A64_HOT_LOCALS_FUNCS", "").strip()
+    if v.lower() in ("", "all"):
+        return None
+    if not os.path.isfile(v):
+        raise SystemExit("A64_HOT_LOCALS_FUNCS=%s: not a file" % v)
+    with open(v, encoding="ascii") as f:
+        return {w for line in f for w in line.split()[:1] if w.startswith("f_")}
+
+
 def hot_selected(lifter, e):
-    """the hot function e gets locals under A64_HOT_LOCALS: always for 1, only a leaf (no bl, no blr in its body) for leaf, and in both
-    only within A64_HOT_LOCALS_MAX instructions"""
+    """the hot function e gets locals under A64_HOT_LOCALS: always for 1, only a leaf (no bl, no blr in its body) for leaf, in both only
+    within A64_HOT_LOCALS_MAX instructions and only when A64_HOT_LOCALS_FUNCS names it (if set)"""
+    names = hot_locals_names()
+    if names is not None and lifter.fname(e) not in names:
+        return False
     body = lifter.funcs[e][0]
     cap = hot_locals_max()
     if cap and len(body) > cap:
@@ -223,7 +239,7 @@ def keep_hot(lifter):
     lifter.hotflags = (hot - lifter.no_local) if hot_flags() else set()   # (before the union: what an edit, a gate or a splice names stays)
     if not (hot_locals() or hot_vlocals()):
         lifter.no_local |= hot
-    elif hot_locals() and (hot_locals_mode() != "all" or hot_locals_max()):   # (LIFTREG1: the others keep the context, as without the option)
+    elif hot_locals() and (hot_locals_mode() != "all" or hot_locals_max() or hot_locals_names() is not None):   # (LIFTREG1: the others keep the context, as without the option)
         if hot_vlocals():
             raise SystemExit("A64_HOT_LOCALS=leaf (or A64_HOT_LOCALS_MAX) with A64_HOT_VLOCALS: not supported together")
         lifter.no_local |= {e for e in hot if not hot_selected(lifter, e)}

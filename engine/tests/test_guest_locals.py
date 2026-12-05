@@ -135,6 +135,22 @@ def check_sets():
         if gl.hot_locals_n() != 6 or L6.no_local != {0x80000000}:   # (a cap of 1 instruction: the 3-instruction function keeps the context, the 1-instruction one has locals)
             fail("A64_HOT_LOCALS=1 with a cap: n %s no_local %s" % (gl.hot_locals_n(), sorted(L6.no_local)))
         del os.environ["A64_HOT_LOCALS_MAX"]
+        # (LIFTREG1) A64_HOT_LOCALS_FUNCS: a file names the hot functions that may have locals; the others keep the context
+        os.environ["A64_HOT_LOCALS"] = "1"
+        names = os.path.join(tmp, "names.txt")
+        with open(names, "w") as f:
+            f.write("f_80000300 -120" + chr(10))
+        os.environ["A64_HOT_LOCALS_FUNCS"] = names
+        L7 = Lifter(funcs)
+        if gl.keep_hot(L7) != 2 or L7.no_local != {0x80000000}:
+            fail("A64_HOT_LOCALS_FUNCS: no_local %s" % sorted(L7.no_local))
+        os.environ["A64_HOT_LOCALS_FUNCS"] = os.path.join(tmp, "nothing.txt")
+        try:
+            gl.hot_locals_names()
+            fail("A64_HOT_LOCALS_FUNCS: a missing file was accepted")
+        except SystemExit:
+            pass
+        del os.environ["A64_HOT_LOCALS_FUNCS"]
         os.environ["A64_HOT_LOCALS"] = "perhaps"
         try:
             gl.hot_locals()

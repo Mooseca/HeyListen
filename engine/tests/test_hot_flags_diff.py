@@ -373,6 +373,8 @@ VARIANTS = {   # name: (env, hot)
     "H": ({"A64_HOT_FLAGS": "1", "A64_HOT_LOCALS": "leaf"}, True),
     "I": ({"A64_HOT_FLAGS": "1", "A64_HOT_LOCALS": "leaf", "A64_HOT_LOCALS_N": "3"}, True),
     "J": ({"A64_HOT_FLAGS": "1", "A64_HOT_LOCALS": "leaf", "A64_HOT_LOCALS_N": "6", "A64_HOT_LOCALS_MAX": "40"}, True),
+    # (LIFTREG1) K: every function with locals, but only the ones a list names (the even ones, which call: A64_HOT_LOCALS_FUNCS)
+    "K": ({"A64_HOT_FLAGS": "1", "A64_HOT_LOCALS": "1", "A64_HOT_LOCALS_FUNCS": "@even"}, True),
 }
 
 
@@ -387,6 +389,11 @@ def run_variant(tmp, name, blocks, words, entries, seeds, keep):
     hotfile = os.path.join(tmp, "hot.txt")
     with open(hotfile, "w") as f:
         f.write("".join("f_%08x\n" % e for e in sorted(entries)[:-1]) if hot else "")
+    if env.get("A64_HOT_LOCALS_FUNCS") == "@even":
+        names = os.path.join(tmp, "locals_funcs.txt")
+        with open(names, "w") as f:
+            f.write("".join("f_%08x -1" % e + chr(10) for k, e in enumerate(sorted(entries)) if k % 2 == 0))
+        env["A64_HOT_LOCALS_FUNCS"] = names
     if hot:
         env["A64_HOT_FUNCS"] = hotfile
     else:
@@ -436,7 +443,7 @@ def main():
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--funcs", type=int, default=4)
     ap.add_argument("--keep", default="")
-    ap.add_argument("--variants", default="ABCEFGHIJ")
+    ap.add_argument("--variants", default="ABCEFGHIJK")
     a = ap.parse_args()
     root = a.keep or tempfile.mkdtemp(prefix="hotflags_", dir=os.environ.get("TMP"))
     os.makedirs(root, exist_ok=True)
