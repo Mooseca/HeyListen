@@ -2,7 +2,7 @@
  "schema": 1,
  "generated_by": "engine/scripts/list_switches.py",
  "scope": "C, C++ and headers under engine/ (engine/tests and vendored trees other than a64-kit excluded) and the Python the builder, the lifter and the scripts run: getenv, std::getenv, _wgetenv, the code's own env helpers and table-driven reads, and os.environ.",
- "count": 1755,
+ "count": 1757,
  "switches": [
   {
    "name": "A64_",
@@ -4186,6 +4186,27 @@
    "use": null
   },
   {
+   "name": "HL_PROBES",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "nx2/hl_gates.py",
+     "line": 577
+    }
+   ],
+   "default": "off (unset)",
+   "values": "on or off (0, false, off, no and empty are off); the description names `1`",
+   "explanation": "undocumented: nx2/hl_gates.py:577 reads it as an on/off switch: `if os.environ.get(\"HL_PROBES\", \"\").strip().lower() not in (\"1\", \"on\", \"true\", \"yes\"): # (RECRUN2) HL_PROBES=1: the li...`. No comment in the source says what it changes.",
+   "comment": null,
+   "documented_in": null,
+   "source": "undocumented",
+   "documented": false,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
    "name": "HL_PROFILE_BATCH_S",
    "area": "native",
    "group": "Native engine diagnostics",
@@ -4566,7 +4587,7 @@
    "files": [
     {
      "path": "host/nvn_native.c",
-     "line": 1807
+     "line": 1808
     }
    ],
    "default": "unset",
@@ -4587,7 +4608,7 @@
    "files": [
     {
      "path": "host/nvn_native.c",
-     "line": 1665
+     "line": 1666
     }
    ],
    "default": "unset",
@@ -4608,7 +4629,7 @@
    "files": [
     {
      "path": "host/nvn_native.c",
-     "line": 1777
+     "line": 1778
     }
    ],
    "default": "unset",
@@ -4680,6 +4701,27 @@
    "comment": "That memset is the cost; no fault is taken by a loader, and nothing is read by the game that it did not write. - Not re-allocated for <seconds> (try 20): discarded as before, by a thread of its own (1 s granularity). - The list is capped at HL_REGION_KEEP_MB resident megabytes (default 2048): over it the oldest are discarded first. While the system's available RAM is under 1024 MB (HL_REGION_KEEP_LOWMEM_MB) the oldest are discarded too, one after another until it is not. - A region with pages the Vulkan back end imported, one that touches the guest-pages substrate (HOS_GUEST_PAGES) and one with under 1 MB resident are discarded at once, as before.",
    "documented_in": null,
    "source": "comment at host/hos_regionkeep.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_SCAN_PEEK",
+   "area": "native",
+   "group": "Hooks and tracing",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_scan.c",
+     "line": 34
+    }
+   ],
+   "default": "unset",
+   "values": "text (`0` named)",
+   "explanation": "(RECRUN2) HL_SCAN_PEEK=0|1|2: the slot scan 0x80364080 skips an empty slot without locking its mutex (1, default; 0 off); 2: check mode, counts the cases in which the unlocked read and the locked one disagree and skips none.",
+   "comment": "(RECRUN2) HL_SCAN_PEEK=0|1|2: the slot scan 0x80364080 skips an empty slot without locking its mutex (1, default; 0 off); 2: check mode, counts the cases in which the unlocked read and the locked one disagree and skips none.",
+   "documented_in": null,
+   "source": "comment at host/hl_scan.c",
    "documented": true,
    "set_via": "In `hookshot_env.txt`, or in the environment.",
    "use": null
@@ -5407,7 +5449,7 @@
     },
     {
      "path": "host/nvn_native.c",
-     "line": 3371
+     "line": 3384
     }
    ],
    "default": "unset",
@@ -5528,7 +5570,7 @@
     },
     {
      "path": "host/nvn_native.c",
-     "line": 2051
+     "line": 2052
     }
    ],
    "default": "unset",
@@ -5549,7 +5591,7 @@
    "files": [
     {
      "path": "host/nvn_native.c",
-     "line": 2704
+     "line": 2713
     }
    ],
    "default": "unset",
@@ -7235,7 +7277,7 @@
    "files": [
     {
      "path": "host/nvn_native.c",
-     "line": 2486
+     "line": 2495
     }
    ],
    "default": "0",
@@ -10052,7 +10094,7 @@
    "files": [
     {
      "path": "host/nvn_native.c",
-     "line": 2268
+     "line": 2275
     }
    ],
    "default": "unset",
@@ -10073,7 +10115,7 @@
    "files": [
     {
      "path": "host/nvn_native.c",
-     "line": 2093
+     "line": 2094
     }
    ],
    "default": "unset",
@@ -10094,7 +10136,7 @@
    "files": [
     {
      "path": "host/nvn_native.c",
-     "line": 3051
+     "line": 3060
     }
    ],
    "default": "off (unset)",
@@ -10266,7 +10308,7 @@
    "files": [
     {
      "path": "host/nvn_native.c",
-     "line": 1969
+     "line": 1970
     }
    ],
    "default": "off (unset)",
@@ -10329,7 +10371,7 @@
    "files": [
     {
      "path": "host/nvn_native.c",
-     "line": 2187
+     "line": 2190
     }
    ],
    "default": "unset",
@@ -10350,7 +10392,7 @@
    "files": [
     {
      "path": "host/nvn_native.c",
-     "line": 4015
+     "line": 4028
     }
    ],
    "default": "off (unset)",
@@ -10413,7 +10455,7 @@
    "files": [
     {
      "path": "host/nvn_native.c",
-     "line": 2845
+     "line": 2854
     }
    ],
    "default": "unset",
@@ -10434,12 +10476,12 @@
    "files": [
     {
      "path": "host/nvn_native.c",
-     "line": 2850
+     "line": 2859
     }
    ],
    "default": "unset",
    "values": "text",
-   "explanation": "undocumented: host/nvn_native.c:2850 (in `watch_draw()`) reads it as a text value: `const char *only = getenv(\"HOS_NVN_WATCH_DRAW_THREAD\");`. No comment in the source says what it changes.",
+   "explanation": "undocumented: host/nvn_native.c:2859 (in `watch_draw()`) reads it as a text value: `const char *only = getenv(\"HOS_NVN_WATCH_DRAW_THREAD\");`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -10455,7 +10497,7 @@
    "files": [
     {
      "path": "host/nvn_native.c",
-     "line": 2537
+     "line": 2546
     }
    ],
    "default": "0",
@@ -10476,7 +10518,7 @@
    "files": [
     {
      "path": "host/nvn_native.c",
-     "line": 2778
+     "line": 2787
     }
    ],
    "default": "0",
@@ -11285,7 +11327,7 @@
    "files": [
     {
      "path": "host/nvn_native.c",
-     "line": 1962
+     "line": 1963
     }
    ],
    "default": "unset",
@@ -18098,7 +18140,7 @@
     },
     {
      "path": "nx2/hl_gates.py",
-     "line": 589
+     "line": 609
     }
    ],
    "default": "off (unset)",
@@ -22495,7 +22537,7 @@
     },
     {
      "path": "host/nvn_native.c",
-     "line": 2259
+     "line": 2266
     }
    ],
    "default": "unset",
@@ -26631,7 +26673,7 @@
     },
     {
      "path": "host/nvn_native.c",
-     "line": 2937
+     "line": 2946
     }
    ],
    "default": "off (unset)",
