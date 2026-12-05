@@ -3537,6 +3537,18 @@ Texture* create(const Key& key, const nvn_tex* t, VkFormat vf, bool astc, int bw
         while (!x.sparse && astc && x.skip + 1 < x.levels && bytes_at(x.skip) > skip_from &&
                (std::max(x.width, x.height) >> x.skip) > max_dim)
             x.skip++;
+        // (longshot de091ae29, RX_VK_BC_NATIVE_MIPS) the game's own BC textures under the same rule, from 1 MB, sampled ones
+        // only (not made as a render target or a copy's destination): wider than max_dim, RX_VK_TEX_MAX_DIM set - Longshot also
+        // does it on cards of small VRAM (low_vram_texture_mips/six_gb_texture_mips), which is not ported here. Most of the wide
+        // ones have a single level (2048 arrays, 649 MB on the PC; past 2048, 521 MB), which this leaves whole; the others gave
+        // 116 MB less of textures on average in a five-zone tour at RX_VK_TEX_MAX_DIM=1024, frames as smooth, and no write view
+        // of a native BC texture was made in it. RX_VK_BC_NATIVE_MIPS=0: they keep every level
+        static const bool native_mips = [] { const char* e = getenv("RX_VK_BC_NATIVE_MIPS"); return !e || atoi(e) != 0; }();
+        if (native_mips && is_bc(x.format) && !astc && !as_target && !depth && getenv("RX_VK_TEX_MAX_DIM") &&
+            (d.target == NVN_TEXTURE_TARGET_2D || d.target == NVN_TEXTURE_TARGET_2D_ARRAY))
+            while (!x.sparse && x.skip + 1 < x.levels && bytes_at(x.skip) > (1ull << 20) &&
+                   (std::max(x.width, x.height) >> x.skip) > max_dim)
+                x.skip++;
         while (!x.sparse && x.skip + 1 < x.levels && bytes_at(x.skip) > max_bytes) x.skip++;
         if (x.skip) {
             static int logged;
