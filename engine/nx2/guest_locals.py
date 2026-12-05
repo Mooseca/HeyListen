@@ -229,8 +229,9 @@ def text_passes():
     import cmpflags
     import fastvec
     import nativefp
+    import stackmarks
     import vecfp
-    return bool(a64_lift.local_regs() or a64_lift.local_flags() or cmpflags.on() or vecfp.groups() or
+    return bool(a64_lift.local_regs() or a64_lift.local_flags() or cmpflags.on() or stackmarks.on() or vecfp.groups() or
                 fastvec.pass_on("VBYTES") or fastvec.pass_on("VMOVES") or nativefp.native_fp())
 
 
@@ -346,6 +347,7 @@ def install():
     _installed = True
     import cmpflags
     import fastvec
+    import stackmarks
     import vecfp
     a64_lift.local_regs = local_regs
     a64_lift.local_flags = local_flags
@@ -442,7 +444,8 @@ def install():
 
     def plain0_of(text):
         if text.plain0 is None:
-            text.plain0 = written(vecfp.undo(cmpflags.undo(text.raw)))
+            with stackmarks.suspended():   # (the text the gates' hashes were recorded against: the kit's stores, marks and all)
+                text.plain0 = written(vecfp.undo(cmpflags.undo(text.raw)))
         return text.plain0
 
     def plain1_of(text):
@@ -461,6 +464,9 @@ def install():
                 texts = _View(texts, plain1_of)
             elif e in self.no_local:
                 texts = _View(texts, plain_of)
+            if e in self.plain0:
+                with stackmarks.suspended():   # (frame_stores runs in base_emit: those functions keep the kit's marks)
+                    return base_emit(self, e, texts)
             return base_emit(self, e, texts)
         finally:
             _keep[0] = False
