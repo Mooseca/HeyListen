@@ -220,7 +220,7 @@ def movie_site(s, addr, off):
 #   A token "*" puts the same hit after every atomic OR / add on a 32-bit word of the function (a wake after a store: host/hl_cull.c).
 # Each goes in only where its function's text hashes as recorded, both lines of a kind or none. The marker is the address
 # plus one, as a step hook's (one hook a function), so a tree that does not ask for it takes it out as a stale gate.
-WANT_LIFT = re.compile(r'^HL_(SOUND|SOLVER|WHOLE|HEAP|NEW|BGM|TURN|HORSE|FLOOR|DRIVE|LOOP|POSE|SONG|OCB|TALK|NAVITURN|WRAP|PROBE)_HOOK\(\s*([0-9a-f]{8})\s*,\s*"([0-9a-f,]*)"((?:\s*,\s*(?:\d+|"[^"\n]*"))*)\s*\)',
+WANT_LIFT = re.compile(r'^HL_(SOUND|SOLVER|WHOLE|HEAP|NEW|BGM|TURN|HORSE|FLOOR|DRIVE|LOOP|POSE|SONG|OCB|TALK|NAVITURN|WRAP|PROBE|PROBED)_HOOK\(\s*([0-9a-f]{8})\s*,\s*"([0-9a-f,]*)"((?:\s*,\s*(?:\d+|"[^"\n]*"))*)\s*\)',
                        re.M)
 # (a probe token "*": the lifted atomic OR / add on a 32-bit word, as the lift writes it, a whole line from its start)
 ATOMIC_RE = re.compile(r"^\{ uint64_t _a = c->x\[\d+\]; uint32_t \*_p = \(uint32_t \*\)A64_PTR\(_a\); uint32_t _o = __atomic_fetch_(?:or|add)\([^\n]*\n", re.M)
@@ -557,6 +557,10 @@ def wanted_lifts(host=HOST):
             for kind, addr, h, rest in WANT_LIFT.findall(f.read()):
                 args = tuple(int(a) if a.isdigit() else a.strip('"')
                              for a in re.findall(r'\d+|"[^"\n]*"', rest))
+                if kind == "PROBED":
+                    if os.environ.get("HL_PROBES", "").strip().lower() not in ("1", "on", "true", "yes"):   # (RECRUN2) HL_PROBES=1: the lift of a build made for a measurement keeps the probes that only measure (HL_PROBED_HOOK, e.g. the culling item's 541 block heads for HL_CULL_PROF); unset: the shipped lift has no call at them
+                        continue
+                    kind = "PROBE"
                 out[addr] = (h, kind.lower(), args)
     return out
 

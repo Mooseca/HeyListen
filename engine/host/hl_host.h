@@ -89,6 +89,11 @@ void hl_answer(uint64_t guest, A64Fn fn, HlOn on, const char *what);
    base + i) after the head of each loop label listed (host/hl_math.c). Nothing in C. */
 #define HL_PROBE_HOOK(addr, hash, ...)     __attribute__((constructor)) static void hl_probe_decl_##addr(void) { hl_gate_declared(0x##addr##ULL); }     extern const int hl_probe_hook_##addr
 
+/* HL_PROBED_HOOK(8009bb80, "<hash>", "<label> ..."[, <base>]): the same as HL_PROBE_HOOK, for probes that only measure: nx2/hl_gates.py
+   puts it in the lift only when HL_PROBES=1 is set where the lift's gates are made (a build for a measurement), so the shipped lift
+   has no call at those labels. Nothing in C. */
+#define HL_PROBED_HOOK(addr, hash, ...)     __attribute__((constructor)) static void hl_probed_decl_##addr(void) { hl_gate_declared(0x##addr##ULL); }     extern const int hl_probed_hook_##addr
+
 /* HL_TALK_HOOK(826df3c0, "<hash>", <event>): a lift hook (nx2/hl_gates.py) at the entry of a function: hos_oot_talk_event(<event>)
    (host/hl_talklog.c, a diagnostic: how long a talk takes to show its text box). Nothing in C. */
 #define HL_TALK_HOOK(addr, hash, event) \
