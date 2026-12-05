@@ -687,6 +687,7 @@ static DWORD WINAPI thread_main(void *p) {
     return 0;
 }
 
+void hos_stack_watch_check(const char *why);   /* nvdrv.c: HL_STACK_WATCH_CHECK=1 */
 HosThread *hos_thread_create(uint64_t guest_tt, uint64_t entry, uint64_t arg, uint64_t stack, uint64_t stack_size,
                              int priority, int core) {
     HosThread *t = (HosThread *)calloc(1, sizeof *t);
@@ -701,6 +702,7 @@ HosThread *hos_thread_create(uint64_t guest_tt, uint64_t entry, uint64_t arg, ui
     snprintf(t->name, sizeof t->name, "Thread_%llx", (unsigned long long)entry);
     setup_guest(t);   /* FPCR starts at 0, as the kernel does it; TOTK sets FZ itself (nnMain+0x474, thread entries) */
     track(t);
+    hos_stack_watch_check("thread created");
     return t;
 }
 
@@ -1442,6 +1444,7 @@ HLE(_ZN2nn2os15InitializeFiberEPNS0_9FiberTypeEPFS2_PvES3_S3_mi) {
         hos_log("fiber %#llx: function %#llx arg %#llx stack %#llx+%#llx flags %d", (unsigned long long)f->ft,
                 (unsigned long long)f->fn, (unsigned long long)f->arg, (unsigned long long)f->stack,
                 (unsigned long long)f->size, (int)ARG(5));
+    hos_stack_watch_check("fiber initialised");
 }
 
 HLE(_ZN2nn2os13FinalizeFiberEPNS0_9FiberTypeE) {
