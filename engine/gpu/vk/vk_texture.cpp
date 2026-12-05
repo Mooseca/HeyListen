@@ -289,24 +289,68 @@ struct Pooled {
     VkImage image;
     VmaAllocation allocation;
     std::unordered_map<uint64_t, VkImageView> views;
-    uint64_t bytes, since;
+    uint64_t bytes, since, key = 0;
 };
 std::mutex pool_mu;
 std::unordered_map<uint64_t, std::vector<Pooled>> target_pool;   // by pool_key_of
-uint64_t pool_bytes, pool_n, st_pool_reused, st_pool_made, st_pool_destroyed;
+uint64_t pool_bytes, pool_n, st_pool_reused, st_pool_made, st_pool_destroyed, pool_small_bytes;   // (pool_small_bytes: the images of target_pool::kSmallBytes and less held)
 // (REFONTE, RX_VK_POOL_SHAPES=1, a diagnosis) the render target images made new, by shape: which shapes the pool does not hand back
 struct PoolShape { uint32_t w, h, layers, format; uint64_t n; };
+// (RX_VK_POOL_SHAPES=2) why a made-new target image missed the pool: per key, the images in the pool / dead and waiting for the GPU
+struct PoolDiag { int64_t in_pool = 0, in_dead = 0; uint64_t last_destroy = 0, seen = 0; int last_reason = 0; };
+std::unordered_map<uint64_t, PoolDiag> pool_diag;
+uint64_t pd_miss_first, pd_miss_dead, pd_miss_destroyed[3], pd_miss_alive, pd_hist[3][7], pd_total_fixed;
+bool pool_diag_on();
+// (RX_VK_POOL_TRACE=<path>, a diagnosis) every need of a target image (N: taken from the pool or made new) and every release (R: into
+// the pool, the GPU done) as "<letter> <present> <key> <bytes>", to simulate other pool bounds offline
+std::mutex pool_trace_mu;
+FILE* pool_trace_file() {
+    static FILE* f = [] { const char* e = getenv("RX_VK_POOL_TRACE"); return e && *e ? fopen(e, "w") : nullptr; }();
+    return f;
+}
+void pool_trace(char c, uint64_t key, uint64_t bytes, bool hit = false) {
+    if (FILE* f = pool_trace_file()) {
+        std::lock_guard lk(pool_trace_mu);
+        fprintf(f, "%c%c %llu %llx %llu\n", c, hit ? 'h' : 'm', (unsigned long long)frame_no, (unsigned long long)key, (unsigned long long)bytes);
+        if (frame_no % 200 == 0) fflush(f);
+    }
+}
 std::mutex pool_shapes_mu;
 std::unordered_map<uint64_t, PoolShape> pool_shapes;
 bool pool_shapes_on() {
     static const bool v = getenv("RX_VK_POOL_SHAPES") && atoi(getenv("RX_VK_POOL_SHAPES")) != 0;
     return v;
 }
+bool pool_diag_on() {
+    static const bool v = getenv("RX_VK_POOL_SHAPES") && atoi(getenv("RX_VK_POOL_SHAPES")) >= 2;
+    return v;
+}
 void pool_made_note(uint64_t key, const Texture& x) {
+    if (key) pool_trace('N', key, 0);
     if (!key || !pool_shapes_on()) return;
     std::lock_guard lk(pool_shapes_mu);
     PoolShape& p = pool_shapes[key];
     p.w = x.width, p.h = x.height, p.layers = x.layers, p.format = (uint32_t)x.format, p.n++;
+    if (pool_diag_on()) {
+        PoolDiag& d = pool_diag[key];
+        if (!d.seen) pd_miss_first++;
+        else if (d.in_dead > 0) pd_miss_dead++;
+        else if (d.last_destroy) {
+            pd_miss_destroyed[d.last_reason]++;
+            const uint64_t dist = frame_no - d.last_destroy;
+            pd_hist[d.last_reason][dist <= 8 ? 0 : dist <= 16 ? 1 : dist <= 32 ? 2 : dist <= 64 ? 3 : dist <= 128 ? 4 : dist <= 512 ? 5 : 6]++;
+        } else pd_miss_alive++;
+        d.seen++;
+    }
+}
+void pool_diag_event(uint64_t key, int what, int reason = 0) {   // what: 0 dead (in flight), 1 put in pool, 2 taken, 3 destroyed from pool
+    if (!key || !pool_diag_on()) return;
+    std::lock_guard lk(pool_shapes_mu);
+    PoolDiag& d = pool_diag[key];
+    if (what == 0) d.in_dead++;
+    else if (what == 1) d.in_dead--, d.in_pool++;
+    else if (what == 2) d.in_pool--;
+    else d.in_pool--, d.last_destroy = frame_no, d.last_reason = reason;
 }
 std::string pool_shapes_report() {
     std::lock_guard lk(pool_shapes_mu);
@@ -317,6 +361,17 @@ std::string pool_shapes_report() {
     char b[96];
     snprintf(b, sizeof b, "%zu shapes;", v.size());
     s += b;
+    if (pool_diag_on()) {
+        char d[600];
+        snprintf(d, sizeof d, " MISS WHY: first-of-key %llu, key had dead in flight %llu, all alive %llu, destroyed idle %llu (dist<=8 %llu <=16 %llu <=32 %llu <=64 %llu <=128 %llu <=512 %llu more %llu), "
+                 "destroyed cap %llu (<=8 %llu <=16 %llu <=32 %llu <=64 %llu <=128 %llu <=512 %llu more %llu);",
+                 (unsigned long long)pd_miss_first, (unsigned long long)pd_miss_dead, (unsigned long long)pd_miss_alive,
+                 (unsigned long long)pd_miss_destroyed[1], (unsigned long long)pd_hist[1][0], (unsigned long long)pd_hist[1][1], (unsigned long long)pd_hist[1][2],
+                 (unsigned long long)pd_hist[1][3], (unsigned long long)pd_hist[1][4], (unsigned long long)pd_hist[1][5], (unsigned long long)pd_hist[1][6],
+                 (unsigned long long)pd_miss_destroyed[2], (unsigned long long)pd_hist[2][0], (unsigned long long)pd_hist[2][1], (unsigned long long)pd_hist[2][2],
+                 (unsigned long long)pd_hist[2][3], (unsigned long long)pd_hist[2][4], (unsigned long long)pd_hist[2][5], (unsigned long long)pd_hist[2][6]);
+        s += d;
+    }
     for (size_t i = 0; i < v.size() && i < 14; i++) {
         snprintf(b, sizeof b, " %ux%ux%u vk %u: %llu;", v[i].w, v[i].h, v[i].layers, v[i].format, (unsigned long long)v[i].n);
         s += b;
@@ -400,6 +455,16 @@ uint64_t pool_cap() {
     }();
     return mb << 20;
 }
+// (RX_VK_POOL_SHAPES=2) what destroying a pooled target image costs the thread that does it, ns, by size class (MB: <=1 <=4 <=16 more)
+std::atomic<uint64_t> pt_destroy_ns[4], pt_destroy_n[4];
+int pt_class(uint64_t bytes) { return bytes <= (1u << 20) ? 0 : bytes <= (4u << 20) ? 1 : bytes <= (16u << 20) ? 2 : 3; }
+std::string pool_time_report() {
+    char b[300];
+    snprintf(b, sizeof b, " DESTROY us per image (n): <=1MB %.0f (%llu) <=4MB %.0f (%llu) <=16MB %.0f (%llu) more %.0f (%llu);",
+             pt_destroy_ns[0] / 1e3 / std::max<uint64_t>(pt_destroy_n[0], 1), (unsigned long long)pt_destroy_n[0], pt_destroy_ns[1] / 1e3 / std::max<uint64_t>(pt_destroy_n[1], 1), (unsigned long long)pt_destroy_n[1],
+             pt_destroy_ns[2] / 1e3 / std::max<uint64_t>(pt_destroy_n[2], 1), (unsigned long long)pt_destroy_n[2], pt_destroy_ns[3] / 1e3 / std::max<uint64_t>(pt_destroy_n[3], 1), (unsigned long long)pt_destroy_n[3]);
+    return b;
+}
 uint64_t pool_key_of(const VkImageCreateInfo& ci) {
     uint64_t k = mix((uint64_t)ci.flags, (uint64_t)ci.imageType << 32 | (uint64_t)ci.format);
     k = mix(k, (uint64_t)ci.extent.width << 32 | ci.extent.height);
@@ -415,22 +480,31 @@ bool pool_take(uint64_t key, VkImage& image, VmaAllocation& allocation, std::uno
     Pooled& p = it->second.back();
     image = p.image, allocation = p.allocation, views = std::move(p.views);
     pool_bytes -= std::min(pool_bytes, p.bytes), pool_n--;
+    if (p.bytes <= target_pool::kSmallBytes) pool_small_bytes -= std::min(pool_small_bytes, p.bytes);
     it->second.pop_back();
     if (it->second.empty()) target_pool.erase(it);
     st_pool_reused++;
+    pool_diag_event(key, 2);
+    pool_trace('N', key, 0, true);
     return true;
 }
-void pool_destroy(Pooled& p) {
+void pool_destroy(Pooled& p, int reason = 1) {
+    pool_diag_event(p.key, 3, reason);
     if (!p.views.empty())   // (RX_VK_REAP: before the image on the reaper's thread, as here)
         reap([views = std::move(p.views)] { for (auto& kv : views) if (kv.second) vkDestroyImageView(dev.device, kv.second, nullptr); });
+    const auto t0 = pool_diag_on() ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
     destroy_image(p.image, p.allocation);
+    if (pool_diag_on()) { const int c = pt_class(p.bytes); pt_destroy_ns[c] += (uint64_t)std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - t0).count(); pt_destroy_n[c]++; }
     st_pool_destroyed++;
 }
 /// (texture_frame) a dead render target's image the GPU is done with, into the pool
 void pool_put(Dead& d) {
     std::lock_guard lk(pool_mu);
-    target_pool[d.pool_key].push_back(Pooled{d.image, d.allocation, std::move(d.view_map), d.bytes, frame_no});
+    target_pool[d.pool_key].push_back(Pooled{d.image, d.allocation, std::move(d.view_map), d.bytes, frame_no, d.pool_key});
     pool_bytes += d.bytes, pool_n++;
+    if (d.bytes <= target_pool::kSmallBytes) pool_small_bytes += d.bytes;
+    pool_diag_event(d.pool_key, 1);
+    pool_trace('R', d.pool_key, d.bytes);
 }
 /// (texture_frame, each present) the pool over its bound, or half of it while VRAM is short and all of it while critical, and what waits in it unused for 120
 /// presents: destroyed, at most 16 a present (64 while VRAM is short). Returns how many
@@ -438,20 +512,42 @@ size_t pool_trim() {
     // (longshot #1255) RX_VK_POOL_IDLE=<presents>, 8 (120 before): target_pool.h
     static const uint64_t idle =
         getenv("RX_VK_POOL_IDLE") ? (uint64_t)std::max(1, atoi(getenv("RX_VK_POOL_IDLE"))) : target_pool::kIdlePresents;
+    // (REFONTE, RECRUN4) the small images' longer wait and its bound, target_pool.h (RX_VK_POOL_SMALL_MB=0: as before)
+    static const uint64_t small_cap = (getenv("RX_VK_POOL_SMALL_MB") ? (uint64_t)std::max(0, atoi(getenv("RX_VK_POOL_SMALL_MB"))) : target_pool::kSmallMB) << 20;
+    static const uint64_t small_idle =
+        getenv("RX_VK_POOL_SMALL_IDLE") ? (uint64_t)std::max(1, atoi(getenv("RX_VK_POOL_SMALL_IDLE"))) : target_pool::kSmallIdlePresents;
     std::lock_guard lk(pool_mu);
     const uint64_t full_cap = pool_cap();
     const uint64_t cap = pool_pressure >= 2 ? 0 : pool_pressure == 1 ? full_cap / 2 : full_cap;
     const size_t most = pool_pressure ? 64 : 16;
     size_t n = 0;
+    for (; small_cap && pool_small_bytes > small_cap && n < most; n++) {   // (over the small images' bound: the oldest of those past the usual wait first)
+        std::vector<Pooled>* from = nullptr;
+        size_t at = 0;
+        for (auto& kv : target_pool)
+            for (size_t i = 0; i < kv.second.size(); i++) {
+                const Pooled& q = kv.second[i];
+                if (q.bytes <= target_pool::kSmallBytes && target_pool::idle_out(frame_no, q.since, idle) && (!from || q.since < (*from)[at].since))
+                    from = &kv.second, at = i;
+            }
+        if (!from) break;
+        pool_destroy((*from)[at], 1);
+        pool_bytes -= std::min(pool_bytes, (*from)[at].bytes), pool_n--;
+        pool_small_bytes -= std::min(pool_small_bytes, (*from)[at].bytes);
+        from->erase(from->begin() + (ptrdiff_t)at);
+    }
     for (auto it = target_pool.begin(); it != target_pool.end() && n < most;) {
         auto& v = it->second;
         for (size_t i = 0; i < v.size() && n < most;) {   // (the oldest of a shape first: the front)
-            if (pool_bytes <= cap && !target_pool::idle_out(frame_no, v[i].since, idle)) {
+            if (pool_bytes <= cap &&
+                !target_pool::idle_out(frame_no, v[i].since,
+                                       target_pool::idle_for(v[i].bytes, idle, small_idle, small_cap && pool_small_bytes <= small_cap))) {
                 ++i;
                 continue;
             }
-            pool_destroy(v[i]);
+            pool_destroy(v[i], pool_bytes > cap ? 2 : 1);
             pool_bytes -= std::min(pool_bytes, v[i].bytes), pool_n--, n++;
+            if (v[i].bytes <= target_pool::kSmallBytes) pool_small_bytes -= std::min(pool_small_bytes, v[i].bytes);
             v.erase(v.begin() + (ptrdiff_t)i);
         }
         it = v.empty() ? target_pool.erase(it) : std::next(it);
@@ -3147,6 +3243,7 @@ void destroy_later(Texture& tex) {
     Dead d{tex.last_value, tex.image, tex.allocation, {}, {}};
     if (tex.pool_key && tex.allocation && tex.sparse_chunks.empty() && pool_cap()) {   // (a render target's: to the pool, its views too)
         d.pool_key = tex.pool_key, d.view_map = std::move(tex.views), d.bytes = tex.bytes + tex.pad;
+        pool_diag_event(d.pool_key, 0);
         tex.views.clear();
     } else {
         for (auto& kv : tex.views)
@@ -7001,10 +7098,10 @@ void texture_frame(uint64_t completed) {
         vma_log_image_blocks();
         {
             std::lock_guard lk(pool_mu);
-            if (pool_shapes_on()) logf("vk: render target images made new, by shape (RX_VK_POOL_SHAPES): %s", pool_shapes_report().c_str());
+            if (pool_shapes_on()) logf("vk: render target images made new, by shape (RX_VK_POOL_SHAPES): %s%s", pool_shapes_report().c_str(), pool_diag_on() ? pool_time_report().c_str() : "");
             logf("vk: render target images: %llu reused from the pool, %llu made new, %llu destroyed from it; it holds %llu "
-                 "(%llu MB)%s", (unsigned long long)st_pool_reused, (unsigned long long)st_pool_made,
-                 (unsigned long long)st_pool_destroyed, (unsigned long long)pool_n, (unsigned long long)(pool_bytes >> 20),
+                 "(%llu MB, %llu MB of them small)%s", (unsigned long long)st_pool_reused, (unsigned long long)st_pool_made,
+                 (unsigned long long)st_pool_destroyed, (unsigned long long)pool_n, (unsigned long long)(pool_bytes >> 20), (unsigned long long)(pool_small_bytes >> 20),
                  pool_cap() ? (pool_pressure >= 2 ? ", VRAM critical: given back" : pool_pressure == 1 ? ", VRAM short: halved" : "") : " (RX_VK_TARGET_POOL_MB=0)");
         }
         if (compute_only_on())

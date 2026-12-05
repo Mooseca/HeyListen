@@ -1657,7 +1657,8 @@ static SRWLOCK copy_lock = SRWLOCK_INIT;
 /* (RECJOB1) HL_REC_LOCK_STAT=1: where the recording threads wait in the command buffer layer (a measurement: ns summed over all
    threads, logged every 60000 recordings): the copy_lock waits and holds of AddControlMemory and EndRecording, the pool lock,
    the dead copies' release, the sweep */
-enum { RS_ADD_WAIT, RS_ADD_HOLD, RS_END_WAIT, RS_END_HOLD, RS_ASK, RS_FREE, RS_SWEEP, RS_ADD_N, RS_END_N, RS_ASK_N, RS_NSTAT };
+enum { RS_ADD_WAIT, RS_ADD_HOLD, RS_END_WAIT, RS_END_HOLD, RS_ASK, RS_FREE, RS_SWEEP, RS_ADD_N, RS_END_N, RS_ASK_N,
+       RS_FLAT_NS, RS_FLAT_B, RS_CALL_NS, RS_CALL_B, RS_CALL_N, RS_EXP_NS, RS_EXP_B, RS_EXP_N, RS_RES_NS, RS_NSTAT };   /* (RECRUN1: the copies' own time and bytes) */
 static volatile LONG64 rs_ns[RS_NSTAT];
 static int recstat_on(void) {
     static int on = -1;
@@ -2121,8 +2122,10 @@ static uint8_t *flatten(const cmd_rec *r) {
     const uint8_t *p = r->seg;
     const size_t n = (size_t)(r->cur - r->seg);
     unsigned cls;
+    const int64_t fl0 = recstat_on() ? rs_now() : 0;
     uint8_t *out = (uint8_t *)pool_get(sizeof(copy_prefix) + n + 8ull * r->nrefs, &cls, "native NVN: recording copy");
     memcpy(out + sizeof(copy_prefix), p, n);
+    if (fl0) InterlockedAdd64(&rs_ns[RS_FLAT_NS], rs_now() - fl0), InterlockedAdd64(&rs_ns[RS_FLAT_B], (LONG64)n);
     copy_prefix *pre = (copy_prefix *)out;
     pre->cls = cls;
     pre->extra = r->extra;
@@ -2214,6 +2217,10 @@ NV(nvnCommandBufferEndRecording) {
                     "EndRecording wait %.1f hold %.1f (%lld calls, sweeps %.1f); replay asks %.1f (%lld)", rs_ns[RS_ADD_WAIT] * 1e-6, rs_ns[RS_ADD_HOLD] * 1e-6,
                     (long long)rs_ns[RS_ADD_N], rs_ns[RS_FREE] * 1e-6, rs_ns[RS_END_WAIT] * 1e-6, rs_ns[RS_END_HOLD] * 1e-6,
                     (long long)rs_ns[RS_END_N], rs_ns[RS_SWEEP] * 1e-6, rs_ns[RS_ASK] * 1e-6, (long long)rs_ns[RS_ASK_N]);
+            hos_log("nvn: reccopy (RECRUN1, ms and MB, all threads, so far): EndRecording flatten %.1f ms %.1f MB; CallCommands inline %.1f ms %.1f MB (%lld calls); "
+                    "submit expansion %.1f ms %.1f MB (%lld); resolve_deferred %.1f ms", rs_ns[RS_FLAT_NS] * 1e-6, rs_ns[RS_FLAT_B] / 1048576.0, rs_ns[RS_CALL_NS] * 1e-6,
+                    rs_ns[RS_CALL_B] / 1048576.0, (long long)rs_ns[RS_CALL_N], rs_ns[RS_EXP_NS] * 1e-6, rs_ns[RS_EXP_B] / 1048576.0, (long long)rs_ns[RS_EXP_N],
+                    rs_ns[RS_RES_NS] * 1e-6);
     }
     if ((report || swept) && rec_log_away()) {
         const int away = hos_vcore_away();
@@ -2299,9 +2306,11 @@ static void inline_recording(nvn_cmd *o, uint64_t h) {
         return;
     }
     if (lists_marked()) call_mark(o, h, n);
+    const int64_t ic0 = recstat_on() ? rs_now() : 0;
     cmd_reserve_rec(r, n);
     memcpy(r->cur, (const uint8_t *)(uintptr_t)h + 8, n);
     r->cur += n;
+    if (ic0) InterlockedAdd64(&rs_ns[RS_CALL_NS], rs_now() - ic0), InterlockedAdd64(&rs_ns[RS_CALL_B], (LONG64)n), InterlockedIncrement64(&rs_ns[RS_CALL_N]);
     r->extra += pre->extra;   /* (the called recording's uncounted records stay uncounted here) */
     o->cmd_used += n - pre->extra;
     o->hw_used += n - pre->extra;
@@ -3150,6 +3159,7 @@ static uint64_t expand_for_submit(uint64_t h) {
     if (!pre->nrefs) return h;
     unsigned cls;
     const size_t xl = (size_t)pre->xlen;
+    const int64_t ex0 = recstat_on() ? rs_now() : 0;
     uint8_t *out = (uint8_t *)pool_get(sizeof(copy_prefix) + xl, &cls, "native NVN: expanded recording");
     uint8_t *w = out + sizeof(copy_prefix);
     expand_into(pre, &w, 1);
@@ -3171,6 +3181,7 @@ static uint64_t expand_for_submit(uint64_t h) {
         if (n % 2000 == 0) hos_log("nvn: CALL_REF check: %ld expansions made, %ld differ", (long)n, (long)bad);
     }
     InterlockedAdd64(&copy_bytes, (LONG64)x->bytes);
+    if (ex0) InterlockedAdd64(&rs_ns[RS_EXP_NS], rs_now() - ex0), InterlockedAdd64(&rs_ns[RS_EXP_B], (LONG64)xl), InterlockedIncrement64(&rs_ns[RS_EXP_N]);
     const uint64_t after = rx_nvn_pushed() + held_count() + 2;   /* (this submit's job, and one more) */
     AcquireSRWLockExclusive(&copy_lock);
     dead_copy_add(x, after);
@@ -3220,7 +3231,9 @@ NV(nvnQueueSubmitCommands) {
     for (int i = 0; i < n; i++) {
         check_handle(h[i]);
         if (call_ref_on()) h[i] = expand_for_submit(h[i]);   /* (HOS_NVN_CALL_REF) */
+        const int64_t rv0 = recstat_on() ? rs_now() : 0;
         resolve_deferred((uint8_t *)(uintptr_t)h[i]);
+        if (rv0) InterlockedAdd64(&rs_ns[RS_RES_NS], rs_now() - rv0);
     }
     held_init();
     const int mine = hold_on == 2 && (!present_thread || hos_self() == present_thread);   /* (TICK-054: the presenting thread's own) */

@@ -1108,8 +1108,10 @@ bool collect_gaps_on() {   // (REFONTE: memory_collect_written reads only the ma
 }
 /// (REFONTE, RX_VK_COLLECT_GAPS) memory_collect_written's read of the marks outside the captures' ranges (its comment there); false: not
 /// made (the switch off, a host without the ranges, no capture yet), the caller reads them all. Called with collect_mu held
-bool collect_by_gaps(uint32_t** pages_out, int64_t* n_out) {
-    bool by_gaps = false;
+/// (REFONTE, RECRUN4) the ranges of the GPU's reach outside the captures' ranges, as a flat list of {lo, hi}, for the collection's
+/// thread (made again when the mappings or the captures' ranges change); null when not to be had (the switch off, a host without the
+/// ranges, no capture yet). One list for the take (collect_by_gaps) and the peek (collect_peek_clean)
+const std::vector<uint64_t>* collect_gaps_list(uint64_t* all_bytes_out, uint64_t* gap_bytes_out) {
     if (collect_gaps_on() && host->gpu_ranges_exact && host->collect_written_in && host->maps_generation) {
         const auto& owned0 = capture_ranges_merged();
         if (!owned0.empty()) {
@@ -1146,19 +1148,47 @@ bool collect_by_gaps(uint32_t** pages_out, int64_t* n_out) {
                 }
             }
             if (usable) {
-                *n_out = host->collect_written_in(reinterpret_cast<const uint64_t(*)[2]>(gaps->data()), (int)(gaps->size() / 2), pages_out);
-                by_gaps = true;
-                static std::atomic<int64_t> st_calls{0}, st_pages{0};
-                st_pages.fetch_add(*n_out > 0 ? *n_out : 0, std::memory_order_relaxed);
-                if (st_calls.fetch_add(1, std::memory_order_relaxed) % 6000 == 5999)
-                    logf("vk: collection by gaps (RX_VK_COLLECT_GAPS): the marks read are of %llu MB in %zu ranges outside the captures' ranges, of %llu MB "
-                         "the GPU can reach; %.1f pages a call over 6000 calls",
-                         (unsigned long long)(gap_bytes >> 20), gaps->size() / 2, (unsigned long long)(all_bytes >> 20),
-                         st_pages.exchange(0, std::memory_order_relaxed) / 6000.0);
+                *all_bytes_out = all_bytes, *gap_bytes_out = gap_bytes;
+                return gaps;
             }
         }
     }
-    return by_gaps;
+    return nullptr;
+}
+bool collect_peek_on() {   // (RECRUN4: RX_VK_COLLECT_PEEK=0: the collection always takes collect_mu, as before)
+    static const bool v = !getenv("RX_VK_COLLECT_PEEK") || atoi(getenv("RX_VK_COLLECT_PEEK")) != 0;
+    return v;
+}
+/// (RECRUN4, RX_VK_COLLECT_PEEK) true when no write mark is set in the ranges the collection reads (the same gaps as collect_by_gaps):
+/// read only, outside collect_mu. A collection that takes nothing is the same with or without its lock: it clears no mark, stamps no
+/// page and has none to mark again, so there is no window for a capture to fall into (collect_mu's comment); the marks it would
+/// have taken are set after this read and are the next collection's, as a write after a take always was. false: not told (take as before)
+bool collect_peek_clean() {
+    if (!collect_peek_on() || !host->collect_peek_in) return false;
+    uint64_t all_bytes = 0, gap_bytes = 0;
+    const std::vector<uint64_t>* gaps = collect_gaps_list(&all_bytes, &gap_bytes);
+    if (!gaps) return false;
+    const bool clean = host->collect_peek_in(reinterpret_cast<const uint64_t(*)[2]>(gaps->data()), (int)(gaps->size() / 2)) == 0;
+    static std::atomic<int64_t> st_calls{0}, st_clean{0};
+    st_clean.fetch_add(clean, std::memory_order_relaxed);
+    if (st_calls.fetch_add(1, std::memory_order_relaxed) % 6000 == 5999)
+        logf("vk: collection peek (RX_VK_COLLECT_PEEK): %lld of 6000 collections found no mark outside the captures' ranges and took no lock",
+             (long long)st_clean.exchange(0, std::memory_order_relaxed));
+    return clean;
+}
+bool collect_by_gaps(uint32_t** pages_out, int64_t* n_out) {
+    uint64_t all_bytes = 0, gap_bytes = 0;
+    const std::vector<uint64_t>* gaps = collect_gaps_list(&all_bytes, &gap_bytes);
+    if (!gaps) return false;
+    *n_out = host->collect_written_in(reinterpret_cast<const uint64_t(*)[2]>(gaps->data()), (int)(gaps->size() / 2), pages_out);
+    static std::atomic<int64_t> st_calls{0}, st_pages{0};
+    st_pages.fetch_add(*n_out > 0 ? *n_out : 0, std::memory_order_relaxed);
+    if (st_calls.fetch_add(1, std::memory_order_relaxed) % 6000 == 5999)
+        logf("vk: collection by gaps (RX_VK_COLLECT_GAPS): the marks read are of %llu MB in %zu ranges outside the captures' ranges, of %llu MB "
+             "the GPU can reach; %.1f pages a call over 6000 calls",
+             (unsigned long long)(gap_bytes >> 20), gaps->size() / 2, (unsigned long long)(all_bytes >> 20),
+             st_pages.exchange(0, std::memory_order_relaxed) / 6000.0);
+    return true;
 }
 void memory_collect_written() {
     // (DEGRADE4, RX_VK_MEM_DIAG=1: log only, the parts of this call timed and counted; about 8 clock reads a call, ~0.3 us)
@@ -1178,7 +1208,10 @@ void memory_collect_written() {
     if (dg) t1 = DgClock::now();
     uint32_t* pages = nullptr;
     int64_t n = 0;
-    {   // (from taking the marks to marking the captured pages again: no capture scans in between, collect_mu)
+    // (RECRUN4, RX_VK_COLLECT_PEEK) nothing marked outside the captures' ranges: nothing to take, so no window and no lock (collect_peek_clean)
+    const bool peeked_clean = collect_peek_clean();
+    if (peeked_clean && dg) t2 = DgClock::now();
+    if (!peeked_clean) {   // (from taking the marks to marking the captured pages again: no capture scans in between, collect_mu)
         std::lock_guard lk(collect_mu);
         // (REFONTE, 1 Dec 2026; RX_VK_COLLECT_GAPS=0: off) The host's collection reads the marks of every
         // range the GPU can reach, made one when less than 16 MB apart (4.8 GB of pools in the Market: 1.2 M mark bytes read at each
