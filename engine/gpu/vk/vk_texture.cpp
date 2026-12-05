@@ -1261,10 +1261,138 @@ int astc_block_alpha(const uint8_t* blk) {
     }
     return 0;
 }
+// (RX_VK_ASTC_ALPHA_FAST, on by default; =0: the reference scan alone) The same verdict as astc_block_alpha, from a table made once per
+// 11-bit block mode: what the mode alone decides (reserved or not, the weight bits, a 3-D block) is looked up, and the endpoint-mode
+// bits that follow are read with shifts instead of a bit loop. Exact by construction (the table is built by the reference's own
+// steps) and checked: RX_VK_ASTC_ALPHA_CHECK=1 runs both on every block, counts the blocks they disagree on, and logs each one's time.
+struct AlphaMode { uint8_t kind; uint8_t d; uint8_t wbits; };   // kind: 0 invalid, 1 valid, 2 void extent
+const AlphaMode* alpha_modes() {
+    static AlphaMode tab[2048];
+    static bool made = false;
+    if (made) return tab;
+    for (uint32_t mode = 0; mode < 2048; mode++) {
+        AlphaMode m{0, 0, 0};
+        if ((mode & 0x1FF) == 0x1FC) { m.kind = 2; tab[mode] = m; continue; }
+        uint32_t xw = 0, yw = 0, qbase = (mode >> 4) & 1, H = (mode >> 9) & 1, D = (mode >> 10) & 1;
+        const uint32_t A = (mode >> 5) & 3;
+        bool bad = false;
+        if (mode & 3) {
+            qbase |= (mode & 3) << 1;
+            uint32_t B = (mode >> 7) & 3;
+            switch ((mode >> 2) & 3) {
+            case 0: xw = B + 4, yw = A + 2; break;
+            case 1: xw = B + 8, yw = A + 2; break;
+            case 2: xw = A + 2, yw = B + 8; break;
+            default:
+                B &= 1;
+                if (mode & 0x100) xw = B + 2, yw = A + 2;
+                else xw = A + 2, yw = B + 6;
+            }
+        } else {
+            qbase |= ((mode >> 2) & 3) << 1;
+            if (((mode >> 2) & 3) == 0) bad = true;
+            const uint32_t B = (mode >> 9) & 3;
+            switch ((mode >> 7) & 3) {
+            case 0: xw = 12, yw = A + 2; break;
+            case 1: xw = A + 2, yw = 12; break;
+            case 2: xw = A + 6, yw = B + 6, D = 0, H = 0; break;
+            default:
+                if (((mode >> 5) & 3) == 0) xw = 6, yw = 10;
+                else if (((mode >> 5) & 3) == 1) xw = 10, yw = 6;
+                else bad = true;
+            }
+        }
+        if (!bad) {
+            const uint32_t count = xw * yw * (D + 1);
+            if (qbase < 2) bad = true;
+            const uint32_t quant = qbase - 2 + 6 * H;
+            if (!bad && (quant > 11 || count > 64)) bad = true;
+            if (!bad) {
+                const uint32_t wbits = ise_bits(count, quant);
+                if (wbits < 24 || wbits > 96) bad = true;
+                else m.kind = 1, m.d = (uint8_t)D, m.wbits = (uint8_t)wbits;
+            }
+        }
+        tab[mode] = m;
+    }
+    made = true;
+    return tab;
+}
+int astc_block_alpha_fast(const AlphaMode* tab, const uint8_t* blk) {
+    uint64_t lo, hi;
+    std::memcpy(&lo, blk, 8), std::memcpy(&hi, blk + 8, 8);
+    if (!lo && !hi) return -1;
+    const uint32_t mode = (uint32_t)(lo & 0x7FF);
+    const AlphaMode m = tab[mode];
+    if (m.kind == 2) {
+        if (mode & 0x200) return 1;
+        return (hi >> 48) != 0xFFFF ? 1 : 0;
+    }
+    if (!m.kind) return -1;
+    const uint32_t parts = (uint32_t)((lo >> 11) & 3) + 1;
+    if (parts == 4 && m.d) return -1;
+    auto alpha_cem = [](uint32_t c) { return c == 4 || c == 5 || c >= 10; };
+    if (parts == 1) return alpha_cem((uint32_t)((lo >> 13) & 15)) ? 1 : 0;
+    const uint32_t cem = (uint32_t)((lo >> 23) & 63);
+    if ((cem & 3) == 0) return alpha_cem(cem >> 2) ? 1 : 0;
+    const uint32_t base = (cem & 3) - 1;
+    const uint32_t extra = 3 * parts - 4;
+    const uint32_t below = 128 - m.wbits;
+    if (below < extra + 29) return -1;
+    const uint32_t pos = below - extra;
+    uint32_t bits;   // (extra <= 8 bits from bit pos of the 128-bit block)
+    if (pos >= 64) bits = (uint32_t)((hi >> (pos - 64)) & ((1u << extra) - 1));
+    else if (pos + extra <= 64) bits = (uint32_t)((lo >> pos) & ((1u << extra) - 1));
+    else bits = (uint32_t)(((lo >> pos) | (hi << (64 - pos))) & ((1u << extra) - 1));
+    const uint32_t enc = (cem >> 2) | (bits << 4);
+    for (uint32_t i = 0; i < parts; i++) {
+        const uint32_t c = (enc >> i) & 1, mm = (enc >> (parts + 2 * i)) & 3;
+        if (alpha_cem(((base + c) << 2) | mm)) return 1;
+    }
+    return 0;
+}
+struct AlphaScanStats { std::atomic<uint64_t> blocks{0}, ref_ns{0}, fast_ns{0}, differing{0}, calls{0}; } alpha_scan_st;
+bool alpha_fast_on() {
+    static const bool v = !getenv("RX_VK_ASTC_ALPHA_FAST") || atoi(getenv("RX_VK_ASTC_ALPHA_FAST")) != 0;
+    return v;
+}
+bool alpha_check_on() {
+    static const bool v = getenv("RX_VK_ASTC_ALPHA_CHECK") && atoi(getenv("RX_VK_ASTC_ALPHA_CHECK")) != 0;
+    return v;
+}
 /// Over n bytes of ASTC blocks: 1 alpha seen (stops there), 0 none; *valid += the blocks that said either
 int astc_bytes_alpha(const uint8_t* p, uint64_t n, uint64_t* valid) {
+    const bool fast = alpha_fast_on(), check = alpha_check_on();
+    const AlphaMode* tab = fast || check ? alpha_modes() : nullptr;
+    if (check) {
+        using clk = std::chrono::steady_clock;
+        uint64_t v_ref = 0, v_fast = 0;
+        int r_ref = 0, r_fast = 0;
+        const auto t0 = clk::now();
+        for (uint64_t at = 0; at + 16 <= n; at += 16) {
+            const int a = astc_block_alpha(p + at);
+            if (a >= 0) ++v_ref;
+            if (a > 0) { r_ref = 1; break; }
+        }
+        const auto t1 = clk::now();
+        for (uint64_t at = 0; at + 16 <= n; at += 16) {
+            const int a = astc_block_alpha_fast(tab, p + at);
+            if (a >= 0) ++v_fast;
+            if (a > 0) { r_fast = 1; break; }
+        }
+        const auto t2 = clk::now();
+        uint64_t diff = (r_ref != r_fast || v_ref != v_fast) ? 1 : 0, blocks = 0;
+        for (uint64_t at = 0; at + 16 <= n; at += 16, blocks++)   // (every block, not only up to the first alpha)
+            if (astc_block_alpha(p + at) != astc_block_alpha_fast(tab, p + at)) diff++;
+        alpha_scan_st.blocks += blocks, alpha_scan_st.calls++;
+        alpha_scan_st.ref_ns += (uint64_t)std::chrono::duration_cast<std::chrono::nanoseconds>(t1 - t0).count();
+        alpha_scan_st.fast_ns += (uint64_t)std::chrono::duration_cast<std::chrono::nanoseconds>(t2 - t1).count();
+        alpha_scan_st.differing += diff;
+        *valid += v_ref;
+        return r_ref;
+    }
     for (uint64_t at = 0; at + 16 <= n; at += 16) {
-        const int a = astc_block_alpha(p + at);
+        const int a = fast ? astc_block_alpha_fast(tab, p + at) : astc_block_alpha(p + at);
         if (a >= 0) ++*valid;
         if (a > 0) return 1;
     }
@@ -7192,6 +7320,11 @@ void texture_frame(uint64_t completed) {
                  (unsigned long long)(as_bc17 >> 20), (unsigned long long)(rgba8_big >> 20),
                  (unsigned long long)astc_bc_st.bc1, (unsigned long long)astc_bc_st.bc7, (unsigned long long)astc_bc_st.bc3,
                  (unsigned long long)astc_bc_st.remade, (double)astc_bc_st.scan_ns / 1e6, line.c_str());
+            if (alpha_check_on())
+                logf("vk: ASTC alpha scan check (RX_VK_ASTC_ALPHA_CHECK): %llu scans, %llu blocks, reference %.1f ms, table %.1f ms, "
+                     "differing %llu", (unsigned long long)alpha_scan_st.calls.load(), (unsigned long long)alpha_scan_st.blocks.load(),
+                     (double)alpha_scan_st.ref_ns.load() / 1e6, (double)alpha_scan_st.fast_ns.load() / 1e6,
+                     (unsigned long long)alpha_scan_st.differing.load());
             if (!kept_rgba8.empty()) logf("vk: ASTC kept as RGBA8, the largest:%s", kept_rgba8.c_str());
             logf("vk: spare images: %zu held (%llu MB); %llu kept, %llu taken by new textures, %llu freed unused so far",
                  spares.size(), (unsigned long long)(spare_bytes >> 20), (unsigned long long)spare_st.kept,
