@@ -181,7 +181,7 @@ def check_patched():
 
 def check_text_passes():
     """(LIFT2) the main texts are kept whenever a pass changes the text, the locals off too; all off, none"""
-    names = ("A64_LOCAL_REGS", "A64_LOCAL_FLAGS", "A64_SUB_V", "A64_VECFP", "A64_VBYTES", "A64_VMOVES", "A64_NATIVE_FP")
+    names = ("A64_LOCAL_REGS", "A64_LOCAL_FLAGS", "A64_SUB_V", "A64_VECFP", "A64_VBYTES", "A64_VMOVES", "A64_NATIVE_FP", "A64_SP_VSTORES")
     saved = {n: os.environ.get(n) for n in names}
     try:
         for n in names:

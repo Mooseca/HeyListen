@@ -37,6 +37,8 @@ MG_HEAD = a64_lift.MG_HEAD
 
 
 def on():
+    # A64_MARK_ALIAS (lift time, on unless 0): stores through a register that is another register plus a constant are written through that other
+    # register, so the page marks of its group cover them (nx2/markalias.py); 0: the kit's text, byte for byte
     v = os.environ.get("A64_MARK_ALIAS", "1").strip().lower()
     if v in ("", "1", "on", "true", "yes"):
         return True
