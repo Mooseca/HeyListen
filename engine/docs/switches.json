@@ -882,12 +882,12 @@
    "files": [
     {
      "path": "nx2/guest_locals.py",
-     "line": 461
+     "line": 465
     }
    ],
    "default": "unset",
    "values": "text",
-   "explanation": "undocumented: nx2/guest_locals.py:461 reads it as a text value: `os.environ[\"A64_VBYTES\"] = os.environ[\"A64_VMOVES\"] = \"0\"`. No comment in the source says what it changes.",
+   "explanation": "undocumented: nx2/guest_locals.py:465 reads it as a text value: `os.environ[\"A64_VBYTES\"] = os.environ[\"A64_VMOVES\"] = \"0\"`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -928,12 +928,12 @@
    "files": [
     {
      "path": "nx2/guest_locals.py",
-     "line": 461
+     "line": 465
     }
    ],
    "default": "unset",
    "values": "text",
-   "explanation": "undocumented: nx2/guest_locals.py:461 reads it as a text value: `os.environ[\"A64_VBYTES\"] = os.environ[\"A64_VMOVES\"] = \"0\"`. No comment in the source says what it changes.",
+   "explanation": "undocumented: nx2/guest_locals.py:465 reads it as a text value: `os.environ[\"A64_VBYTES\"] = os.environ[\"A64_VMOVES\"] = \"0\"`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",

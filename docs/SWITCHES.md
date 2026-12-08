@@ -17113,13 +17113,13 @@ undocumented: nx2/cmpflags.py:39 reads it as a number: `v = os.environ.get("A64_
 
 #### `A64_VBYTES` - developer
 
-undocumented: nx2/guest_locals.py:461 reads it as a text value: `os.environ["A64_VBYTES"] = os.environ["A64_VMOVES"] = "0"`. No comment in the source says what it changes.
+undocumented: nx2/guest_locals.py:465 reads it as a text value: `os.environ["A64_VBYTES"] = os.environ["A64_VMOVES"] = "0"`. No comment in the source says what it changes.
 
 **Values:** text. **Default:** unset.
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `nx2/guest_locals.py:461`.
+**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `nx2/guest_locals.py:465`.
 
 #### `A64_VECFP` - developer
 
@@ -17133,13 +17133,13 @@ undocumented: nx2/guest_locals.py:461 reads it as a text value: `os.environ["A64
 
 #### `A64_VMOVES` - developer
 
-undocumented: nx2/guest_locals.py:461 reads it as a text value: `os.environ["A64_VBYTES"] = os.environ["A64_VMOVES"] = "0"`. No comment in the source says what it changes.
+undocumented: nx2/guest_locals.py:465 reads it as a text value: `os.environ["A64_VBYTES"] = os.environ["A64_VMOVES"] = "0"`. No comment in the source says what it changes.
 
 **Values:** text. **Default:** unset.
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `nx2/guest_locals.py:461`.
+**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `nx2/guest_locals.py:465`.
 
 ### Builder and toolchain
 
