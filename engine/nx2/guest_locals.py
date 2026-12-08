@@ -390,7 +390,11 @@ def check_patched(gen):
 _keep = [False]   # (the function being emitted keeps its context: emit_function below sets it for localize_regs)
 _hotflags = [None]   # (A64_HOT_FLAGS: the entry of the hot function being emitted with flag locals, else None)
 _hot = [None]     # (A64_HOT_LOCALS: the entry of the hot function being emitted with locals, else None)
-_pre_hot = set()  # (the hot functions whose hot passes ran before the locals: the lift's own call of hot_text leaves them as they are)
+# (the hot functions whose hot passes ran before the locals: the lift's own call of hot_text leaves them as they are). A dict of
+# counts, not a set: nx2/chunks.py emits in forked processes and sends their counters back, and the lift's call of hot_text is in
+# the parent (nx2/lift.py hands it to chunks.write). As a set it stayed in the workers: on Linux the parent ran hot_text again on
+# every such function, and its native names came out doubled (a64_fpx_nat_nat_*: the link found none of them)
+_pre_hot = {}
 _chain = [lambda text: text]   # (the lift's hot_text, with every pass installed on it: install_hot)
 _installed = False
 
@@ -492,7 +496,7 @@ def install():
         written out, then the lift's own renaming of c->n, c->z, c->c, c->v (stored back at the tail exits' marks); the registers as the
         function would have them otherwise (the context, or locals under A64_HOT_LOCALS). Not fused: the function as before"""
         text = _chain[0](text)
-        _pre_hot.add(_hotflags[0])
+        _pre_hot[_hotflags[0]] = 1
         fused, ok = fuse_flags(text)
         if local:
             return hot_localized_pre(fused if ok else text, dirty, ok)
@@ -504,7 +508,7 @@ def install():
         if _keep[0]:
             return kept(text)
         if _hot[0] is not None:
-            _pre_hot.add(_hot[0])
+            _pre_hot[_hot[0]] = 1
             return hot_localized(text, dirty)
         return base_localize(text, local, dirty)
 
