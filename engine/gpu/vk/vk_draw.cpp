@@ -10543,6 +10543,8 @@ static bool typed_upscale(VkCommandBuffer cmd, VkImageView input_view, VkImageVi
                           Texture* out, uint32_t level, uint64_t key, const char* keys, bool temporal);
 static bool temporal_rejected_network(VkCommandBuffer cmd, uint64_t key, Texture* src, const nvn_tex* in, Texture* dst,
                                       const nvn_tex* out);
+static bool fsr3_rejected_network(VkCommandBuffer cmd, uint64_t key, Texture* src, const nvn_tex* in, Texture* dst,
+                                  const nvn_tex* out);
 
 thread_local Texture* stub_picture = nullptr;   // (upscale_stub's output, when it is the scene's format: framegen_hud_before)
 bool upscale_stub(VkCommandBuffer cmd, const NvnState& s, uint64_t key) {
@@ -10598,6 +10600,11 @@ bool upscale_stub(VkCommandBuffer cmd, const NvnState& s, uint64_t key) {
     // GPU without cooperative matrices they are left out): the temporal upscaler is offered it first, as temporal_stand_in
     // offers the networks that did translate. It takes only the scene into the picture; anything else goes on below
     if (temporal_wanted() && temporal_rejected_network(cmd, key, src, &in, dst, &out)) return true;
+    // (hookshot, issue 160) FSR 3.1 chosen (Upscaler 3) and the network left out here: temporal_wanted() is false when FSR 3.1
+    // is on (its own inputs, not the chain), so the line above never fires and FSR 3.1 has no route on this path at all:
+    // the stub's plain upscale leaves the game's dither unresolved (speckled foliage and hair on a GPU without
+    // shaderFloat16). fsr3_upscale takes the same scene-into-the-picture views temporal_upscale is given above
+    if (fsr3_wanted() && fsr3_rejected_network(cmd, key, src, &in, dst, &out)) return true;
     VkFormatProperties fs{}, fd{};
     vkGetPhysicalDeviceFormatProperties(dev.physical, src->format, &fs);
     vkGetPhysicalDeviceFormatProperties(dev.physical, dst->format, &fd);
@@ -10980,6 +10987,43 @@ static bool temporal_rejected_network(VkCommandBuffer cmd, uint64_t key, Texture
     std::lock_guard lk(mu);
     if (seen.size() < 32 && seen.insert(key).second)
         logf("vk: network %016llx does not translate here: the temporal upscaler draws its upscale (%ux%u -> %ux%u)",
+             (unsigned long long)key, src->width, src->height, dst->width, dst->height);
+    return true;
+}
+/// (hookshot, issue 160) The same for FSR 3.1: an upscale network that did not translate on this GPU (upscale_stub found
+/// its input, the largest texture it samples, and its output, the largest image it writes) is offered to FSR 3.1 when the
+/// Upscaler is set to it. temporal_rejected_network above is only offered the network when temporal_wanted(), which is
+/// false with FSR 3.1 chosen: without this, FSR 3.1 never takes over on the left-out path and the game's dither stays
+/// unresolved (speckled foliage and hair, RX 580 without shaderFloat16). fsr3_upscale takes the network whose real
+/// formats are one scene format for input and output, as fsr3_stand_in takes them; its own guards refuse anything else,
+/// and the plain upscale below runs then, as before. True: FSR 3.1 wrote the output.
+/// RX_VK_NO_FSR3_STUB=1: not offered, as before. The first replacement of each network is logged.
+static bool fsr3_rejected_network(VkCommandBuffer cmd, uint64_t key, Texture* src, const nvn_tex* in, Texture* dst,
+                                  const nvn_tex* out) {
+    static const bool off = getenv("RX_VK_NO_FSR3_STUB") != nullptr;
+    if (off) return false;
+    // (fsr3_upscale's own check, before recording anything: the real formats the network's input and output are)
+    if (!fsr3_inputs::colour_pair(src->format, dst->format)) return false;
+    end_pass(cmd);
+    VkFormat in_format = VK_FORMAT_UNDEFINED, out_format = VK_FORMAT_UNDEFINED;
+    const VkImageView in_view = texture_view(src, in, nullptr, VK_IMAGE_VIEW_TYPE_2D, ViewUse::Sample, &in_format);
+    // (the picture in the scene's format for the PsychoV35 case, as fsr3_stand_in and temporal_rejected_network build it;
+    // otherwise the B10G11R11 picture the network writes)
+    const VkImageView out_view = texture_view(dst, out, nullptr, VK_IMAGE_VIEW_TYPE_2D, ViewUse::Storage, &out_format,
+                                      dst->format == VK_FORMAT_R16G16B16A16_SFLOAT ? VK_FORMAT_R16G16B16A16_SFLOAT
+                                                                                    : VK_FORMAT_B10G11R11_UFLOAT_PACK32);
+    if (!in_view || !out_view) return false;
+    const bool done = fsr3_upscale(cmd, key, gameplay_network(key), src, in_view, dst, out_view, 0);
+    last_rate = -1, last_dyn_valid = false, last_desc_valid = false, last_vb_valid = false, last_pipeline = VK_NULL_HANDLE;
+    vertex_set.on = false, last_ib.on = false;
+    if (!done) return false;
+    full_barrier(cmd);
+    texture_written(dst);
+    static std::mutex mu;
+    static std::unordered_set<uint64_t> seen;
+    std::lock_guard lk(mu);
+    if (seen.size() < 32 && seen.insert(key).second)
+        logf("vk: network %016llx does not translate here: FSR 3.1 draws its upscale (%ux%u -> %ux%u)",
              (unsigned long long)key, src->width, src->height, dst->width, dst->height);
     return true;
 }
