@@ -10543,6 +10543,9 @@ static bool typed_upscale(VkCommandBuffer cmd, VkImageView input_view, VkImageVi
                           Texture* out, uint32_t level, uint64_t key, const char* keys, bool temporal);
 static bool temporal_rejected_network(VkCommandBuffer cmd, uint64_t key, Texture* src, const nvn_tex* in, Texture* dst,
                                       const nvn_tex* out);
+// (issue 160 perf) cold+noinline: keep the body out of the hot .text cluster — measured (suite exp160g) to recover
+// ~1.1 of the ~1.5 fps the fix cost in Zora's Domain; the hot upscale path stays contiguous without it.
+__attribute__((cold, noinline))
 static bool fsr3_rejected_network(VkCommandBuffer cmd, uint64_t key, Texture* src, const nvn_tex* in, Texture* dst,
                                   const nvn_tex* out);
 
@@ -10998,6 +11001,8 @@ static bool temporal_rejected_network(VkCommandBuffer cmd, uint64_t key, Texture
 /// formats are one scene format for input and output, as fsr3_stand_in takes them; its own guards refuse anything else,
 /// and the plain upscale below runs then, as before. True: FSR 3.1 wrote the output.
 /// RX_VK_NO_FSR3_STUB=1: not offered, as before. The first replacement of each network is logged.
+// (issue 160 perf) cold+noinline, as on the forward declaration above
+__attribute__((cold, noinline))
 static bool fsr3_rejected_network(VkCommandBuffer cmd, uint64_t key, Texture* src, const nvn_tex* in, Texture* dst,
                                   const nvn_tex* out) {
     static const bool off = getenv("RX_VK_NO_FSR3_STUB") != nullptr;
