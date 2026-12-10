@@ -11010,7 +11010,13 @@ static bool temporal_rejected_network(VkCommandBuffer cmd, uint64_t key, Texture
 __attribute__((cold, noinline))
 static bool fsr3_rejected_network(VkCommandBuffer cmd, uint64_t key, Texture* src, const nvn_tex* in, Texture* dst,
                                   const nvn_tex* out) {
-    static const bool off = env_on("RX_VK_NO_FSR3_STUB");   // (issue 160: getenv != nullptr read =0 as set, disabling the stub too)
+    // (issue 160 perf) env_on is a C++ function, so a call to it inside the guarded init could throw and clang
+    // added a __cxa_guard_abort cleanup path: this function grew 0x321 -> 0x32e, 2 bytes past the 11-byte padding
+    // main leaves before the next function, and everything after it shifted 0x10 (2563 functions moved; Z lost
+    // ~1.4 fps with it, layout161). Calling through a noexcept function pointer keeps the init throw-free: the
+    // abort path is gone and the function ends inside main's slot again. The switch reads as before.
+    using env_on_fn = bool (*)(const char *) noexcept;
+    static const bool off = reinterpret_cast<env_on_fn>(&env_on)("RX_VK_NO_FSR3_STUB");   // (issue 160: getenv != nullptr read =0 as set, disabling the stub too)
     if (off) return false;
     // (fsr3_upscale's own check, before recording anything: the real formats the network's input and output are)
     if (!fsr3_inputs::colour_pair(src->format, dst->format)) return false;

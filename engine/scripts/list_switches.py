@@ -44,6 +44,9 @@ NAME_RE = re.compile(r"^(?:RX|HOS|HL|HOOKSHOT|A64|EDEN|SUYU|WGPU|OOT|NVN|TOTK|ME
 
 # The code's own readers (besides getenv itself). A name read only through one of these still counts.
 HELPER_RE = re.compile(r"\b(?:env_on|env_int|env_flag|env_switch|EnvSwitch)\s*\(\s*\"([^\"]+)\"")
+# (issue 160: env_on through a noexcept function pointer, so a guarded static init cannot throw and the
+# compiler adds no __cxa_guard_abort path; the name is still read, so it still counts as a switch)
+CAST_RE = re.compile(r"\(\s*&\s*env_on\s*\)\s*\(\s*\"([^\"]+)\"")
 GETENV_RE = re.compile(r"\b(?:getenv|std::getenv)\s*\(\s*\"([^\"]+)\"")
 WGETENV_RE = re.compile(r"\b_wgetenv\s*\(\s*L\"([^\"]+)\"")
 ENVISH_RE = re.compile(r"\b(?:getenv|std::getenv|_wgetenv)\s*\(\s*\(?\s*(?:const\s+char\s*\*\s*)?([A-Za-z_]\w*)\s*\)?\s*\)")
@@ -183,7 +186,7 @@ def scan_c():
         code = blank_comments(text)
         tables = table_names(code)
         for i, line in enumerate(code.split("\n"), 1):
-            hits = set(GETENV_RE.findall(line)) | set(HELPER_RE.findall(line)) | set(WGETENV_RE.findall(line))
+            hits = set(GETENV_RE.findall(line)) | set(HELPER_RE.findall(line)) | set(WGETENV_RE.findall(line)) | set(CAST_RE.findall(line))
             for m in re.finditer(r"\b(?:getenv|std::getenv|_wgetenv)\s*\(\s*([A-Za-z_]\w*)\s*\)", line):
                 name = macros.get(m.group(1))
                 if name and NAME_RE.match(name):
