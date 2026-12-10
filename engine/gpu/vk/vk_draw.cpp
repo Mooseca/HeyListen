@@ -11004,12 +11004,13 @@ static bool temporal_rejected_network(VkCommandBuffer cmd, uint64_t key, Texture
 /// unresolved (speckled foliage and hair, RX 580 without shaderFloat16). fsr3_upscale takes the network whose real
 /// formats are one scene format for input and output, as fsr3_stand_in takes them; its own guards refuse anything else,
 /// and the plain upscale below runs then, as before. True: FSR 3.1 wrote the output.
-/// RX_VK_NO_FSR3_STUB=1: not offered, as before. The first replacement of each network is logged.
+/// RX_VK_NO_FSR3_STUB=1: not offered, as before; a value that reads off (env_on's rule: 0, false, off, no, empty) leaves it
+/// offered. The first replacement of each network is logged.
 // (issue 160 perf) cold+noinline, as on the forward declaration above
 __attribute__((cold, noinline))
 static bool fsr3_rejected_network(VkCommandBuffer cmd, uint64_t key, Texture* src, const nvn_tex* in, Texture* dst,
                                   const nvn_tex* out) {
-    static const bool off = getenv("RX_VK_NO_FSR3_STUB") != nullptr;
+    static const bool off = env_on("RX_VK_NO_FSR3_STUB");   // (issue 160: getenv != nullptr read =0 as set, disabling the stub too)
     if (off) return false;
     // (fsr3_upscale's own check, before recording anything: the real formats the network's input and output are)
     if (!fsr3_inputs::colour_pair(src->format, dst->format)) return false;
