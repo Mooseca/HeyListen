@@ -136,6 +136,23 @@ int main() {
         expect(blocks_scan(zeros.data(), zeros.size(), 6, 6, any) && !any, "padding alone: nothing against, nothing seen");
     }
 
+    // (Sacrappy's PR 168 review, the remake loop: an RGBA-mode block (colour mode 12) whose alpha endpoints are both 255
+    // is opaque to the endpoint rule, and the old alpha-mode rule (astc_block_alpha's alpha_cem) said "alpha" whatever
+    // the endpoints - the two disagreed at every upload, and the texture was made again, made again, across runs too.
+    // The renderer reads the endpoint rule at both places now (test_astc_opaque.py checks the sources); this pins the
+    // rule's answer on such a block: opaque, and it decodes so.)
+    {
+        hand::Block blk = hand::make_ldr_block(4, 4, 1, 0, false, 0, 12, true, 77);
+        // (cem 12, one partition, a 4x4 direct grid: 26 weight bits, so the colour values get QUANT_256 and eight bits
+        // each; the alpha endpoints are colour values 6 and 7, at bits 65..80)
+        hand::set_bits(blk, 65, 8, 0xFF);
+        hand::set_bits(blk, 73, 8, 0xFF);
+        expect(decodes_opaque(blk.b, 4, 4), "an RGBA-mode block with alpha endpoints 255 decodes opaque");
+        expect(astc_block_opaque(blk.b, 4, 4), "the endpoint rule says such a block opaque (no remake at its uploads)");
+        blk.b[65 >> 3] &= (uint8_t)~(1u << (65 & 7));   // (one alpha endpoint 254: not opaque)
+        expect(!astc_block_opaque(blk.b, 4, 4), "an alpha endpoint below 255 is not opaque");
+    }
+
     if (failures) return 1;
     std::printf("astc_opaque: ok\n");
     return 0;

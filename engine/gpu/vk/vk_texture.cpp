@@ -2365,10 +2365,12 @@ bool upload_astc_gpu(Texture& tex, uint64_t total, const Ranges* dirty) {
     if (!s.buffer) return false;
     std::vector<uint8_t> scratch;
     // (TICK-031: a texture kept as BC1 whose new blocks have alpha is made again as BC7. Read from the source: the staging
-    // memory may be write-combined (VRAM behind the BAR), where reading 561 KB back took 40 ms)
+    // memory may be write-combined (VRAM behind the BAR), where reading 561 KB back took 40 ms.
+    // Sacrappy's PR 168 review: the same rule as create() - the endpoint rule of astc_block_kind.h, not the alpha-mode
+    // rule. An RGBA-mode block whose alpha endpoints are all 255 is opaque to create() and alpha to the mode rule, and
+    // the two disagreed at every upload: made again, made again, across runs too, each with a full re-upload)
     const bool check_alpha = tex.bc && !tex.remake && (half_byte_bc(tex.format) || is_bc5(tex));   // (BC5: any block not gray)
     bool alpha = false;
-    uint64_t valid = 0;
     for (size_t k = 0; k < layers.size(); k++) {
         const uint64_t at = (uint64_t)layers[k] * layer_size + tail0;
         // (longshot 7daafa7a, #1553; RX_VK_ASTC_ZERO_FILL=0: left as it is) The staging memory is reused: what lies beyond the
@@ -2381,9 +2383,12 @@ bool upload_astc_gpu(Texture& tex, uint64_t total, const Ranges* dirty) {
         }
         const uint64_t n = std::min(tail, total - at);
         const uint8_t* src = guest_bytes(tex.gpu + at, n, scratch);
-        if (check_alpha && !alpha)
-            alpha = is_bc5(tex) ? astc_bytes_gray(src, n, (uint32_t)tex.block_w, (uint32_t)tex.block_h) != 0
-                                : astc_bytes_alpha(src, n, &valid) != 0;
+        if (check_alpha && !alpha) {
+            bool any = false;
+            const uint32_t want = is_bc5(tex) ? kAstcGray : kAstcOpaque;
+            const uint32_t got = astc_block_kinds::blocks_kinds(src, n, (uint32_t)tex.block_w, (uint32_t)tex.block_h, want, any);
+            alpha = any && !(got & want);   // (blocks seen, and not every one of them of the kind the texture was kept as)
+        }
         std::memcpy(s.data + k * tail, src, n);
         if (zero_fill && n < tail) std::memset(s.data + k * tail + n, 0, tail - n);
     }
@@ -2394,11 +2399,30 @@ bool upload_astc_gpu(Texture& tex, uint64_t total, const Ranges* dirty) {
         if (alpha) {
             tex.remake = true;
             remake_pending++;
+            // (Sacrappy's PR 168 review: write the upload's verdict back. The storage is no longer all of the kind this
+            // texture was kept as: clear that kind from its memo entry, leaving what else is known of it, so the next
+            // create() reads the corrected kind and does not pick this format again - the remake happens once, not with
+            // every upload and across runs. The kinds file is keyed by the content's hash: the storage's bytes changed,
+            // so its old entry no longer matches them, and the next whole read finds the corrected kinds and writes
+            // them; an entry whose bytes come back is right again, so none is ever wrong.)
+            {
+                std::lock_guard lk(kinds_memo_mu);
+                const uint64_t key = tex.gpu * 0x9E3779B97F4A7C15ull ^ tex.guest_size * 0xC2B2AE3D27D4EB4Full
+                                   ^ ((uint64_t)tex.block_w << 56) ^ ((uint64_t)tex.block_h << 48);
+                const auto it = kinds_memo.find(key);
+                const uint32_t prev = it != kinds_memo.end() ? it->second.kinds : 0u;
+                const uint32_t asked_prev = it != kinds_memo.end() ? it->second.asked : 0u;
+                const uint32_t flagged = is_bc5(tex) ? kAstcGray : kAstcOpaque;
+                kinds_memo[key] = {(uint8_t)(prev & ~flagged), (uint8_t)(asked_prev | kAstcOpaque | kAstcGray),
+                                   memory_generation()};
+            }
             static int logged;
             if (logged++ < 20)
-                logf("vk: ASTC texture %#llx %ux%u x%u kept as %s: an upload brought %s; made again as BC7",
+                logf("vk: ASTC texture %#llx %ux%u x%u kept as %s: an upload brought %s; made again as BC7, its kind "
+                     "corrected in the memo (%d so far)",
                      (unsigned long long)tex.gpu, tex.width, tex.height, tex.layers,
-                     is_bc5(tex) ? "BC5" : "BC1", is_bc5(tex) ? "a block not gray" : "alpha");
+                     is_bc5(tex) ? "BC5" : "BC1", is_bc5(tex) ? "a block not gray" : "a block not opaque",
+                     (int)st_bc_remake.load(std::memory_order_relaxed));
         }
     }
     VkCommandBuffer cmd = upload_cmd();
@@ -3946,21 +3970,29 @@ Texture* create(const Key& key, const nvn_tex* t, VkFormat vf, bool astc, int bw
                     const uint32_t kinds = storage_kinds(t->gpu, t->L.size, (uint32_t)bw, (uint32_t)bh, want);
                     astc_bc_st.scan_ns += (uint64_t)std::chrono::duration_cast<std::chrono::nanoseconds>(
                         std::chrono::steady_clock::now() - t0).count();
-                    if (want_bc5 && (kinds & kAstcGray)) {
+                    // (Sacrappy's PR 168 review: BC1 first. On a card with BC7, main keeps an opaque block as BC1 (8 bytes a
+                    // block) and a non-opaque one as BC7 (16 bytes a block); BC5 is 16 bytes a block too, so testing gray
+                    // first doubled the size of the gray opaque textures. BC5 is kept only where the blocks are gray and
+                    // BC1 was not taken: it ties BC7 on size and is the smaller fit on quality (gray and alpha, two
+                    // channels, no bits spent on blue).)
+                    if (want_bc1 && (kinds & kAstcOpaque)) {
+                        x.format = VK_FORMAT_BC1_RGBA_UNORM_BLOCK;
+                    } else if (want_bc5 && (kinds & kAstcGray)) {
                         x.format = VK_FORMAT_BC5_UNORM_BLOCK;
-                        uint64_t bytes = 0;
-                        for (uint32_t l = 0; l < x.levels; l++)
-                            bytes += (uint64_t)((std::max(1u, x.width >> l) + 3) / 4) * ((std::max(1u, x.height >> l) + 3) / 4) * 16 * x.layers;
-                        const uint64_t saved = px * x.layers * 4 - std::min(px * x.layers * 4, bytes);   // (against RGBA8)
+                        uint64_t bc5_bytes = 0, rgba8_bytes = 0;
+                        for (uint32_t l = 0; l < x.levels; l++) {
+                            const uint32_t mw = std::max(1u, x.width >> l), mh = std::max(1u, x.height >> l);
+                            bc5_bytes += (uint64_t)((mw + 3) / 4) * ((mh + 3) / 4) * 16 * x.layers;
+                            rgba8_bytes += (uint64_t)mw * mh * 4 * x.layers;
+                        }
+                        const uint64_t saved = rgba8_bytes - std::min(rgba8_bytes, bc5_bytes);
                         const int64_t n = ++st_bc5_made;
                         st_bc5_saved_bytes += (int64_t)saved;
                         if (n <= 4 || n % 200 == 0)
-                            logf("vk: texture %#llx %ux%u x%u (ASTC %dx%d): its blocks all gray, kept as BC5 (%lld so far, %lld MB less "
-                                 "than RGBA8)",
+                            logf("vk: texture %#llx %ux%u x%u (ASTC %dx%d): its blocks all gray, BC1 not taken for them, kept as "
+                                 "BC5 (%lld so far, %lld MB less than RGBA8, the same as BC7's bytes)",
                                  (unsigned long long)t->gpu, x.width, x.height, x.layers, bw, bh, (long long)n,
                                  (long long)(st_bc5_saved_bytes.load() >> 20));
-                    } else if (want_bc1 && (kinds & kAstcOpaque)) {
-                        x.format = VK_FORMAT_BC1_RGBA_UNORM_BLOCK;
                     }
                 }
                 if (x.format == VK_FORMAT_BC1_RGBA_UNORM_BLOCK) astc_bc_st.bc1++;
