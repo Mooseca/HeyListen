@@ -42,6 +42,16 @@ std::atomic<uint64_t> st_arena_makes{0};
 std::atomic<int64_t> st_arena_make_ns{0};
 bool half_byte_bc(int) { return false; }
 int astc_bytes_alpha(const uint8_t*, uint64_t, uint64_t*) { return 0; }
+// (the endpoint rule of gpu/vk/astc_block_kind.h, which the upload check and create() both read now: stubbed as the
+// asked kind itself, so no upload ever disagrees - the check under test here is the staging and the publication)
+namespace astc_block_kinds {
+inline constexpr uint32_t kAstcOpaque = 1, kAstcGray = 2;
+inline uint32_t blocks_kinds(const uint8_t*, uint64_t, uint32_t, uint32_t, uint32_t want, bool& any) {
+    any = true;
+    return want;
+}
+}
+using astc_block_kinds::kAstcGray, astc_block_kinds::kAstcOpaque;
 void consume(VkCommandBuffer) {
     for (auto& a : allocations) {
         if (coherent) a->gpu = a->cpu;
