@@ -1813,26 +1813,32 @@ void kinds_file_load() {   // (kinds_memo_mu held)
     for (const auto& [k, v] : m) kinds_by_content.emplace(k, KindsMemo{(uint8_t)v, (uint8_t)(v >> 8), 0});
     logf("vk: ASTC blocks' kinds: %zu contents known from the last run%s", m.size(), ok ? "" : " (no file yet: this run starts it)");
 }
-/// Every 300 frames: kinds_by_content written to its file, if it has new entries (the replay thread; a few ms at most)
+/// Every 300 frames: kinds_by_content written to its file, if it has new entries. The write goes to a thread of its
+/// own (Sacrappy's PR 168 review: up to ~3 MB serialized and written on the replay thread could hitch), one at a
+/// time; a failure leaves it dirty for the next check
+std::atomic_bool kinds_file_saving{false};
 void kinds_file_frame() {
     static uint64_t frames = 0;
     if (++frames % 300) return;
     astc_kinds_file::Map m;
     {
         std::lock_guard lk(kinds_memo_mu);
-        if (!kinds_file_dirty) return;
+        if (!kinds_file_dirty || kinds_file_saving.load()) return;
         kinds_file_dirty = false;
         m.reserve(kinds_by_content.size());
         for (const auto& [k, v] : kinds_by_content) m.emplace(k, (uint16_t)(v.kinds | v.asked << 8));
+        kinds_file_saving = true;
     }
-    if (!astc_kinds_file::save(kinds_file_path(), m)) {
-        {
+    std::thread([m = std::move(m)] {
+        const bool ok = astc_kinds_file::save(kinds_file_path(), m);
+        if (!ok) {
             std::lock_guard lk(kinds_memo_mu);
             kinds_file_dirty = true;   // (tried again 300 frames on)
         }
         static bool told = false;
-        if (!told) told = true, logf("vk: ASTC blocks' kinds: the file could not be written (the game folder)");
-    }
+        if (!ok && !told) told = true, logf("vk: ASTC blocks' kinds: the file could not be written (the game folder)");
+        kinds_file_saving = false;
+    }).detach();   // (a cut-off run leaves the .tmp and the old file: the next run reads the old, complete one)
 }
 /// The hash of the storage's n bytes at gpu, from live memory or from the capture's copy, as range_kinds reads them
 /// (bcc_bytes_hash's fold, 64 MB at a time)
@@ -1858,8 +1864,10 @@ uint32_t range_kinds(uint64_t gpu, uint64_t at, uint64_t n, uint32_t bw, uint32_
     uint64_t avail = 0;
     const uint8_t* p = gpu < (1ull << 40) && !memory_has_shadow(gpu + at, n) ? host->gpu_ptr(gpu + at, &avail) : nullptr;
     if (p && avail >= n) {
-        // (a block takes ~7 ns: 1 MB, 65536 blocks, ~0.5 ms on one thread; more on helpers, whose start costs about as much)
-        const uint32_t nthreads = n >= (1ull << 20) ? std::clamp(std::thread::hardware_concurrency() / 2, 1u, 8u) : 1u;
+        // (a block takes ~7 ns: 1 MB, 65536 blocks, ~0.5 ms on one thread; more on helpers, whose start costs about as
+        // much. Sacrappy's PR 168 review: up to 7 threads for a scan of 1 MB was more than the scan is worth - four at
+        // most, and only where the scan is 4 MB or more)
+        const uint32_t nthreads = n >= (4ull << 20) ? std::clamp(std::thread::hardware_concurrency() / 2, 1u, 4u) : 1u;
         auto part = [&](uint32_t t) {
             const uint64_t blocks = n / 16, lo = blocks * t / nthreads * 16, hi = blocks * (t + 1) / nthreads * 16;
             bool mine = false;
@@ -5412,6 +5420,8 @@ Texture* texture_touch(Texture* tex, bool for_sampling) {
     return tex;
 }
 
+bool bc_remake(Texture& t);   // (defined below with texture_for_copy; texture_view's sRGB case calls it)
+
 VkImageView texture_view(Texture* tex, const nvn_tex* t, const nvn_view* v, VkImageViewType type, ViewUse use,
                          VkFormat* format_out, VkFormat force_format) {
     if (!tex) return VK_NULL_HANDLE;
@@ -5424,10 +5434,18 @@ VkImageView texture_view(Texture* tex, const nvn_tex* t, const nvn_view* v, VkIm
     if (tex->astc) f = (nf >= 0x87 && nf <= 0x94) ? VK_FORMAT_R8G8B8A8_SRGB : VK_FORMAT_R8G8B8A8_UNORM;
     if (tex->bc) {
         if (use != ViewUse::Sample) return VK_NULL_HANDLE;
-        if (tex->format == VK_FORMAT_BC5_UNORM_BLOCK)
-            f = VK_FORMAT_BC5_UNORM_BLOCK;   // (Longshot de091ae29 port, RX_VK_ASTC_BC5: BC5 has no sRGB twin; its sampled
-                                              // views are swizzled below: the gray in red, the alpha in green)
-        else {
+        if (tex->format == VK_FORMAT_BC5_UNORM_BLOCK) {
+            if (f == VK_FORMAT_R8G8B8A8_SRGB && bc_remake(*tex)) {
+                // (Sacrappy's PR 168 review: a linear ASTC texture sampled through an sRGB view lost the gamma decode
+                // BC7's sRGB view gave, BC5 having no sRGB twin. Made BC7 (the same 16 bytes a block) it keeps it, and
+                // its content is uploaded again: the made-again image holds nothing until it is.)
+                upload(*tex, nullptr);
+                f = (VkFormat)(linear_twin(tex->format) + 1);   // (TICK-031: BC7 UNORM; its sRGB twin is the next format)
+            } else {
+                f = VK_FORMAT_BC5_UNORM_BLOCK;   // (Longshot de091ae29 port, RX_VK_ASTC_BC5: BC5 has no sRGB twin; its sampled
+                                                // views are swizzled below: the gray in red, the alpha in green)
+            }
+        } else {
             const VkFormat u = linear_twin(tex->format);   // (TICK-031: BC1 / BC3 / BC7 UNORM; its sRGB twin is the next format)
             f = f == VK_FORMAT_R8G8B8A8_SRGB ? (VkFormat)(u + 1) : u;
         }
