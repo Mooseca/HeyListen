@@ -2394,7 +2394,25 @@ bool upload_astc_gpu(Texture& tex, uint64_t total, const Ranges* dirty) {
         if (check_alpha && !alpha) {
             bool any = false;
             const uint32_t want = is_bc5(tex) ? kAstcGray : kAstcOpaque;
-            const uint32_t got = astc_block_kinds::blocks_kinds(src, n, (uint32_t)tex.block_w, (uint32_t)tex.block_h, want, any);
+            // (Sacrappy's PR 168 review, then measured: the scan read the whole tail of every dirty layer on every upload,
+            // and the suite's Zora replay was 0.03 ms a frame worse with BC5 kept where main kept BC7 - the 233 gray
+            // textures main never scanned. The rest of a dirty layer's tail was seen whole at create() or at the last
+            // upload that wrote it and has not been written since, so its blocks are still those kinds (storage_kinds
+            // says the same of an upload's `written`): only the written 16-byte spans are read again, a whole tail
+            // where the upload's dirty ranges are not known)
+            uint32_t got = want;
+            if (!dirty || dirty->empty()) {
+                got = astc_block_kinds::blocks_kinds(src, n, (uint32_t)tex.block_w, (uint32_t)tex.block_h, want, any);
+            } else {
+                for (const auto& r : *dirty) {
+                    const uint64_t a = std::max<uint64_t>(r.first, at) & ~15ull,
+                                  b = std::min<uint64_t>((r.second + 15ull) & ~15ull, at + n);
+                    if (a < b)
+                        got &= astc_block_kinds::blocks_kinds(src + (a - at), b - a, (uint32_t)tex.block_w,
+                                                              (uint32_t)tex.block_h, got, any);
+                    if (!got) break;
+                }
+            }
             alpha = any && !(got & want);   // (blocks seen, and not every one of them of the kind the texture was kept as)
         }
         std::memcpy(s.data + k * tail, src, n);
