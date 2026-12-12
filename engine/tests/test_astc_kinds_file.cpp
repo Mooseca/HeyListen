@@ -1,3 +1,5 @@
+// Copyright (C) 2026 Sacrappy
+
 // The ASTC blocks' kinds kept between runs (gpu/vk/astc_kinds_file.h): tests/test_astc_kinds_file.py compiles and runs this.
 #include "../gpu/vk/astc_kinds_file.h"
 
