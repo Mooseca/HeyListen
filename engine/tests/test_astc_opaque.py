@@ -1,3 +1,5 @@
+# Copyright (C) 2026 Sacrappy
+
 """Compile and run the check of which ASTC blocks are opaque or gray by their encoding alone (gpu/vk/astc_block_kind.h; no
 game/GPU). Ported from Longshot de091ae29's tests/test_astc_opaque.py: this tree has no texdecode folder, so the full decode
 the rule is checked against is suyu's (engine/gpu/third_party/suyu), -DNDEBUG over its asserts (an error block decodes to

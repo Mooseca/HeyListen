@@ -1,3 +1,5 @@
+// Copyright (C) 2026 Sacrappy
+
 // astc_block_kind.h and astc_opaque (gpu/vk/): which ASTC blocks are opaque or gray, read from their endpoints (port of
 // Longshot de091ae29's tests/test_astc_opaque.cpp). The rule that matters: a block said opaque decodes to alpha 255 in every
 // texel, and one said gray to red, green and blue one value (checked against suyu's full decode over the hand-built blocks of

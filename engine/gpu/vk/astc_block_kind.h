@@ -1,3 +1,6 @@
+// Copyright (C) 2026 neotoxic (Longshot de091ae29, the ASTC blocks' kinds read from their endpoints)
+// Ported from Longshot (GPL-3.0-or-later) for HeyListen: its texdecode tables and steps, as far as the colour endpoints.
+// Additional terms under GNU GPL v3 section 7(b): see ADDITIONAL-TERMS.md
 // (longshot de091ae29, ported) What an ASTC block's colour endpoints say about it without decoding its texels
 // (vk_texture.cpp reads them at a texture's creation and at its uploads; tests/test_astc_opaque.py). The steps are Longshot's
 // texdecode/astc.cpp's decode_block's, as far as the colour endpoints (the weights are not read); this tree keeps them in one
