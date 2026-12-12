@@ -5601,12 +5601,17 @@ bool bc_remake(Texture& t) {
              (long long)n);
     return true;
 }
-/// A BC-kept ASTC texture about to be written or read by a copy: made BC7 (its blocks may not be BC3's or each other's) and
-/// uploaded whole, if it was one of those
+/// A BC-kept ASTC texture about to be written or read by a copy: ready to be, a BC1 one staying BC1 (Sacrappy's PR 168
+/// review: the copy encodes into it as main did, at 8 bytes a block instead of BC7's 16), a BC5 one made BC7 (its raw
+/// blocks give red and green, not its sampled views' gray, and a copy into it would spend the two channels on colour
+/// it cannot keep) and uploaded whole
 bool texture_for_copy(Texture* tex) {
     // (its content is what its storage holds: nothing but uploads wrote it, every copy into it coming through here first)
-    if (is_bc1(*tex) || is_bc5(*tex)) {
+    if (is_bc5(*tex)) {
         if (!bc_remake(*tex)) return false;
+    } else if (is_bc1(*tex)) {
+        if (tex->image_empty && !upload(*tex, nullptr)) return false;   // (a made-again image holds nothing: filled before any copy)
+        return true;
     } else if (!tex->image_empty) {   // (else one made again whose upload has failed so far: filled before any copy)
         return true;
     }
@@ -5618,7 +5623,7 @@ bool texture_copy_into_bc(VkCommandBuffer cmd, Texture* src, uint32_t src_level,
                           uint32_t layers) {
     if (!src || !dst || !dst->bc || !src->astc || !bc_ready() || w > kBcDim || h > kBcDim || (dx & 3) || (dy & 3))
         return false;
-    if (is_bc1(*dst) || is_bc5(*dst)) return false;   // (Longshot de091ae29 port: this path encodes BC3/BC7 blocks; texture_for_copy made it one of those first)
+    if (is_bc5(*dst)) return false;   // (Longshot de091ae29 port: a BC5 destination is made BC7 by texture_for_copy first; a BC1 one is encoded into as main did, mode 1 of this tree's encoder)
     if (src->bc) {   // (TICK-031: from another BC format: decompressed by a blit into the scratch, encoded again)
         VkFormatProperties fp{};
         vkGetPhysicalDeviceFormatProperties(dev.physical, src->format, &fp);
