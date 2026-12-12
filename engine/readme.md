@@ -350,8 +350,8 @@ they apply at once, with no new translation.
   slowest 1% (0.1%) of the frames of the last 10 seconds or the last 1000 frames, whichever is longer; with frame generation they
   count the frames shown. `-` until 100 frames are in.
 - **Volume** is the game's whole sound (music, effects and voices) from 0%, muted, to 200%, heard at once. It is applied after the
-  limiter, squared so its steps sound even: 50% is about a quarter of the power. Above 100% the sound is louder: what passes full
-  scale saturates softly instead of clipping.
+  limiter, squared so its steps sound even: 50% is about a quarter of the power. Above 100% the sound is louder (200% is
+  four times the amplitude, +12 dB): what passes full scale saturates softly instead of clipping.
 - **Audio output** is the speakers the game mixes its sound for. Auto is 5.1 when your default output device has 5.1
   or more speakers, else stereo; Stereo or 5.1 chooses one whatever the device has (5.1 on stereo speakers is mixed
   down). For one run, `HOS_AUDIO_CHANNELS=2` or `6` chooses stereo or 5.1 and wins over the menu. In a 5.1 mix the centre
