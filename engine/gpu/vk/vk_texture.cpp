@@ -3191,7 +3191,10 @@ bool upload_all_zero(Texture& tex, uint64_t total, const Ranges* dirty, bool wid
     {
         static const int mode = [] { const char* e = getenv("RX_VK_ZERO_UNTOUCHED"); return e ? atoi(e) : 1; }();
         if (mode && tex.gpu < (1ull << 40) && total >= 4096) {
-            const uint64_t pages = total >> 12;
+            /* (#169 review, Sacrappy): the final partial page is in the list too - total is almost always a
+               multiple of 4 KB, but when it is not, total >> 12 dropped that page and a chunk made only of it
+               was skipped without being checked (the chunk loop's q < page_keep.size() guard lets it through) */
+            const uint64_t pages = (total + 4095) >> 12;
             std::vector<PSAPI_WORKING_SET_EX_INFORMATION> ws(pages);
             for (uint64_t i = 0; i < pages; i++) ws[i].VirtualAddress = (PVOID)(p + (i << 12));
             if (K32QueryWorkingSetEx(GetCurrentProcess(), ws.data(), (DWORD)(pages * sizeof ws[0]))) {
