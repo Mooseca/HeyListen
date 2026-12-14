@@ -719,9 +719,12 @@ static void render_frame(int16_t *pcm, int channels) {   /* 240 frames of the de
     int percent = rx_option(HL_OPT_VOLUME, 100);
     percent = percent < 0 ? 0 : percent > 200 ? 200 : percent;
     static int volume_shown = -1;
-    if (percent != volume_shown) {   // (issue #146: once per change, so a run's log shows the volume it mixed at)
+    if (percent != volume_shown) {   // (issue #146: once per change, so a run's log shows the volume it mixed at, and
+                                     // which saturation mode the mix used - the log is the only record of it)
         volume_shown = percent;
-        hos_log("audio: volume %d%%%s", percent, percent > 100 ? " (above 100%: peaks saturate softly)" : "");
+        hos_log("audio: volume %d%%%s", percent,
+                percent > 100 ? " (above 100%: peaks saturate softly)"
+                              : " (100% or less: peaks hard-clipped, as before the knee)");
     }
     const float want_volume = (float)percent * (float)percent / 10000.0f;
     const float volume_from = volume_gain, volume_step = (want_volume - volume_from) / FRAME;
@@ -730,12 +733,20 @@ static void render_frame(int16_t *pcm, int channels) {   /* 240 frames of the de
         for (int ch = 0; ch < nch; ch++) {
             float a = out[ch][i] * (volume_from + volume_step * (float)(i + 1)) * 32767.0f;
             if (a != a) a = 0;   /* (NaN) */
-            /* (issue #146: the saturation knee, per the PR 165 review - below 0.8 of full scale the sample passes; above it,
-               tanh on the excess, scaled so value and slope match at the knee and the output tends to full scale; the
-               negative side mirrors it. Continuous and monotonic across full scale, and inside int16: -32767 at the most) */
-            const float T = 0.8f * 32767.0f, R = 32767.0f - T;
-            if (a > T) a = T + R * tanhf((a - T) / R);
-            else if (a < -T) a = -(T + R * tanhf((-a - T) / R));
+            /* (issue #146, and its follow-up: the saturation knee only above 100%. At 100% or less the sample is clipped
+               exactly as it was before the knee existed (bit-identical), so a game that already peaks at full scale does
+               not change. Above 100%, where peaks must be kept in check, the knee: below 0.8 of full scale the sample
+               passes; above it, tanh on the excess, scaled so value and slope match at the knee and the output tends to
+               full scale; the negative side mirrors it. Continuous and monotonic, and inside int16: -32767 at the most.
+               The gate is the frame's target gain, so a change of volume never switches the mode mid-frame) */
+            if (want_volume > 1.0f) {
+                const float T = 0.8f * 32767.0f, R = 32767.0f - T;
+                if (a > T) a = T + R * tanhf((a - T) / R);
+                else if (a < -T) a = -(T + R * tanhf((-a - T) / R));
+            } else {
+                if (a > 32767.0f) a = 32767.0f;
+                else if (a < -32768.0f) a = -32768.0f;
+            }
             pcm[i * nch + ch] = (int16_t)a;
         }
 }
