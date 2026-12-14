@@ -95,35 +95,41 @@ int main(void) {
             raise SystemExit(1)
     print("PASS: the Volume row, its option id and the mix's gain")
 
-    # (issue #146, the PR 165 review: the saturation curve itself - the gain test above does not reach it. The production
-    # lines are compiled and swept here: continuous and monotonic across full scale, inside int16, tending to full scale)
-    sat_start = audio.index("            const float T = 0.8f")
+    # (issue #146 and its follow-up: the saturation curve itself - the gain test above does not reach it. The production
+    # lines are compiled and swept here: at 100% or less the hard clip bit-for-bit, above 100% the knee - continuous and
+    # monotonic across full scale, inside int16, tending to full scale)
+    sat_start = audio.index("            if (want_volume > 1.0f) {")
     sat = audio[sat_start:audio.index("            pcm[i * nch + ch]", sat_start)]
     curve = r"""#include <stdio.h>
 #include <stdlib.h>
 #include <math.h>
 #define CHECK(x) do { if (!(x)) { fprintf(stderr, "FAIL:%d %s\n", __LINE__, #x); exit(1); } } while (0)
-static float sat(float a) {
+static float sat(float a, float want_volume) {
 """ + "    " + sat.replace("\n", "\n    ") + """
     return a;
 }
 int main(void) {
     const float T = 0.8f * 32767.0f;
-    CHECK(sat(0.0f) == 0.0f);
-    CHECK(sat(26000.0f) == 26000.0f && sat(-26000.0f) == -26000.0f);   /* below the knee: the sample passes */
-    /* continuous across the knee: value and slope match there, so sat(T+1) - sat(T-1) is 2 */
-    CHECK(fabsf(sat(T + 1.0f) - (sat(T - 1.0f) + 2.0f)) < 0.002f);
+    /* at 100% or less: bit-identical to the old hard clip, step by step over and well past full scale */
+    for (float a = -40000.0f; a <= 40000.0f; a += 0.25f) {
+        float c = a > 32767.0f ? 32767.0f : a < -32768.0f ? -32768.0f : a;
+        CHECK(sat(a, 1.0f) == c);
+        CHECK(sat(a, 0.5f) == c);
+    }
+    CHECK(sat(32000.0f, 1.0f) == 32000.0f);   /* (above 0.8 of full scale but below it: the knee does not touch it at 100%) */
+    /* above 100%: the knee - continuous across it: value and slope match there, so sat(T+1) - sat(T-1) is 2 */
+    CHECK(fabsf(sat(T + 1.0f, 4.0f) - (sat(T - 1.0f, 4.0f) + 2.0f)) < 0.002f);
     /* monotonic and inside int16, step by step over and well past full scale */
     float prev = -40000.0f;
-    CHECK(sat(prev) <= 32767.0f && sat(prev) >= -32768.0f);
+    CHECK(sat(prev, 4.0f) <= 32767.0f && sat(prev, 4.0f) >= -32768.0f);
     for (float a = prev + 0.25f; a <= 40000.0f; a += 0.25f) {
-        float v = sat(a);
+        float v = sat(a, 4.0f);
         CHECK(v >= prev);                       /* (monotonic: never drops as the input rises - the review's step down) */
         CHECK(v <= 32767.0f && v >= -32768.0f); /* (inside int16) */
         prev = v;
     }
     for (float a = 40000.0f; a <= 1.0e6f; a *= 1.001f) {
-        float v = sat(a);
+        float v = sat(a, 4.0f);
         CHECK(v >= prev && v <= 32767.0f && v >= -32768.0f);   /* (it tends to full scale and never goes over) */
         prev = v;
     }
