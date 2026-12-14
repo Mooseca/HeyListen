@@ -42,6 +42,16 @@ std::atomic<uint64_t> st_arena_makes{0};
 std::atomic<int64_t> st_arena_make_ns{0};
 bool half_byte_bc(int) { return false; }
 int astc_bytes_alpha(const uint8_t*, uint64_t, uint64_t*) { return 0; }
+// (the endpoint rule of gpu/vk/astc_block_kind.h, which the upload check and create() both read now: stubbed as the
+// asked kind itself, so no upload ever disagrees - the check under test here is the staging and the publication)
+namespace astc_block_kinds {
+inline constexpr uint32_t kAstcOpaque = 1, kAstcGray = 2;
+inline uint32_t blocks_kinds(const uint8_t*, uint64_t, uint32_t, uint32_t, uint32_t want, bool& any) {
+    any = true;
+    return want;
+}
+}
+using astc_block_kinds::kAstcGray, astc_block_kinds::kAstcOpaque;
 void consume(VkCommandBuffer) {
     for (auto& a : allocations) {
         if (coherent) a->gpu = a->cpu;
@@ -59,6 +69,9 @@ struct Texture {
     uint32_t layers = 2; struct { uint64_t layer_size = 64; } L;
     uint64_t gpu = 0;
 };
+// (the BC5 side of the same check: main's is_bc5 and astc_bytes_gray, stubbed as the fixture's data is not gray)
+bool is_bc5(const Texture& t) { return t.bc && t.format == VK_FORMAT_BC5_UNORM_BLOCK; }
+int astc_bytes_gray(const uint8_t*, uint64_t, uint32_t, uint32_t) { return 0; }
 struct { uint64_t offset = 0; } geo;
 auto level_geo(const Texture&, int) { return geo; }
 bool astc_ready() { return true; }
