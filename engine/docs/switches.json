@@ -7040,7 +7040,7 @@
    "files": [
     {
      "path": "host/nn_audio.c",
-     "line": 1185
+     "line": 1196
     }
    ],
    "default": "off (unset)",
@@ -7061,7 +7061,7 @@
    "files": [
     {
      "path": "host/nn_audio.c",
-     "line": 1110
+     "line": 1121
     }
    ],
    "default": "unset",
@@ -7082,7 +7082,7 @@
    "files": [
     {
      "path": "host/nn_audio.c",
-     "line": 865
+     "line": 876
     }
    ],
    "default": "unset",
@@ -7103,11 +7103,11 @@
    "files": [
     {
      "path": "host/nn_audio.c",
-     "line": 993
+     "line": 1004
     },
     {
      "path": "host/nn_audio.c",
-     "line": 1140
+     "line": 1151
     }
    ],
    "default": "unset",
@@ -7128,7 +7128,7 @@
    "files": [
     {
      "path": "host/nn_audio.c",
-     "line": 1174
+     "line": 1185
     }
    ],
    "default": "unset",
@@ -7149,7 +7149,7 @@
    "files": [
     {
      "path": "host/nn_audio.c",
-     "line": 1497
+     "line": 1508
     }
    ],
    "default": "off (unset)",
@@ -7170,7 +7170,7 @@
    "files": [
     {
      "path": "host/nn_audio.c",
-     "line": 783
+     "line": 794
     }
    ],
    "default": "off (unset)",
@@ -7275,7 +7275,7 @@
    "files": [
     {
      "path": "host/nn_audio.c",
-     "line": 1979
+     "line": 1990
     }
    ],
    "default": "unset",
