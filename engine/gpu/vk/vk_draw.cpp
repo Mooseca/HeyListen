@@ -372,9 +372,20 @@ struct Switches {
     bool no_cull = getenv("RX_VK_NOCULL") != nullptr;
     bool ignore_discard = getenv("RX_VK_IGNORE_DISCARD") != nullptr;
     bool log_draws = getenv("RX_VK_LOG_DRAWS") != nullptr;
+    // (B390 ground diagnosis: RX_VK_NODEPTH turns the depth test AND the depth write off together, so it cannot say which
+    // half drops the ground. These two separate them: RX_VK_NO_DEPTH_WRITE keeps the test, drops the write; RX_VK_NO_DEPTH_TEST
+    // keeps the write, drops the test. One of them bringing the ground back names the failing half.)
+    bool no_depth_write = getenv("RX_VK_NO_DEPTH_WRITE") != nullptr;
+    bool no_depth_test = getenv("RX_VK_NO_DEPTH_TEST") != nullptr;
 };
 const Switches& sw() {
-    static const Switches s;
+    static const Switches s = [] {
+        const Switches x;
+        if (x.no_depth_write || x.no_depth_test)
+            logf("vk: depth split diagnosis: RX_VK_NO_DEPTH_WRITE=%d RX_VK_NO_DEPTH_TEST=%d (one drops the write, the other the test)",
+                 (int)x.no_depth_write, (int)x.no_depth_test);
+        return x;
+    }();
     return s;
 }
 
@@ -6105,8 +6116,8 @@ void dynamic_state(VkCommandBuffer cmd, const NvnState& s, const Targets& at, Vk
                 topo != VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST && topo != VK_PRIMITIVE_TOPOLOGY_PATCH_LIST;
     const bool depth = at.depth && depth_aspect(at.depth_format);
     const bool stencil = at.depth && has_stencil(at.depth_format);
-    d.dt = !sw().no_depth && depth && s.ds.dt;
-    d.dw = !sw().no_depth && depth && s.ds.dw;
+    d.dt = !sw().no_depth && !sw().no_depth_test && depth && s.ds.dt;
+    d.dw = !sw().no_depth && !sw().no_depth_write && depth && s.ds.dw;
     d.dop = compare_op(s.ds.df);
     if (fp) d.dt = true, d.dw = true, d.dop = VK_COMPARE_OP_ALWAYS;
     {   // (hookshot) A colour pass after a depth pass tests EQUAL against what another program wrote. Intel's compiler does not give two
