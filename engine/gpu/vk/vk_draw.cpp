@@ -377,13 +377,23 @@ struct Switches {
     // keeps the write, drops the test. One of them bringing the ground back names the failing half.)
     bool no_depth_write = getenv("RX_VK_NO_DEPTH_WRITE") != nullptr;
     bool no_depth_test = getenv("RX_VK_NO_DEPTH_TEST") != nullptr;
+    // (B390 ground diagnosis, part 2: the split above turns a half OFF, but dropping the write OR the test both remove
+    // occlusion and look the same. These change one half's BEHAVIOUR while keeping it active, to separate them:
+    // RX_VK_FORCE_DEPTH_OP=<0-7> overrides the depth TEST's compare op (Vulkan order 0=NEVER 1=LESS 2=EQUAL
+    // 3=LESS_OR_EQUAL 4=GREATER 5=NOT_EQUAL 6=GREATER_OR_EQUAL 7=ALWAYS; "compare always" is 7), keeping the write;
+    // RX_VK_DEPTH_WRITE_BIAS=<units> shifts what the depth WRITE writes (towards the camera when negative), keeping the
+    // test. Whichever brings the ground back WITH proper occlusion names the failing half.)
+    int force_depth_op = getenv("RX_VK_FORCE_DEPTH_OP") ? atoi(getenv("RX_VK_FORCE_DEPTH_OP")) : -1;
+    bool depth_write_bias_set = getenv("RX_VK_DEPTH_WRITE_BIAS") != nullptr;
+    float depth_write_bias = depth_write_bias_set ? (float)atof(getenv("RX_VK_DEPTH_WRITE_BIAS")) : 0.0f;
 };
 const Switches& sw() {
     static const Switches s = [] {
         const Switches x;
-        if (x.no_depth_write || x.no_depth_test)
-            logf("vk: depth split diagnosis: RX_VK_NO_DEPTH_WRITE=%d RX_VK_NO_DEPTH_TEST=%d (one drops the write, the other the test)",
-                 (int)x.no_depth_write, (int)x.no_depth_test);
+        if (x.no_depth_write || x.no_depth_test || x.force_depth_op >= 0 || x.depth_write_bias_set)
+            logf("vk: depth diagnosis: NO_DEPTH_WRITE=%d NO_DEPTH_TEST=%d FORCE_DEPTH_OP=%d DEPTH_WRITE_BIAS=%g "
+                 "(drop a half, or change one half's behaviour while keeping it active)",
+                 (int)x.no_depth_write, (int)x.no_depth_test, x.force_depth_op, (double)x.depth_write_bias);
         return x;
     }();
     return s;
@@ -6155,6 +6165,18 @@ void dynamic_state(VkCommandBuffer cmd, const NvnState& s, const Targets& at, Vk
             d.bias_en = VK_TRUE;
             d.bias[0] = -eq_bias, d.bias[1] = 0.0f, d.bias[2] = 0.0f;
         }
+    }
+    // (B390 ground diagnosis, part 2) Change one half's BEHAVIOUR while keeping it active, to separate the write from the
+    // test (the on/off split above could not: dropping either removes occlusion and looks the same). FORCE_DEPTH_OP sets
+    // the compare op of a test-only pass (the ground's colour pass) and keeps the write; DEPTH_WRITE_BIAS shifts the depth
+    // a write pass writes and keeps the test. Whichever brings the ground back WITH occlusion names the failing half.
+    if (sw().force_depth_op >= 0 && d.dt && !d.dw) {
+        int op = sw().force_depth_op < 0 ? 0 : (sw().force_depth_op > 7 ? 7 : sw().force_depth_op);
+        d.dop = (VkCompareOp)op;
+    }
+    if (sw().depth_write_bias_set && d.dw) {
+        d.bias_en = VK_TRUE;
+        d.bias[0] += sw().depth_write_bias;
     }
     d.st = stencil && s.ds.st;
     d.sops[0][0] = stencil_op(s.ds.fail_f), d.sops[0][1] = stencil_op(s.ds.zpass_f), d.sops[0][2] = stencil_op(s.ds.zfail_f);
