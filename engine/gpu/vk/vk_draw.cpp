@@ -10553,6 +10553,16 @@ __attribute__((cold, noinline))
 static bool fsr3_rejected_network(VkCommandBuffer cmd, uint64_t key, Texture* src, const nvn_tex* in, Texture* dst,
                                   const nvn_tex* out);
 
+// (issue 160) RX_VK_NO_FSR3_STUB=1: the stub is not offered, as before; a value that reads off (0, false, off,
+// no or empty, any case, spaces not counted) leaves it offered. Read once, at load: a namespace-scope const
+// with a dynamic initializer runs at startup (init_array), so fsr3_rejected_network below needs no guarded
+// static init of its own - no __cxa_guard_abort path for clang to add around a C++ call it thinks can throw
+// (the env_on read inside one grew that function 0x321 -> 0x32e, 2 bytes past the padding, and everything after
+// it shifted; Sacrappy's review of #172: the noexcept pointer cast over it was undefined behaviour in C++17,
+// the pointer's type differs from the function's). The rule is env_on's own, named after the switch as
+// RX_VK_DRAW_CHECK's is: true = the NO-switch reads on, the stub is not offered - the polarity main's read had.
+static const bool no_fsr3_stub = getenv("RX_VK_NO_FSR3_STUB") && !env_value_off(getenv("RX_VK_NO_FSR3_STUB"));
+
 thread_local Texture* stub_picture = nullptr;   // (upscale_stub's output, when it is the scene's format: framegen_hud_before)
 bool upscale_stub(VkCommandBuffer cmd, const NvnState& s, uint64_t key) {
     stub_picture = nullptr;
@@ -11004,13 +11014,13 @@ static bool temporal_rejected_network(VkCommandBuffer cmd, uint64_t key, Texture
 /// unresolved (speckled foliage and hair, RX 580 without shaderFloat16). fsr3_upscale takes the network whose real
 /// formats are one scene format for input and output, as fsr3_stand_in takes them; its own guards refuse anything else,
 /// and the plain upscale below runs then, as before. True: FSR 3.1 wrote the output.
-/// RX_VK_NO_FSR3_STUB=1: not offered, as before. The first replacement of each network is logged.
+/// RX_VK_NO_FSR3_STUB=1: not offered, as before; a value that reads off (0, false, off, no or empty, any case) leaves it
+/// offered. The first replacement of each network is logged.
 // (issue 160 perf) cold+noinline, as on the forward declaration above
 __attribute__((cold, noinline))
 static bool fsr3_rejected_network(VkCommandBuffer cmd, uint64_t key, Texture* src, const nvn_tex* in, Texture* dst,
                                   const nvn_tex* out) {
-    static const bool off = getenv("RX_VK_NO_FSR3_STUB") != nullptr;
-    if (off) return false;
+    if (no_fsr3_stub) return false;   // (issue 160: the switch, read once at load - see the comment above the forward declaration)
     // (fsr3_upscale's own check, before recording anything: the real formats the network's input and output are)
     if (!fsr3_inputs::colour_pair(src->format, dst->format)) return false;
     end_pass(cmd);
